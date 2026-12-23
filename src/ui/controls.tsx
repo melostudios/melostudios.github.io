@@ -1,7 +1,7 @@
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
 import type { Track } from '../studio/model'
 import * as edit from '../studio/edit'
-import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB, travelToDb } from './format'
+import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB, travelToDb, shortcut } from './format'
 import { Icon, type IconName } from './icons'
 import { useFrame, useSession } from './session'
 
@@ -52,7 +52,7 @@ export function IconButton(props: {
       className={`icon-button ${props.className ?? ''}`}
       aria-label={props.label}
       aria-pressed={props.pressed}
-      title={props.shortcut ? `${props.label} (${props.shortcut})` : props.label}
+      title={props.shortcut ? `${props.label} (${shortcut(props.shortcut)})` : props.label}
       disabled={props.disabled}
       onClick={props.onClick}
     >
@@ -267,5 +267,35 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       <span>{label}</span>
       {children}
     </label>
+  )
+}
+
+/** The level of the microphone, in every view. It lights up when the sound is too loud to be recorded cleanly. */
+export function InputMeter() {
+  const { studio, state, setDialog } = useSession()
+  const bar = useRef<HTMLElement>(null)
+  const clippedAt = useRef(-Infinity)
+  const [clipped, setClipped] = useState(false)
+  useMeter(
+    () => {
+      const level = studio.inputLevel()
+      const now = performance.now()
+      if (level >= 0.99) clippedAt.current = now
+      if (clipped !== now - clippedAt.current < 2000) setClipped(!clipped)
+      return level
+    },
+    (level) => {
+      if (bar.current) bar.current.style.transform = `scaleY(${level})`
+    },
+  )
+  if (!state.microphone) return null
+  return (
+    <button
+      className={clipped ? 'input-meter clipped' : 'input-meter'} aria-label={clipped ? 'Microphone level: too loud' : 'Microphone level'}
+      title={clipped ? 'Too loud: turn down the gain of your microphone' : `${state.microphone}. Click for the audio settings.`}
+      onClick={() => setDialog('audio')}
+    >
+      <span><i ref={bar} /></span>
+    </button>
   )
 }

@@ -21,6 +21,8 @@ export interface Session {
   /** The track whose takes are unfolded on the timeline. */
   takesId: string | null
   showTakes: (trackId: string | null) => void
+  /** Files are being read: the project must stay open until they are in. */
+  importing: boolean
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
   setAppearance: (appearance: Appearance) => void
@@ -40,6 +42,8 @@ export interface Session {
   duplicateClips: () => void
   removeClips: () => void
   toggleLoop: () => void
+  undo: () => void
+  redo: () => void
   goHome: () => void
 }
 

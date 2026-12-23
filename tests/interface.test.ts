@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
+import { stepAside } from '../src/ui/stage'
 import {
   compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, tappedTempo, unit, unitAmount, withTempo,
 } from '../src/ui/presets'
@@ -91,5 +92,22 @@ describe('tempo', () => {
     project.tracks[0].effects.delay.seconds = 0.5
     project.tracks[1].effects.delay.seconds = 0.33
     expect(withTempo(project, 60).tracks.map((t) => t.effects.delay.seconds)).toEqual([1, 0.33])
+  })
+})
+
+describe('stage', () => {
+  const room = { width: 1000, height: 700 }
+  const crowd = Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, x: 500, y: 400 }))
+  it('shows every track, even ten at the same spot', () => {
+    const at = [...stepAside(crowd, new Map(), room).values()]
+    expect(at[0]).toEqual({ dx: 0, dy: 0 })
+    at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a.dx - b.dx, a.dy - b.dy)).toBeGreaterThan(88)))
+  })
+  it('never moves a circle that already has a place', () => {
+    const first = stepAside(crowd, new Map(), room)
+    const others = new Map([...first].filter(([id]) => id !== '0'))
+    const next = stepAside(crowd.map((s) => (s.id === '0' ? { ...s, x: 200 } : s)), others, room)
+    for (const [id, offset] of others) expect(next.get(id)).toEqual(offset)
+    expect(next.get('0')).toEqual({ dx: 0, dy: 0 })
   })
 })

@@ -95,7 +95,7 @@ export function Arrange() {
   const timeAt = (clientX: number, el: Element) => Math.max(0, (clientX - el.getBoundingClientRect().left) / scale)
 
   function dragLoop(e: PointerEvent<HTMLDivElement>) {
-    if (e.button) return
+    if (e.button || recordingTrackId) return
     const el = e.currentTarget
     const from = snap(timeAt(e.clientX, el), e.altKey)
     let moved = false
@@ -290,6 +290,7 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
     const adding = e.shiftKey
     const ids = adding ? [...new Set([...clipIds, clip.id])] : selected ? clipIds : [clip.id]
     select(trackId, ids)
+    if (state.recordingTrackId) return // The song stays as it is during a take.
     const { tracks } = state.project
     const row = tracks.findIndex((t) => t.id === trackId)
     let moved = false
@@ -325,7 +326,7 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
       }}
       onKeyDown={(e) => {
         const step = arrowSteps(e)
-        if (!step?.x) return
+        if (!step?.x || state.recordingTrackId) return
         const beat = 60 / state.project.tempo
         studio.edit((p) => edit.moveClips(p, selected ? clipIds : [clip.id], step.x * beat))
       }}
