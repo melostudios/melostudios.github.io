@@ -105,9 +105,12 @@ const AUDIO_SETTINGS: Setting[] = [
   { name: OUTPUT, value: 'Default', choices: 'Default, or the name of an output, as the studio shows it' },
 ]
 
-function rememberedSettings(): Settings {
+/** Changes that have not reached the settings file yet, such as one made just before the page closed. */
+const NEW_SETTINGS_KEY = 'melo:new-settings'
+
+function rememberedSettings(key: string): Settings {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
     return Object.fromEntries(Object.entries(saved as object).filter(([, value]) => typeof value === 'string'))
   } catch {
     return {}
@@ -160,7 +163,7 @@ export class Studio {
   private failingSince = 0
   private settingsTimer: ReturnType<typeof setTimeout> | undefined
   /** Settings that are not in the folder yet. */
-  private newSettings: Settings = {}
+  private newSettings = rememberedSettings(NEW_SETTINGS_KEY)
   private allSettings = AUDIO_SETTINGS
   /** Sessions whose take is written, to end once the project that uses it is written too. */
   private written = new Set<string>()
@@ -215,7 +218,7 @@ export class Studio {
       problem: null,
       folder: null,
       folderNeedsPermission: false,
-      settings: rememberedSettings(),
+      settings: rememberedSettings(SETTINGS_KEY),
       inputs: [],
       outputs: [],
       microphone: null,
@@ -1217,6 +1220,7 @@ export class Studio {
     if (!changed.length) return
     this.keepSettings({ ...this.current.settings, ...Object.fromEntries(changed) })
     Object.assign(this.newSettings, Object.fromEntries(changed))
+    this.keepNewSettings()
     clearTimeout(this.settingsTimer)
     this.settingsTimer = setTimeout(() => void this.writeSettings(), SAVE_DELAY_MS)
   }
@@ -1228,14 +1232,24 @@ export class Studio {
     } catch { /* Private browsing: they last until the page closes. */ }
   }
 
+  private keepNewSettings() {
+    // Without a folder there is nothing to wait for: the file of one chosen later has the last word.
+    const waiting = (this.projects instanceof FolderStore || this.current.folderNeedsPermission) && Object.keys(this.newSettings).length
+    try {
+      if (waiting) localStorage.setItem(NEW_SETTINGS_KEY, JSON.stringify(this.newSettings))
+      else localStorage.removeItem(NEW_SETTINGS_KEY)
+    } catch { /* Private browsing. */ }
+  }
+
   private async writeSettings() {
     if (!(this.projects instanceof FolderStore)) return
-    const change = this.newSettings
-    this.newSettings = {}
+    const change = { ...this.newSettings }
     // Not worth a message: they are also in the browser, and tried again with the next change.
     const { settings } = this.current
     const all = this.allSettings.map((setting) => ({ ...setting, value: settings[setting.name] ?? setting.value }))
-    await this.projects.saveSettings(change, all).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
+    if (!(await this.projects.saveSettings(change, all).then(() => true, () => false))) return
+    this.newSettings = Object.fromEntries(Object.entries(this.newSettings).filter(([name, value]) => change[name] !== value))
+    this.keepNewSettings()
   }
 
   /**
