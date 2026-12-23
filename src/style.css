@@ -361,7 +361,6 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .sites a:hover { background: var(--raised); }
 .sites b { font-weight: 500; }
 .sites .quiet, .licenses, .conditions { font-size: 13px; }
-.add-site { justify-self: start; }
 .site-form, .credit-form { display: grid; gap: 14px; }
 dialog summary { cursor: pointer; }
 dialog details .credit-form { margin: 12px 0; }
@@ -372,3 +371,5 @@ dialog details .credit-form { margin: 12px 0; }
 .conditions ul { padding-left: 18px; }
 .conditions .button { background: var(--panel); }
 .licenses { margin: 0 0 12px; }
+.music { max-height: 212px; overflow: auto; }
+.piece { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 0; }

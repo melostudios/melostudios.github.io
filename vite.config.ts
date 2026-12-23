@@ -26,7 +26,7 @@ const securityPolicy: Plugin = {
   ],
 }
 
-/** Lists every file of the studio for the service worker, once the build is complete. */
+/** Lists every file of the studio for the service worker, except the music, which is large, once the build is complete. */
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
@@ -34,7 +34,7 @@ const offline: Plugin = {
     const files = readdirSync('dist', { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replace(/^dist\//, ''))
-      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/'))
+      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !f.startsWith('music/'))
       .sort()
     const hash = createHash('sha256')
     for (const f of files) hash.update(f).update(readFileSync(`dist/${f}`))

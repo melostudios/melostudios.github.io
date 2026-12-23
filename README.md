@@ -119,7 +119,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[Mozilla Public License 2.0](LICENSE): you are free to use and modify the code. If you distribute files from this project that you have changed, those files must stay open under the same license. The app also includes [third-party software](public/third-party-licenses.txt).
+[Mozilla Public License 2.0](LICENSE): you are free to use and modify the code. If you distribute files from this project that you have changed, those files must stay open under the same license. The app also includes [third-party software](public/third-party-licenses.txt). The [music served with the app](public/music/README.md) keeps the licenses of its authors.
 
 ---
 

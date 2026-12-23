@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { IMPORT_ACCEPT, readCredit } from '../studio/codecs'
 import { conditions, creditsOf, creditsText, LICENSES, VERSIONS, webAddress, type Credit, type License } from '../studio/credit'
 import * as edit from '../studio/edit'
 import { isAudible, type Project, type Track } from '../studio/model'
-import { Field } from './controls'
+import { Field, IconButton } from './controls'
 import { Dialog } from './dialogs'
+import { MUSIC, type Piece } from './music'
 import { remember, remembered, useSession } from './session'
 
 interface Site { name: string; url: string; note?: string }
@@ -18,6 +19,8 @@ const SITES: Site[] = [
   { name: 'Free Music Archive', url: 'https://freemusicarchive.org/', note: 'Complete songs, all styles' },
   { name: 'OpenGameArt', url: 'https://opengameart.org/', note: 'Music and loops made for games' },
 ]
+const musicUrl = (piece: Piece) => `./music/${piece.file}.opus`
+const OFFLINE = 'This music could not be loaded. Check your connection, then try again.'
 const SITES_KEY = 'melo:music-sites'
 const MAX_SITES = 50
 
@@ -37,6 +40,9 @@ export function parseSites(stored: string | undefined): Site[] {
 
 export function LibraryDialog({ onClose }: { onClose: () => void }) {
   const { importFiles } = useSession()
+  const [playing, setPlaying] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const player = useRef<HTMLAudioElement>(null)
   const [sites, setSites] = useState(() => parseSites(remembered(SITES_KEY)))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
@@ -45,6 +51,12 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null)
   const name = useRef<HTMLInputElement>(null)
   const address = useRef<HTMLInputElement>(null)
+
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => void (open.current = false)
+  }, [])
 
   const keep = (next: Site[]) => {
     setSites(next)
@@ -58,6 +70,32 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
     keep([...sites, { name: name.current!.value.trim() || new URL(url).hostname, url }])
     setError('')
     setAdding(false)
+  }
+  /** One at a time, straight from the site, without touching the project. */
+  const listen = (piece: Piece) => {
+    const audio = player.current!
+    setError('')
+    if (playing === piece.file) return audio.pause()
+    audio.src = musicUrl(piece)
+    setPlaying(piece.file)
+    // Choosing another piece interrupts this one, which is not a failure.
+    audio.play().catch((e: DOMException) => { if (e.name !== 'AbortError') { setPlaying(''); setError(OFFLINE) } })
+  }
+  const use = async (piece: Piece) => {
+    player.current!.pause()
+    setError('')
+    setFetching(true)
+    try {
+      const answer = await fetch(musicUrl(piece))
+      if (!answer.ok) throw new Error()
+      const file = new File([await answer.blob()], `${piece.credit.title}.opus`, { type: 'audio/ogg' })
+      if (!open.current) return // Closed in the meantime: the artist changed their mind.
+      onClose()
+      importFiles([file], piece.credit)
+    } catch {
+      setError(OFFLINE)
+      setFetching(false)
+    }
   }
   const suggestions = SITES.filter((s) => !sites.some((k) => k.url === s.url))
 
@@ -79,6 +117,20 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Free music" onClose={onClose}>
       <h2>Free music</h2>
+      <h3>Ready to sing over</h3>
+      <ul className="sites music">
+        {MUSIC.map((m) => (
+          <li key={m.file}>
+            <IconButton icon={playing === m.file ? 'pause' : 'play'} label={`${playing === m.file ? 'Stop' : 'Listen to'} ${m.credit.title}`} onClick={() => listen(m)} />
+            <span className="piece" title={LICENSES[m.credit.license].summary}>
+              <b>{m.credit.title}</b><span className="quiet">{m.credit.author} · {LICENSES[m.credit.license].name} · {m.about}</span>
+            </span>
+            <button className="button small" aria-label={`Add ${m.credit.title}`} disabled={fetching} onClick={() => use(m)}>Add</button>
+          </li>
+        ))}
+      </ul>
+      <audio ref={player} onPause={(e) => e.currentTarget.paused && setPlaying('')} onEnded={() => setPlaying('')} />
+      <h3>On other sites</h3>
       <p className="quiet">Find music that its author lets you use, download it, then add it here. Each site opens in a new tab.</p>
       <ul className="sites">
         {sites.map((s) => (
@@ -88,7 +140,11 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
-      {!adding ? <button className="button small add-site" onClick={() => setAdding(true)}>Add a site</button> : (
+      <div className="buttons">
+        <button className="button main" onClick={() => picker.current!.click()}>Add downloaded music</button>
+        {!adding && <button className="button" onClick={() => setAdding(true)}>Add a site</button>}
+      </div>
+      {adding && (
         <>
           {suggestions.length > 0 && (
             <div className="buttons" role="group" aria-label="Suggestions">
@@ -113,10 +169,7 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
         </dl>
         <p className="quiet">The license is on the page of each piece. This is a summary, not legal advice.</p>
       </details>
-      <div className="dialog-actions">
-        <button className="button" onClick={onClose}>Close</button>
-        <button className="button main" onClick={() => picker.current!.click()}>Add downloaded music</button>
-      </div>
+      <div className="dialog-actions"><button className="button" onClick={onClose}>Close</button></div>
       <input
         ref={picker} type="file" accept={IMPORT_ACCEPT} multiple hidden aria-label="Downloaded music"
         onChange={async (e) => {
