@@ -1,10 +1,16 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { dictionary } from 'cmu-pronouncing-dictionary'
 import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { ENGLISH_FILE, JAPANESE_FILES } from './src/lyrics/files.ts'
 
-/** The studio only ever talks to its own site, and the browser enforces it. */
+/**
+ * The studio only talks to its own site, and the browser enforces it. The one exception is the lyrics
+ * search, which sends a title and an artist when somebody asks for it (src/lyrics/find.ts).
+ */
 const POLICY = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -12,7 +18,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "connect-src 'self' blob: data:",
+  "connect-src 'self' blob: data: https://lrclib.net",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -26,6 +32,31 @@ const securityPolicy: Plugin = {
   ],
 }
 
+/**
+ * Publishes the dictionaries that tell how lyrics sound. They come from packages, so the repository does not
+ * hold a copy. The studio downloads them only for songs that need them.
+ */
+const NAMES = [ENGLISH_FILE, ...JAPANESE_FILES]
+const DICTIONARY = /^dictionaries\/([a-z_]+)\.bin$/
+const readDictionary = (name: string): Buffer =>
+  name === ENGLISH_FILE
+    ? gzipSync(Object.entries(dictionary).map(([word, sounds]) => `${word} ${sounds}`).join('\n'))
+    : readFileSync(`node_modules/@sglkc/kuromoji/dict/${name}.dat.gz`)
+
+const dictionaries: Plugin = {
+  name: 'dictionaries',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const name = DICTIONARY.exec(request.url?.slice(1) ?? '')?.[1]
+      if (name && NAMES.includes(name)) response.end(readDictionary(name))
+      else next()
+    })
+  },
+  generateBundle() {
+    for (const name of NAMES) this.emitFile({ type: 'asset', fileName: `dictionaries/${name}.bin`, source: readDictionary(name) })
+  },
+}
+
 /** Lists every file of the studio for the service worker, once the build is complete. */
 const offline: Plugin = {
   name: 'offline',
@@ -34,7 +65,7 @@ const offline: Plugin = {
     const files = readdirSync('dist', { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replace(/^dist\//, ''))
-      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/'))
+      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !DICTIONARY.test(f))
       .sort()
     const hash = createHash('sha256')
     for (const f of files) hash.update(f).update(readFileSync(`dist/${f}`))
@@ -47,7 +78,7 @@ const offline: Plugin = {
 export default defineConfig({
   // Relative paths let the same build run from any folder, such as GitHub Pages.
   base: './',
-  plugins: [react(), securityPolicy, offline],
+  plugins: [react(), dictionaries, securityPolicy, offline],
   // AudioWorklet modules must stay real files: inlined data: URLs are not accepted everywhere.
   build: { assetsInlineLimit: 0 },
   test: { include: ['tests/**/*.test.ts'] },

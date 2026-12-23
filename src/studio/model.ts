@@ -1,3 +1,4 @@
+import { parseLyrics, type Lyrics } from '../lyrics/lyrics'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
@@ -97,6 +98,8 @@ export interface Project {
   loop: { on: boolean; start: number; end: number }
   tracks: Track[]
   assets: Record<string, Asset>
+  /** The words of the song. Undefined when there are none. */
+  lyrics?: Lyrics
 }
 
 export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
@@ -200,6 +203,7 @@ export function parseProject(data: unknown): Project {
   }
   const loop = object(p.loop ?? {}, 'loop')
   const loopStart = number(loop.start, 0, MAX_DURATION, 0)
+  const lyrics = parseLyrics(p.lyrics)
 
   return {
     version: FORMAT_VERSION,
@@ -210,6 +214,7 @@ export function parseProject(data: unknown): Project {
     masterGain: number(p.masterGain, 0, 4, 1),
     loop: { on: loop.on === true, start: loopStart, end: number(loop.end, loopStart, MAX_DURATION, loopStart + 8) },
     assets: { ...assets },
+    ...(lyrics && { lyrics }),
     tracks: list(p.tracks).map((raw) => {
       const t = object(raw, 'track')
       const clips = list(t.clips).map((rawClip): Clip => {

@@ -120,6 +120,27 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 
 - **The microphone delay can grow by itself.** When audio arrives late, the browser inserts a short gap of pure zeros and stays late. The recorder recognises these gaps, removes them and updates the latency (`mic.slipped`).
 
+## Lyrics
+
+`project.lyrics` holds the words, the start of each line and the corrected pronunciations. `src/lyrics` does the work, without any interface:
+
+| File | Role |
+| --- | --- |
+| `lyrics.ts` | Data, validation, pasted text and LRC files, times |
+| `korean.ts` | Korean as it is really pronounced: linking, assimilation, hardening |
+| `japanese.ts` | Japanese, from the words and readings of the dictionary |
+| `english.ts` | English, from the CMU dictionary |
+| `european.ts`, `french.ts` | Spanish, Italian, German and French, by rules |
+| `sounds.ts` | How sounds and syllables are written for each reader |
+| `phonetics.ts`, `phonetics.worker.ts`, `pronounce.ts` | The whole song, in the background |
+| `find.ts` | Search for the lyrics of a released song |
+
+- **The reader matters.** 우 is written "u" for an English reader and "ou" for a French one. To add a reader, extend `READERS`, the tables in `sounds.ts` and `korean.ts`, and `japanese.ts`.
+- **Automatic pronunciations are not saved**, only corrections are, for each reader. An improved rule therefore reaches existing projects.
+- **Dictionaries** (17 MB for Japanese, 1 MB for English) are published by the build, downloaded only for songs that need them, then kept on the device.
+- **Known limits:** the sung reading of a kanji may differ from the usual one, German compounds and French verbs in *-ent* are guessed, and other languages are written by hand.
+- **Never put the lyrics of an existing song in this repository**, tests included.
+
 ## Formats
 
 | Format | Import | Export |
