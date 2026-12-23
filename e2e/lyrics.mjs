@@ -23,7 +23,6 @@ const check = (ok, message) => {
 try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: Number(process.env.SCALE ?? 1) })
-  await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'language', { get: () => window.name || 'en-US' }))
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))
   const asked = []
@@ -111,13 +110,16 @@ try {
   check((await page.$$('.lyric.past')).length === 2, 'the start of each line can be marked while listening')
 
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('.saving').textContent))
-  await page.evaluate(() => { window.name = 'fr-CH' })
+  await page.evaluate(() => localStorage.setItem('melo:language', 'fr'))
   await page.reload()
   await (await page.waitForSelector('.project')).click()
-  await click('Lyrics')
+  await click('Paroles')
   await page.waitForFunction(() => document.querySelectorAll('.lyric small').length === 3)
   check((await sounds()).join('|') === 'ba-da-ga boul-lo-yô|ga-tchi go-ro-yô|byol-ppi-tchi ou-so-yô', 'the lyrics are saved, and a French reader gets a French spelling')
-  await page.screenshot({ path: `${SHOTS}/lyrics-fr.png` })
+  for (const tab of ['Texte', 'Sons', 'Calage', 'Chanter']) {
+    await click(tab)
+    await page.screenshot({ path: `${SHOTS}/lyrics-fr-${tab}.png` })
+  }
   await page.setViewport({ width: 390, height: 780, deviceScaleFactor: 2 })
   await page.screenshot({ path: `${SHOTS}/lyrics-phone.png` })
 } catch (e) {

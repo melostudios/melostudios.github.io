@@ -32,7 +32,7 @@ export async function findLyrics(title: string, artist: string): Promise<FoundLy
   }
   if (response.status === 429 || response.status === 503) {
     const wait = Number(response.headers.get('Retry-After'))
-    throw new Error(`LRCLIB is busy. Try again in ${wait > 0 && wait < 3600 ? `${Math.ceil(wait)} seconds` : 'a minute'}.`)
+    throw new Error(wait > 0 && wait < 3600 ? `LRCLIB is busy. Try again in ${Math.ceil(wait)} s.` : 'LRCLIB is busy. Try again in a minute.')
   }
   if (!response.ok) throw new Error(TROUBLE)
   return readAnswer(await response.json().catch(() => []))

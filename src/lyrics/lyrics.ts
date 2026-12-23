@@ -1,3 +1,5 @@
+import { mark } from '../i18n'
+
 /** The words of the song, kept in the project. Times are in seconds. */
 export interface LyricLine {
   text: string
@@ -9,13 +11,13 @@ export interface LyricLine {
 
 /** Korean and Japanese are recognised by their letters. The others must be chosen. */
 export const LANGUAGES = {
-  auto: 'Korean and Japanese',
-  en: 'English',
-  es: 'Spanish',
-  it: 'Italian',
-  de: 'German',
-  fr: 'French',
-  other: 'Another language, I write it myself',
+  auto: mark('Korean and Japanese'),
+  en: mark('English'),
+  es: mark('Spanish'),
+  it: mark('Italian'),
+  de: mark('German'),
+  fr: mark('French'),
+  other: mark('Another language, I write it myself'),
 } as const
 export type Language = keyof typeof LANGUAGES
 

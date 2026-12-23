@@ -136,7 +136,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `phonetics.ts`, `phonetics.worker.ts`, `pronounce.ts` | The whole song, in the background |
 | `find.ts` | Search for the lyrics of a released song |
 
-- **The reader matters.** 우 is written "u" for an English reader and "ou" for a French one. To add a reader, extend `READERS`, the tables in `sounds.ts` and `korean.ts`, and `japanese.ts`.
+- **The reader matters.** 우 is written "u" for an English reader and "ou" for a French one. It is the language of the interface. To add a reader, extend `READERS`, the tables in `sounds.ts` and `korean.ts`, and `japanese.ts`.
 - **Automatic pronunciations are not saved**, only corrections are, for each reader. An improved rule therefore reaches existing projects.
 - **Dictionaries** (17 MB for Japanese, 1 MB for English) are published by the build, downloaded only for songs that need them, then kept on the device.
 - **Known limits:** the sung reading of a kanji may differ from the usual one, German compounds and French verbs in *-ent* are guessed, and other languages are written by hand.

@@ -1,0 +1,60 @@
+/** The lyrics panel. */
+export default {
+  'Lyrics': 'Paroles',
+  'Sing': 'Chanter',
+  'Words': 'Texte',
+  'Sounds': 'Sons',
+  'Timing': 'Calage',
+  'Smaller': 'Réduire',
+  'Larger': 'Agrandir',
+  'Close the lyrics': 'Fermer les paroles',
+  'Try again': 'Réessayer',
+  'Done': 'Terminé',
+
+  // Words
+  'Words of the song': 'Texte de la chanson',
+  'Write or paste the words here, in any language. Timed lyrics (LRC) work too.': 'Écris ou colle les paroles ici, dans n’importe quelle langue. Les paroles synchronisées (LRC) marchent aussi.',
+  'Song': 'Chanson',
+  'Song title': 'Titre de la chanson',
+  'Artist': 'Artiste',
+  'Find': 'Chercher',
+  'Finding…': 'Recherche…',
+  'Find sends the song and the artist to this public database:': 'Chercher envoie le titre et l’artiste à cette base publique :',
+  'Lyrics belong to their authors: get their permission before you publish them.': 'Les paroles appartiennent à leurs auteurs : demande leur accord avant de les publier.',
+  'timed': 'synchronisées',
+  'No lyrics found. Check the spelling, or paste them below.': 'Aucune parole trouvée. Vérifie l’orthographe, ou colle-les ci-dessous.',
+  'Lyrics added, with their timing.': 'Paroles ajoutées et synchronisées.',
+  'Lyrics added. Set their timing when you are ready.': 'Paroles ajoutées. Cale-les sur la musique quand tu veux.',
+  'LRCLIB does not answer. Check your connection, or paste the lyrics yourself.': 'LRCLIB ne répond pas. Vérifie ta connexion, ou colle les paroles toi-même.',
+  'LRCLIB is busy. Try again in {n} s.': 'LRCLIB est débordé. Réessaie dans {n} s.',
+  'LRCLIB is busy. Try again in a minute.': 'LRCLIB est débordé. Réessaie dans une minute.',
+
+  // How to pronounce
+  'Show how to pronounce': 'Afficher la prononciation',
+  'Language of the song': 'Langue de la chanson',
+  'Korean and Japanese': 'Coréen et japonais',
+  'English': 'Anglais',
+  'Spanish': 'Espagnol',
+  'Italian': 'Italien',
+  'German': 'Allemand',
+  'French': 'Français',
+  'Another language, I write it myself': 'Autre langue, je l’écris moi-même',
+  'Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable. Korean and Japanese are always recognized.':
+    'C’est écrit automatiquement : écoute la chanson et corrige ce qui sonne autrement. Un tiret, une syllabe. Le coréen et le japonais sont toujours reconnus.',
+  'Write how it sounds': 'Écris comment ça se prononce',
+  'How to pronounce: {words}': 'Prononciation : {words}',
+  'Automatic': 'Automatique',
+  'Writing the pronunciation…': 'Écriture de la prononciation…',
+  'Downloading a dictionary (17 MB), only once…': 'Téléchargement d’un dictionnaire (17 Mo), une seule fois…',
+  'Downloading a dictionary, only once…': 'Téléchargement d’un dictionnaire, une seule fois…',
+  'The dictionary could not be downloaded. Check your connection, then try again.': 'Le dictionnaire n’a pas pu être téléchargé. Vérifie ta connexion, puis réessaie.',
+  'The pronunciation could not be written. Reload the page, then try again.': 'La prononciation n’a pas pu être écrite. Recharge la page, puis réessaie.',
+
+  // Timing
+  'Now: {words}': 'Maintenant : {words}',
+  'Play the song': 'Lancer la chanson',
+  'Press this button, or Enter, at the first word of each line. Click a line to start again from there.':
+    'Appuie sur ce bouton, ou sur Entrée, au premier mot de chaque ligne. Clique sur une ligne pour reprendre à partir de là.',
+  'All 0.5 s earlier': 'Tout avancer de 0,5 s',
+  'All 0.5 s later': 'Tout retarder de 0,5 s',
+}

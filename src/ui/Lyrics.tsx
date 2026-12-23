@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { mark, t, translateMessage, useLanguage } from '../i18n'
 import { findLyrics, type FoundLyrics } from '../lyrics/find'
 import { isJapanese } from '../lyrics/japanese'
 import {
@@ -8,14 +9,11 @@ import { pronounce } from '../lyrics/pronounce'
 import { projectDuration } from '../studio/model'
 import { Field, IconButton, Segments, Switch } from './controls'
 import { formatTime } from './format'
-import { explain, remember, remembered, useFrame, useSession } from './session'
+import { remember, remembered, useFrame, useSession } from './session'
 
 type Mode = 'sing' | 'words' | 'sounds' | 'timing'
 const SOUNDS_KEY = 'melo:lyrics-sounds'
 const EMPTY: Lyrics = { lines: [], language: 'auto' }
-
-/** The language of the person who reads the screen. */
-const useReader = (): Reader => (/^fr/i.test(navigator.language) ? 'fr' : 'en')
 
 /** The words of the song. They follow the music, with a line below that tells how to pronounce them. */
 export function LyricsPanel({ onClose }: { onClose: () => void }) {
@@ -24,7 +22,7 @@ export function LyricsPanel({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<Mode>(lyrics.lines.length ? 'sing' : 'words')
   const [large, setLarge] = useState(false)
   const [sounds, setSounds] = useState(remembered(SOUNDS_KEY) !== 'off')
-  const reader = useReader()
+  const reader: Reader = useLanguage()
   const { written, note, problem, retry } = useSounds(lyrics, reader)
   const soundOf = (line: LyricLine) => line.sounds?.[reader] ?? written.get(line.text)
 
@@ -35,19 +33,19 @@ export function LyricsPanel({ onClose }: { onClose: () => void }) {
     })
   const timed = lyrics.lines.some((l) => l.at !== undefined)
   return (
-    <aside className={large ? 'lyrics large' : 'lyrics'} aria-label="Lyrics">
+    <aside className={large ? 'lyrics large' : 'lyrics'} aria-label={t('Lyrics')}>
       <header>
         <Segments<Mode>
-          label="Lyrics" value={mode} onChange={setMode}
-          options={lyrics.lines.length ? [['sing', 'Sing'], ['words', 'Words'], ['sounds', 'Sounds'], ['timing', 'Timing']] : [['words', 'Words']]}
+          label={t('Lyrics')} value={mode} onChange={setMode}
+          options={lyrics.lines.length ? [['sing', t('Sing')], ['words', t('Words')], ['sounds', t('Sounds')], ['timing', t('Timing')]] : [['words', t('Words')]]}
         />
-        <IconButton className="enlarge" icon="expand" label={large ? 'Smaller' : 'Larger'} pressed={large} onClick={() => setLarge(!large)} />
-        <IconButton icon="close" label="Close the lyrics" onClick={onClose} />
+        <IconButton className="enlarge" icon="expand" label={large ? t('Smaller') : t('Larger')} pressed={large} onClick={() => setLarge(!large)} />
+        <IconButton icon="close" label={t('Close the lyrics')} onClick={onClose} />
       </header>
       {note && <p className="lyrics-note quiet" role="status">{note}</p>}
       {problem && (
         <p className="lyrics-note" role="alert">
-          {problem} <button className="link" onClick={retry}>Try again</button>
+          {translateMessage(problem)} <button className="link" onClick={retry}>{t('Try again')}</button>
         </p>
       )}
       {mode === 'words' || !lyrics.lines.length ? (
@@ -82,15 +80,15 @@ function useSounds({ lines, language }: Lyrics, reader: Reader) {
     setProblem('')
     if (!words.length || language === 'other') return setWritten(NONE)
     // Most songs take an instant: only a longer wait needs a word.
-    const slow = setTimeout(() => setNote('Writing the pronunciation…'), 300)
-    const downloading = () => open && setNote(`Downloading a dictionary${isJapanese(words) ? ' (17 MB)' : ''}, only once…`)
+    const slow = setTimeout(() => setNote(t('Writing the pronunciation…')), 300)
+    const downloading = () => open && setNote(isJapanese(words) ? t('Downloading a dictionary (17 MB), only once…') : t('Downloading a dictionary, only once…'))
     pronounce(words, language, reader, downloading).then(
       (found) => {
         if (!open) return
         lastSounds = { key, found }
         setWritten(found)
       },
-      (e: unknown) => open && setProblem(explain(e)),
+      (e: unknown) => open && setProblem((e as Error).message),
     ).finally(() => {
       clearTimeout(slow)
       if (open) setNote('')
@@ -165,17 +163,17 @@ function Words({ lyrics, save, onDone }: EditorProps & { onDone: () => void }) {
   }
   const use = (found: FoundLyrics) => {
     save((l) => ({ ...l, lines: withText([], found.text) }))
-    notify(found.timed ? 'Lyrics added, with their timing.' : 'Lyrics added. Set their timing when you are ready.')
+    notify(found.timed ? t('Lyrics added, with their timing.') : t('Lyrics added. Set their timing when you are ready.'))
     onDone()
   }
   return (
     <div className="lyric-editor">
       <Finder onPick={use} />
       <textarea
-        key={before} ref={field} defaultValue={before} onBlur={keep} aria-label="Words of the song" dir="auto" spellCheck={false}
-        placeholder="Write or paste the words here, in any language. Timed lyrics (LRC) work too."
+        key={before} ref={field} defaultValue={before} onBlur={keep} aria-label={t('Words of the song')} dir="auto" spellCheck={false}
+        placeholder={t('Write or paste the words here, in any language. Timed lyrics (LRC) work too.')}
       />
-      <button className="button main" onClick={() => field.current!.value.trim() && onDone()}>Done</button>
+      <button className="button main" onClick={() => field.current!.value.trim() && onDone()}>{t('Done')}</button>
     </div>
   )
 }
@@ -197,27 +195,27 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
       // Several versions of a song exist: the one that lasts as long as this one comes first.
       const all = (await findLyrics(title, artist)).sort((a, b) => Math.abs(a.duration - length) - Math.abs(b.duration - length))
       setFound(all)
-      if (!all.length) setMessage('No lyrics found. Check the spelling, or paste them below.')
+      if (!all.length) setMessage(mark('No lyrics found. Check the spelling, or paste them below.'))
     } catch (e) {
-      setMessage(explain(e))
+      setMessage((e as Error).message)
     }
     setBusy(false)
   }
   return (
     <form className="finder" onSubmit={(e) => { e.preventDefault(); void search() }}>
       <div className="finder-fields">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Song" aria-label="Song title" maxLength={200} />
-        <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Artist" aria-label="Artist" maxLength={200} />
-        <button className="button" disabled={busy || !title.trim()}>{busy ? 'Finding…' : 'Find'}</button>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Song')} aria-label={t('Song title')} maxLength={200} />
+        <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder={t('Artist')} aria-label={t('Artist')} maxLength={200} />
+        <button className="button" disabled={busy || !title.trim()}>{busy ? t('Finding…') : t('Find')}</button>
       </div>
-      <p className="quiet">Sends the song and artist to <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>, a public database. Lyrics belong to their authors: get their permission before you publish them.</p>
-      {message && <p role="alert">{message}</p>}
+      <p className="quiet">{t('Find sends the song and the artist to this public database:')} <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>. {t('Lyrics belong to their authors: get their permission before you publish them.')}</p>
+      {message && <p role="alert">{translateMessage(message)}</p>}
       {found && found.length > 0 && (
         <div className="found">
           {found.map((song, i) => (
             <button type="button" key={i} onClick={() => onPick(song)}>
               <b>{song.title}</b>
-              <span className="quiet">{[song.artist, song.album, song.duration ? formatTime(song.duration).replace(/\.\d$/, '') : '', song.timed ? 'timed' : ''].filter(Boolean).join(' · ')}</span>
+              <span className="quiet">{[song.artist, song.album, song.duration ? formatTime(song.duration).replace(/\.\d$/, '') : '', song.timed ? t('timed') : ''].filter(Boolean).join(' · ')}</span>
             </button>
           ))}
         </div>
@@ -233,24 +231,24 @@ function Sounds({ lyrics, save, reader, soundOf, shown, show }: EditorProps & { 
   const different = lines.filter((line, i) => line.text && lines.findIndex((l) => l.text === line.text) === i)
   return (
     <div className="lyric-editor">
-      <div className="option"><b>Show how to pronounce</b><Switch label="Show how to pronounce" on={shown} onChange={show} /></div>
-      <Field label="Language of the song">
+      <div className="option"><b>{t('Show how to pronounce')}</b><Switch label={t('Show how to pronounce')} on={shown} onChange={show} /></div>
+      <Field label={t('Language of the song')}>
         <select value={language} onChange={(e) => save((l) => ({ ...l, language: e.target.value as Language }))}>
-          {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         </select>
       </Field>
-      <p className="quiet">Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable. Korean and Japanese are always recognized.</p>
+      <p className="quiet">{t('Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable. Korean and Japanese are always recognized.')}</p>
       <div className="sound-list">
         {different.map((line) => (
           <label key={line.text}>
             <span dir="auto" lang={languageOf(lines)}>{line.text}</span>
             <span className="sound-field">
               <input
-                key={soundOf(line) ?? ''} defaultValue={soundOf(line) ?? ''} placeholder="Write how it sounds" maxLength={1500} spellCheck={false} aria-label={`How to pronounce: ${line.text}`}
+                key={soundOf(line) ?? ''} defaultValue={soundOf(line) ?? ''} placeholder={t('Write how it sounds')} maxLength={1500} spellCheck={false} aria-label={t('How to pronounce: {words}', { words: line.text })}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                 onBlur={(e) => { if (e.target.value.trim() !== (soundOf(line) ?? '')) correct(line.text, e.target.value) }}
               />
-              {line.sounds?.[reader] && <button type="button" className="link" onClick={() => correct(line.text, '')}>Automatic</button>}
+              {line.sounds?.[reader] && <button type="button" className="link" onClick={() => correct(line.text, '')}>{t('Automatic')}</button>}
             </span>
           </label>
         ))}
@@ -285,12 +283,12 @@ function Timing({ lyrics, onDone }: { lyrics: Lyrics; onDone: () => void }) {
   return (
     <div className="lyric-editor">
       <button className="button main mark-line" autoFocus disabled={recording || next < 0 || !state.project.tracks.length} onClick={press}>
-        {state.playing ? <span dir="auto">Now: {lines[next]?.text}</span> : 'Play the song'}
+        {state.playing ? <span dir="auto">{t('Now: {words}', { words: lines[next]?.text ?? '' })}</span> : t('Play the song')}
       </button>
-      <p className="quiet">Press this button, or Enter, at the first word of each line. Click a line to start again from there.</p>
+      <p className="quiet">{t('Press this button, or Enter, at the first word of each line. Click a line to start again from there.')}</p>
       <div className="buttons">
-        <button className="button small" onClick={() => put((all) => shiftTimes(all, -0.5))}>All 0.5 s earlier</button>
-        <button className="button small" onClick={() => put((all) => shiftTimes(all, 0.5))}>All 0.5 s later</button>
+        <button className="button small" onClick={() => put((all) => shiftTimes(all, -0.5))}>{t('All 0.5 s earlier')}</button>
+        <button className="button small" onClick={() => put((all) => shiftTimes(all, 0.5))}>{t('All 0.5 s later')}</button>
       </div>
       <div className="time-list" ref={list}>
         {lines.map((line, i) => (
