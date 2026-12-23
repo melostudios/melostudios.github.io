@@ -12,6 +12,13 @@ import { clipEnd, projectDuration, type Project, type Track } from './model'
 
 export type Settings = Record<string, string>
 
+export interface Setting {
+  name: string
+  value: string
+  /** What can be written: every possible value, or a sentence. */
+  choices: string[] | string
+}
+
 const SETTINGS_MARK = '<!-- melo-studios:settings -->'
 const LINE = /^(\s*[-*]\s+)([^:\n]{1,60}?)(\s*:[ \t]*)(.*?)\s*$/
 const MOST_SETTINGS = 100
@@ -29,24 +36,47 @@ export function readSettings(text: string): Settings {
   return Object.fromEntries(found)
 }
 
-/** Puts new values in the file, and leaves every other line as the artist wrote it. */
-export function writeSettings(text: string | undefined, change: Settings): string {
+/**
+ * Puts new values in the file, and leaves every other line as the artist wrote it. The settings of
+ * `all` that are missing are added, and explained in a table.
+ */
+export function writeSettings(text: string | undefined, change: Settings, all: Setting[] = []): string {
+  const eol = text?.includes('\r\n') ? '\r\n' : '\n'
   const left = new Map(Object.entries(change).map(([name, value]) => [oneLine(name).replaceAll(':', ' ').slice(0, 60).trim(), oneLine(value).slice(0, LONGEST_VALUE)]))
   const lines = (text ?? `# Melo Studios\n\nThe settings of the studio. They are read again each time it opens this folder.\nYou can change what follows the colon.\n\n${SETTINGS_MARK}\n`).split(/\r?\n/)
+  const missing = new Map(all.map((setting) => [setting.name, oneLine(setting.value)]))
   let last = -1
   const next = lines.map((line, i) => {
     const [, bullet, name, colon] = LINE.exec(line) ?? []
     if (!name) return line
     last = i
+    missing.delete(name)
     const value = left.get(name)
     if (value === undefined) return line
     left.delete(name)
     return bullet + name + colon.trimEnd() + (value && ` ${value}`)
   })
-  const added = [...left].filter(([name]) => name).map(([name, value]) => `- ${name}:${value && ` ${value}`}`)
+  const added = [...new Map([...missing, ...left])].filter(([name]) => name).map(([name, value]) => `- ${name}:${value && ` ${value}`}`)
   if (last >= 0) next.splice(last + 1, 0, ...added)
   else next.splice(next.at(-1) === '' ? next.length - 1 : next.length, 0, ...added)
-  return next.join('\n')
+  if (missing.size) explain(next, all)
+  return next.join(eol)
+}
+
+const TABLE = '| Setting | What you can write |'
+
+/** Adds what is missing from the table of settings. Its lines are never read as settings. */
+function explain(lines: string[], all: Setting[]) {
+  if (!lines.includes(TABLE)) {
+    if (lines.at(-1) !== '') lines.push('')
+    lines.push(TABLE, '| --- | --- |', '')
+  }
+  const cells = (line: string) => line.split('|').map((cell) => cell.trim())
+  let end = lines.indexOf(TABLE)
+  const known = new Set<string>()
+  for (; lines[end]?.startsWith('|'); end++) known.add(cells(lines[end])[1])
+  const rows = all.filter(({ name }) => !known.has(name)).map(({ name, choices }) => `| ${name} | ${typeof choices === 'string' ? choices : choices.join(', ')} |`)
+  lines.splice(end, 0, ...rows)
 }
 
 const oneLine = (value: string) => String(value).replace(/\s+/g, ' ').trim()
