@@ -67,9 +67,12 @@ export default {
   'Walk into the mix.': 'Entre dans le mix.',
   'Every track is a circle. Slide it left or right, bring it closer to make it louder.':
     'Chaque piste est un cercle. Glisse-le à gauche ou à droite, rapproche-le pour l’entendre plus fort.',
-  'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Rien n’est envoyé.',
+  'Start from anything.': 'Pars de ce que tu veux.',
+  'A beat, a free track from the library, or a song you love: take its voice out and sing over it, with the lyrics on screen. Hum a melody, and it becomes notes.':
+    'Un beat, un titre libre de la bibliothèque, ou un morceau que tu aimes : retire la voix et chante dessus, paroles à l’écran. Fredonne une mélodie, elle devient des notes.',
+  'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Ta musique reste chez toi.',
   'Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.':
-    'Ta musique reste sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
+    'Tout se passe sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
   'The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.':
     'Le studio : un morceau de huit pistes, de la voix principale au shaker, sur une ligne de temps.',
   'The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice.':

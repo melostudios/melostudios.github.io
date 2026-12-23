@@ -1,7 +1,8 @@
 // Opens every screen day and night, in both languages, on three sizes of screen, and checks what a tired
 // eye would miss: text that is cut or hard to read, controls without a name, pages that overflow.
+// On the largest one, the rules of WCAG 2.2 A and AA are checked too, with axe.
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. SHOTS=folder also saves pictures.
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 
@@ -17,6 +18,7 @@ for (const file of await readdir('src/i18n/fr')) Object.assign(french, (await im
 let language = 'en'
 /** The name of a button, as it is shown. The app puts a fixed space before some French signs. */
 const shown = (name) => (language === 'fr' && french[name] ? french[name].replace(/ (?=[:;?!»%])/g, '\u00a0') : name)
+const axe = await readFile(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8')
 let failed = false
 const check = (ok, message) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${message}`)
@@ -94,6 +96,12 @@ function inspect() {
     if (contrast < (large ? 3 : 4.5) - 0.05) say(el, `contrast ${contrast.toFixed(1)}`)
   }
   return [...found]
+}
+
+/** Runs in the page, once axe is there. */
+async function inspectAccess() {
+  const { violations } = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] })
+  return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))
 }
 
 const context = await browser.createBrowserContext()
@@ -187,6 +195,10 @@ try {
         const see = async (name) => {
           await new Promise((r) => setTimeout(r, 260)) // Transitions.
           problems.push(...(await page.evaluate(inspect)).map((p) => `${name}: ${p}`))
+          if (size === 'desktop') {
+            if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(axe)
+            problems.push(...(await page.evaluate(inspectAccess)).map((p) => `${name}: ${p}`))
+          }
           if (shots) await page.screenshot({ path: `${shots}/${time}-${size}-${language}-${name}.png`.toLowerCase() })
         }
         await page.setViewport({ width, height, deviceScaleFactor: 1, hasTouch: size === 'phone', isMobile: size === 'phone' })

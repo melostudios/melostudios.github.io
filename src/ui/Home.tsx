@@ -244,6 +244,10 @@ function Tour({ theme }: { theme: Theme }) {
         <p className="lead">{t('Every track is a circle. Slide it left or right, bring it closer to make it louder.')}</p>
         <img className="shot" src={`./home/stage-${theme}.webp`} width="1440" height="820" loading="lazy" alt={t('The stage: eight circles named after their tracks, spread from left to right around the lead vocal.')} />
       </section>
+      <section>
+        <h2>{t('Start from anything.')}</h2>
+        <p className="lead">{t('A beat, a free track from the library, or a song you love: take its voice out and sing over it, with the lyrics on screen. Hum a melody, and it becomes notes.')}</p>
+      </section>
       <section className="promise">
         <h2>{t('No account. No ads. No upload.')}</h2>
         <p className="lead">{t('Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.')}</p>

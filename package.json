@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "npm run build && node e2e/home.mjs && node e2e/home-layout.mjs && node e2e/feedback.mjs && node e2e/interface.mjs && node e2e/studio.mjs && node e2e/stage.mjs && node e2e/visual.mjs && node e2e/language.mjs && node e2e/beat.mjs && node e2e/notes.mjs && node e2e/lyrics.mjs && node e2e/melody.mjs && node e2e/offline.mjs && node e2e/update.mjs && node e2e/library.mjs && node e2e/separation.mjs && node e2e/voice.mjs && node e2e/folder.mjs && node e2e/safety.mjs && node e2e/sound.mjs",
+    "test:e2e": "npm run build && for test in $(ls e2e/*.mjs | grep -vE 'capacity|music-folder'); do node $test || exit 1; done",
     "bench": "node e2e/capacity.mjs"
   },
   "dependencies": {
@@ -30,6 +30,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
     "fflate": "^0.8.4",
     "puppeteer-core": "^25.19.0",
     "typescript": "^7.1.2",

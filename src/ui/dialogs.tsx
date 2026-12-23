@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TARGET_MS, type Verification } from '../audio/calibration'
 import { t } from '../i18n'
+import { aiIn } from '../studio/ai'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
-import { hasRecording, projectDuration } from '../studio/model'
+import { hasRecording, isAudible, projectDuration } from '../studio/model'
+import { AiInExport } from './Ai'
 import { Field, Segments, Switch } from './controls'
 import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
@@ -95,6 +97,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             {available.map((f) => <option key={f} value={f}>{t(EXPORT_FORMATS[f].label)}</option>)}
           </select>
         </Field>
+      )}
+      {content !== 'project' && (
+        <AiInExport
+          several={content === 'stems'}
+          tools={aiIn(state.project, content === 'stems' ? undefined : (k) => isAudible(state.project, k), content === 'excerpt' ? { start: from, end: to } : undefined)}
+        />
       )}
       <PublishingConditions project={state.project} mix={content === 'mix'} />
       {error && <p className="error" role="alert">{error}</p>}
@@ -386,6 +394,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
       { name: t('Audio input and output'), run: () => setDialog('audio') },
       { name: t('Tempo'), run: () => setDialog('tempo') },
+      { name: t('What uses AI?'), run: () => setDialog('ai') },
       { name: t('Projects'), run: session.goHome },
       { name: t('Show the arrangement'), shortcut: '1', run: () => setView('arrange') },
       { name: t('Show the mixer'), shortcut: '2', run: () => setView('mix') },

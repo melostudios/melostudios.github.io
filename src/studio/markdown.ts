@@ -1,3 +1,4 @@
+import { aiIn, aiModel } from './ai'
 import { SCALES } from './tune'
 import { clipEnd, projectDuration, type Project, type Track } from './model'
 
@@ -159,6 +160,7 @@ function track(p: Project, t: Track, i: number): string[] {
     `- Volume: ${decibels(t.gain)}, ${side(t.pan)}${state.length ? `, ${state.join(', ')}` : ''}`,
     ...(used.length ? [`- Effects: ${used.join(', ')}`] : []),
     ...patterns(p, t).map((played) => `- Plays: ${played}`),
+    ...aiIn(p, (other) => other === t).map((tool) => `- AI: separated from a song by a neural network (${aiModel(tool)})`),
     ...(t.takes.length ? [`- Takes: ${t.takes.length}`] : []),
     ...t.clips.slice(0, 50).map((c) => `- ${clock(c.start)} to ${clock(clipEnd(c))}: ${plain(p.assets[c.assetId]?.name ?? 'missing audio')}`),
     ...(t.clips.length > 50 ? [`- and ${t.clips.length - 50} more clips`] : []),

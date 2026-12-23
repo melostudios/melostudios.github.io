@@ -187,6 +187,49 @@ try {
   check((await tracks()).slice(2).join() === 'Duet (voix),Duet (instruments)', `in French: ${(await tracks()).slice(2).join(', ')}`)
   check(await page.$$eval('button', (all) => !all.some((b) => b.textContent === 'Séparer la voix')), 'a part cannot be separated again')
 
+  // Exports say that AI was used, only when a separated part is heard.
+  const exported = async (format) => {
+    await click('Exporter')
+    await page.waitForSelector('dialog h2')
+    await until((f) => document.querySelector(`dialog option[value=${f}]`), 20000, format)
+    await page.select('dialog select:has([value=mp3])', format)
+    const announced = await page.$eval('dialog', (d) => d.textContent.includes('IA utilisée : séparation de la voix'.replace(' :', '\u00a0:')))
+    if (format === 'wav24') await page.screenshot({ path: `${SHOTS}/export-ai-${announced}.png` })
+    await page.click('dialog .button.main')
+    await until(() => !document.querySelector('dialog'))
+    const [name, bytes] = await page.evaluate(async (extension) => {
+      const found = []
+      const look = async (folder, inside) => {
+        for await (const entry of folder.values()) {
+          if (entry.kind === 'directory') await look(entry, entry.name === 'exports')
+          else if (inside && entry.name.endsWith(extension)) found.push(await entry.getFile())
+        }
+      }
+      await look(await navigator.storage.getDirectory(), false)
+      const last = found.sort((a, b) => b.lastModified - a.lastModified)[0]
+      return [last.name, Array.from(new Uint8Array(await last.arrayBuffer()), (b) => String.fromCharCode(b)).join('')]
+    }, { wav24: '.wav', opus: '.ogg' }[format] ?? `.${format}`)
+    writeFileSync(`${SHOTS}/${announced ? 'ai' : 'plain'}-${name}`, Buffer.from(bytes, 'latin1'))
+    // Some tags are written with two bytes per letter.
+    return { announced, written: bytes.replaceAll('\0', '').includes('AI use in Melo Studios: A neural network (Spleeter') }
+  }
+  for (const format of ['wav24', 'mp3', 'flac', 'opus']) {
+    const { announced, written } = await exported(format)
+    check(announced && written, `${format}: the use of AI is announced, then written in the file`)
+  }
+  await page.screenshot({ path: `${SHOTS}/separation-badge.png` })
+  await page.click('.ai-badge')
+  await until(() => document.querySelector('dialog h2')?.textContent.startsWith('Qu’est-ce qui utilise'))
+  await page.screenshot({ path: `${SHOTS}/ai-explained.png` })
+  await page.keyboard.press('Escape')
+  await until(() => !document.querySelector('dialog'))
+  for (const name of ['Duet (instruments)', 'Duet (voix)']) { // The voice is selected: a click on its name now would rename it.
+    await page.click(xpath(name))
+    await page.keyboard.press('m')
+  }
+  const silent = await exported('wav24')
+  check(!silent.announced && !silent.written, 'nothing is said when the separated parts are muted')
+
   // 16 minutes of silence.
   const long = Buffer.alloc(44 + 16 * 60 * 8000 * 2)
   long.write('RIFF', 0)

@@ -49,11 +49,12 @@ export async function canExport(format: ExportFormat, sampleRate = 48000): Promi
   return true
 }
 
-export async function encodeAudio(buffer: AudioBuffer, format: ExportFormat, kbps = 256): Promise<Blob> {
+/** `comment` is written in the file, where music players and distributors can read it. */
+export async function encodeAudio(buffer: AudioBuffer, format: ExportFormat, { kbps = 256, comment }: { kbps?: number; comment?: string } = {}): Promise<Blob> {
   const { type } = EXPORT_FORMATS[format]
   if (format === 'wav16' || format === 'wav24' || format === 'wav32') {
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
-    return new Blob([encodeWav(channels, buffer.sampleRate, format === 'wav16' ? 16 : format === 'wav24' ? 24 : 32)], { type })
+    return new Blob([encodeWav(channels, buffer.sampleRate, format === 'wav16' ? 16 : format === 'wav24' ? 24 : 32, comment)], { type })
   }
   if (!(await canExport(format, buffer.sampleRate))) {
     throw new Error(`This browser cannot create ${EXPORT_FORMATS[format].label} files. Try another format.`)
@@ -68,6 +69,7 @@ export async function encodeAudio(buffer: AudioBuffer, format: ExportFormat, kbp
   const output = new lib.Output({ format: container, target: new lib.BufferTarget() })
   const source = new lib.AudioBufferSource({ codec: CODEC[format], quality: new lib.Quality({ bitrate: kbps * 1000 }) })
   output.addAudioTrack(source)
+  if (comment) output.setMetadataTags({ comment })
   await output.start()
   // Fed in slices to keep memory in check on long songs.
   const slice = buffer.sampleRate * 10

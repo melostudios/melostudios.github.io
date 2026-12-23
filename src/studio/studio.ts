@@ -4,13 +4,14 @@ import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
+import { aiIn, aiStatement } from './ai'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import { creditsFile, creditsOf, type Credit } from './credit'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
@@ -105,9 +106,12 @@ const AUDIO_SETTINGS: Setting[] = [
   { name: OUTPUT, value: 'Default', choices: 'Default, or the name of an output, as the studio shows it' },
 ]
 
-function rememberedSettings(): Settings {
+/** Changes that have not reached the settings file yet, such as one made just before the page closed. */
+const NEW_SETTINGS_KEY = 'melo:new-settings'
+
+function rememberedSettings(key: string): Settings {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
     return Object.fromEntries(Object.entries(saved as object).filter(([, value]) => typeof value === 'string'))
   } catch {
     return {}
@@ -160,7 +164,7 @@ export class Studio {
   private failingSince = 0
   private settingsTimer: ReturnType<typeof setTimeout> | undefined
   /** Settings that are not in the folder yet. */
-  private newSettings: Settings = {}
+  private newSettings = rememberedSettings(NEW_SETTINGS_KEY)
   private allSettings = AUDIO_SETTINGS
   /** Sessions whose take is written, to end once the project that uses it is written too. */
   private written = new Set<string>()
@@ -215,7 +219,7 @@ export class Studio {
       problem: null,
       folder: null,
       folderNeedsPermission: false,
-      settings: rememberedSettings(),
+      settings: rememberedSettings(SETTINGS_KEY),
       inputs: [],
       outputs: [],
       microphone: null,
@@ -1055,7 +1059,7 @@ export class Studio {
   }
 
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
-    const file = await encodeAudio(await this.render(), format, kbps)
+    const file = await encodeAudio(await this.render(), format, { kbps, comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t))) })
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1065,7 +1069,7 @@ export class Studio {
     if (end - start < MIN_LOOP) throw new Error('This excerpt is too short.')
     // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
     const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
-    const file = await encodeAudio(excerpt, format)
+    const file = await encodeAudio(excerpt, format, { comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t), { start, end })) })
     return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1081,7 +1085,7 @@ export class Studio {
       }
       const buffer = await this.render(alone)
       const path = `${String(i + 1).padStart(2, '0')} ${safeName(track.name)}.${EXPORT_FORMATS[format].extension}`
-      files.push({ path, data: await encodeAudio(buffer, format) })
+      files.push({ path, data: await encodeAudio(buffer, format, { comment: aiStatement(aiIn(this.project, (t) => t === track)) }) })
     }
     if (!duration) throw new Error('There is nothing to export yet.')
     const credits = creditsOf(this.project)
@@ -1217,6 +1221,7 @@ export class Studio {
     if (!changed.length) return
     this.keepSettings({ ...this.current.settings, ...Object.fromEntries(changed) })
     Object.assign(this.newSettings, Object.fromEntries(changed))
+    this.keepNewSettings()
     clearTimeout(this.settingsTimer)
     this.settingsTimer = setTimeout(() => void this.writeSettings(), SAVE_DELAY_MS)
   }
@@ -1228,14 +1233,24 @@ export class Studio {
     } catch { /* Private browsing: they last until the page closes. */ }
   }
 
+  private keepNewSettings() {
+    // Without a folder there is nothing to wait for: the file of one chosen later has the last word.
+    const waiting = (this.projects instanceof FolderStore || this.current.folderNeedsPermission) && Object.keys(this.newSettings).length
+    try {
+      if (waiting) localStorage.setItem(NEW_SETTINGS_KEY, JSON.stringify(this.newSettings))
+      else localStorage.removeItem(NEW_SETTINGS_KEY)
+    } catch { /* Private browsing. */ }
+  }
+
   private async writeSettings() {
     if (!(this.projects instanceof FolderStore)) return
-    const change = this.newSettings
-    this.newSettings = {}
+    const change = { ...this.newSettings }
     // Not worth a message: they are also in the browser, and tried again with the next change.
     const { settings } = this.current
     const all = this.allSettings.map((setting) => ({ ...setting, value: settings[setting.name] ?? setting.value }))
-    await this.projects.saveSettings(change, all).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
+    if (!(await this.projects.saveSettings(change, all).then(() => true, () => false))) return
+    this.newSettings = Object.fromEntries(Object.entries(this.newSettings).filter(([name, value]) => change[name] !== value))
+    this.keepNewSettings()
   }
 
   /**
