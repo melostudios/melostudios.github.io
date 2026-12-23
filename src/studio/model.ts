@@ -5,7 +5,8 @@ export const FORMAT_VERSION = 1
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
-export const MAX_DURATION = 60 * 60
+/** Only there to reject absurd files: a project may last a whole day. */
+export const MAX_DURATION = 24 * 60 * 60
 
 export interface Asset {
   id: string
@@ -99,6 +100,20 @@ export interface Project {
 }
 
 export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
+
+/** Every recording a stored project mentions, even in a part that `parseProject` would drop. */
+export function mentionedAudio(raw: unknown): Set<string> {
+  const found = new Set<string>()
+  const look = (value: unknown) => {
+    if (typeof value !== 'object' || value === null) return
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === 'assetId' && typeof inner === 'string') found.add(inner)
+      else look(inner)
+    }
+  }
+  look(raw)
+  return found
+}
 
 export const newId = () => crypto.randomUUID()
 

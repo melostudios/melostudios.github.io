@@ -73,13 +73,19 @@ await studio.forgetFolder()      // back to the browser's storage
 `listProjects`, `openProject`, `createProject` and saving then use the folder. Each project is a readable subfolder:
 
 ```
-My song/project.json
+My song/My song.melo
 My song/audio/Lead voice 1b4e28ba-….wav
+My song/backup/previous.json
 ```
+
+- **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
+- Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
+- `backup` holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
 - Changes are saved by themselves, about half a second after each edit.
 - A project folder copied by hand becomes a separate project.
-- Unused recordings stay in `audio` until someone deletes them by hand. Other files are never touched.
+- When saving fails, the work stays in memory (`state.saving` is `failed`), can still be exported with `exportProject()` or `unsavedTakeFile(assetId)` for each of `state.unsavedTakes`, and is saved again by itself.
+- Unused recordings stay in `audio` until someone deletes them by hand. In the browser's storage, they are deleted after two weeks. Other files are never touched.
 - A take in progress is protected in the browser's storage, then written to the folder when it ends.
 
 Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.

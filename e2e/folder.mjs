@@ -86,7 +86,7 @@ try {
   })
   console.log(JSON.stringify(moved, null, 1))
   check(moved.chosen && moved.folder === 'music' && moved.browserLeft === 0 && moved.list.length === 2, 'projects move from the browser to the folder')
-  check(moved.files.length === 4 && moved.files.some((f) => /^My song _ demo\/audio\/Lead voice [\w-]+\.wav$/.test(f)), 'the folder is readable by a person')
+  check(moved.files.length === 6 && moved.files.some((f) => /^My song _ demo\/audio\/Lead voice [\w-]+\.wav$/.test(f)), 'the folder is readable by a person')
   check(moved.old === 1 && moved.name === 'Changed' && moved.diff === 0 && !moved.problem, 'projects reopen from the folder with their audio')
 
   const care = await page.evaluate(async () => {
@@ -96,7 +96,7 @@ try {
     const put = async (folder, name, data) => { const w = await (await folder.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close() }
     const original = await music.getDirectoryHandle('My song _ demo')
     const copy = await music.getDirectoryHandle('My song v2', { create: true })
-    await put(copy, 'project.json', await (await original.getFileHandle('project.json')).getFile())
+    await put(copy, 'My song _ demo.melo', await (await original.getFileHandle('My song _ demo.melo')).getFile())
     await put(await music.getDirectoryHandle('Old song'), 'lyrics.txt', 'la la')
     await put(await music.getDirectoryHandle('Holidays', { create: true }), 'project.json', '{"something":"else"}')
     const list = await s.listProjects()
@@ -109,8 +109,77 @@ try {
   })
   console.log(JSON.stringify(care, null, 1))
   check(care.names.length === 3 && care.unique === 3 && care.same && care.names.includes('My song v2'), 'a folder copied by hand becomes a project of its own')
-  check(care.files.includes('Old song/lyrics.txt') && !care.files.includes('Old song/project.json') && care.files.includes('Holidays/project.json'), 'deleting a project leaves the files of the artist alone')
-  check(care.files.includes('My song _ demo 2/project.json'), 'two projects with the same name do not mix')
+  check(care.files.includes('Old song/lyrics.txt') && !care.files.some((f) => /Old song.*(melo|json|wav)$/.test(f)) && care.files.includes('Holidays/project.json'), 'deleting a project leaves the files of the artist alone')
+  check(care.files.includes('My song _ demo 2/My song _ demo 2.melo') && care.files.includes('My song v2/My song v2.melo'), 'two projects with the same name do not mix')
+
+  const renamed = await page.evaluate(async () => {
+    const s = window.studio
+    const music = await root('music')
+    const put = async (folder, name, data) => { const w = await (await folder.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close() }
+    const of = async (name) => (await tree(music)).filter((f) => f.startsWith(name + '/')).map((f) => f.replace(/[0-9a-f-]{36}/, 'ID'))
+    await s.createProject()
+    await s.importFiles([wav('Guitar.wav', pattern(1, 1))])
+    await s.flush()
+    const before = await of('Untitled')
+    await put(await music.getDirectoryHandle('Untitled'), 'chords.txt', 'Am F C G')
+    const { id } = s.project
+    const sound = await s.render()
+    for (const name of ['M', 'My', 'My hit']) s.edit((p) => ({ ...p, name }), 'name')
+    s.endGesture()
+    await sleep(2600)
+    const after = await of('My hit')
+    const old = await of('Untitled')
+    s.edit((p) => edit.addTrack(p)) // Still saved, in the new place.
+    await s.flush()
+    const small = await (await (await music.getDirectoryHandle('My hit')).getFileHandle('My hit.melo')).getFile()
+    const complete = await s.exportProject()
+    await s.createProject()
+    const reopened = await s.importProject(small)
+    const same = s.project.id === id && maxDiff(sound.getChannelData(0), (await s.render()).getChannelData(0)) === 0 && s.project.tracks.length === 2
+    const added = await s.importProject(complete)
+    const other = s.project.id !== id
+    const stranger = await s.importProject(new File([JSON.stringify({ ...s.project, id: 'elsewhere' })], 'x.melo')).catch((e) => e.message)
+
+    // The disk fills up in the middle of a renaming: nothing may be missing.
+    await s.openProject(id)
+    const write = FileSystemWritableFileStream.prototype.write
+    let writes = 0
+    FileSystemWritableFileStream.prototype.write = function (...args) { return ++writes > 3 ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : write.apply(this, args) }
+    s.edit((p) => ({ ...p, name: 'Too big' }))
+    await sleep(2600)
+    FileSystemWritableFileStream.prototype.write = write
+    const failed = { kept: await of('My hit'), partial: await of('Too big'), problem: s.state.problem }
+    s.dismissProblem()
+    return { before, after, old, reopened, same, added, other, stranger, failed, id }
+  })
+  console.log(JSON.stringify(renamed, null, 1))
+  check(renamed.after.length === 4 && renamed.after.includes('My hit/My hit.melo') && renamed.after.includes('My hit/chords.txt') && !renamed.old.length, 'renaming a project renames its folder and file, and keeps everything in it')
+  check(renamed.reopened === 'reopened' && renamed.same, 'the .melo file of a folder reopens the project')
+  check(renamed.added === 'added' && renamed.other && renamed.stranger.includes('Choose the folder'), 'a complete .melo is added as a new project, and one without its audio explains itself')
+  check(renamed.failed.kept.some((f) => f.endsWith('.wav')) && renamed.failed.kept.includes('My hit/My hit.melo') && !renamed.failed.partial.length && renamed.failed.problem.includes('previous name'), 'a renaming that fails loses nothing')
+
+  const damaged = await page.evaluate(async (id) => {
+    const s = window.studio
+    const music = await root('music')
+    const put = async (folder, name, data) => { const w = await (await folder.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close() }
+    await s.createProject()
+    const hit = await music.getDirectoryHandle('My hit')
+    await put(hit, 'My hit.melo', '{"version":1,')
+    await put(await music.getDirectoryHandle('Lost', { create: true }), 'Lost.melo', '')
+    const list = (await s.listProjects()).filter((p) => p.damaged).map((p) => [p.id === id, p.name])
+    const lost = await s.openProject('damaged:Lost').catch((e) => e.message)
+    await s.openProject(id)
+    const tracks = s.project.tracks.length
+    s.edit((p) => edit.addTrack(p))
+    await s.flush()
+    const files = (await tree(music)).filter((f) => f.startsWith('My hit/'))
+    const healthy = !(await s.listProjects()).find((p) => p.id === id).damaged
+    await s.createProject()
+    await music.removeEntry('Lost', { recursive: true })
+    return { list, lost, tracks, files, healthy, total: (await s.listProjects()).length }
+  }, renamed.id)
+  console.log(JSON.stringify(damaged, null, 1))
+  check(damaged.list.length === 2 && damaged.lost.includes('damaged') && damaged.tracks >= 1 && damaged.healthy && damaged.files.some((f) => f.includes('backup/damaged')), 'a damaged project stays in the list, and its previous version opens')
 
   const second = await open()
   const back = await second.evaluate(async () => {
@@ -139,7 +208,7 @@ try {
     return { waiting, refused, accepted, names, automatic, other, end, forgotten: last.state.folder }
   })
   console.log(JSON.stringify(back))
-  check(back.waiting[0] === null && back.waiting[1] && !back.refused && back.accepted && back.names === 4, 'access can be given again, and work done meanwhile joins the folder')
+  check(back.waiting[0] === null && back.waiting[1] && !back.refused && back.accepted && back.names === damaged.total + 1, 'access can be given again, and work done meanwhile joins the folder')
   check(back.automatic === 'music' && back.other === 0 && back.end[0] === null && back.end[1] === 0 && back.forgotten === null, 'the folder is remembered, changed and forgotten')
 
   // The disk is unplugged while working.

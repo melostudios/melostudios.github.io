@@ -14,16 +14,21 @@ export async function zipFiles(files: { path: string; data: Blob }[]): Promise<B
   )
 }
 
-export async function packProject(project: Project, load: (assetId: string) => Promise<Blob | undefined>): Promise<Blob> {
+/** Packs what is there: a backup without one recording is better than no backup. `missing` names the others. */
+export async function packProject(
+  project: Project,
+  load: (assetId: string) => Promise<Blob | undefined>,
+): Promise<{ file: Blob; missing: string[] }> {
+  const missing: string[] = []
   const used = usedAssets(project)
   const assets = Object.fromEntries(Object.entries(project.assets).filter(([id]) => used.has(id)))
   const files = [{ path: 'project.json', data: new Blob([JSON.stringify({ ...project, assets }, null, 2)]) }]
   for (const asset of Object.values(assets)) {
-    const data = await load(asset.id)
-    if (!data) throw new Error(`The audio of "${asset.name}" is missing.`)
-    files.push({ path: `audio/${asset.id}`, data })
+    const data = await load(asset.id).catch(() => undefined)
+    if (data) files.push({ path: `audio/${asset.id}`, data })
+    else missing.push(asset.name)
   }
-  return zipFiles(files)
+  return { file: await zipFiles(files), missing }
 }
 
 /** Opens a shared file as a new, separate project. */
@@ -46,7 +51,7 @@ export async function unpackProject(file: Blob): Promise<{ project: Project; aud
   const audio = new Map<string, Blob>()
   for (const id of usedAssets(project)) {
     const bytes = entries[`audio/${id}`]
-    if (!bytes) throw new Error(`The audio of "${project.assets[id].name}" is missing from this file.`)
+    if (!bytes) continue // The project still opens, and says what is missing.
     audio.set(id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: project.assets[id].type }))
   }
   return { project, audio }

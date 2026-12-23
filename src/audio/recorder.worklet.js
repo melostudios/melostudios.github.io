@@ -14,6 +14,10 @@ const SILENCE = 16 // Fewer zeros in a row are ordinary noise.
 const RARE = 0.01
 const MEMORY = 5 * sampleRate
 
+// This many samples in a row at full scale mean that the interface was overloaded.
+const CLIPPED = 3
+const FULL_SCALE = 0.999
+
 class Recorder extends AudioWorkletProcessor {
   constructor() {
     super()
@@ -38,6 +42,8 @@ class Recorder extends AudioWorkletProcessor {
     this.batch = new Float32Array(BATCH)
     this.filled = 0
     this.missing = 0
+    this.full = []
+    this.clipped = false
   }
 
   flush() {
@@ -67,6 +73,19 @@ class Recorder extends AudioWorkletProcessor {
     }
   }
 
+  // The second input carries every recorded channel of the device, before they are mixed.
+  watchForClipping(channels) {
+    channels.forEach((samples, c) => {
+      let run = this.full[c] ?? 0
+      for (let i = 0; i < samples.length; i++) {
+        run = Math.abs(samples[i]) >= FULL_SCALE ? run + 1 : 0
+        if (run === CLIPPED) this.clipped = true
+      }
+      this.full[c] = run
+    })
+    if (this.clipped) this.port.postMessage({ type: 'clipped' })
+  }
+
   process(inputs) {
     const input = inputs[0][0]
     const frames = input ? input.length : 128
@@ -74,6 +93,7 @@ class Recorder extends AudioWorkletProcessor {
     if (input) this.watchForSlips(input)
 
     if (this.active) {
+      if (!this.clipped && currentFrame >= this.start) this.watchForClipping(inputs[1])
       for (let i = 0; i < frames; i++) {
         const frame = currentFrame + i
         if (frame < this.start || frame >= this.end) continue

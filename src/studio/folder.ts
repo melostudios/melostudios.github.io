@@ -5,11 +5,13 @@ import type { ProjectStore, ProjectSummary } from './storage'
 /**
  * Projects kept in a folder the artist chose on their computer (Chrome and Edge only):
  *
- *     My song/project.json
+ *     My song/My song.melo
  *     My song/audio/Lead voice 1b4e28ba-….wav
+ *     My song/backup/previous.json
  *
  * The files belong to the artist, who may move, copy or back them up. So nothing is deleted here
- * unless they delete the project, and files we did not write are never touched.
+ * unless they delete the project, or once a verified copy exists, and files we did not write are
+ * never touched.
  */
 
 // Not yet in TypeScript's own definitions.
@@ -33,92 +35,125 @@ export async function pickFolder(): Promise<FolderHandle | null> {
   }
 }
 
-const PROJECT_FILE = 'project.json'
+const EXTENSION = '.melo'
+/** Name used by the first versions. */
+const OLD_FILE = 'project.json'
 const AUDIO_FOLDER = 'audio'
+const BACKUP_FOLDER = 'backup'
+const BACKUP_FILE = 'previous.json'
+/** Marks a folder being filled by a renaming, until it is complete. */
+const UNFINISHED = 'unfinished-copy.txt'
+const BACKUP_EVERY_MS = 2 * 60 * 1000
+/** Stands for a project we can see but not read, so that it does not vanish from the list. */
+const DAMAGED = 'damaged:'
+
+interface Place {
+  folder: FileSystemDirectoryHandle
+  /** Name of the project file in it. */
+  file: string
+  /** Name of the project when last read or saved. */
+  name: string
+  modified: number
+  damaged: boolean
+  /** Name of the project the folder was named after, when it has changed since. */
+  followed?: string
+}
 const EXTENSIONS: Record<string, string> = {
   'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3',
   'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
 }
 
 export class FolderStore implements ProjectStore {
-  private folders = new Map<string, FileSystemDirectoryHandle>()
+  private places = new Map<string, Place>()
+  /** When a good version of each project was last set aside. */
+  private backedUp = new Map<string, number>()
+  private last: Promise<unknown> = Promise.resolve()
 
   constructor(readonly root: FolderHandle) {}
 
-  async listProjects(): Promise<ProjectSummary[]> {
-    return guard(async () => {
-      const found = new Map<string, FileSystemDirectoryHandle>()
-      const projects: ProjectSummary[] = []
-      const copies: { folder: FileSystemDirectoryHandle; data: Record<string, unknown>; modified: number }[] = []
-      for await (const [name, handle] of this.root.entries()) {
-        if (handle.kind !== 'directory') continue
-        const folder = handle as FileSystemDirectoryHandle
-        const file = await optional(folder.getFileHandle(PROJECT_FILE).then((h) => h.getFile()))
-        const data = file && (await readJson(file))
-        if (!data || !isIdentifier(data.id)) continue // Some other folder of theirs.
-        const known = this.folders.get(data.id)
-        if (found.has(data.id) || (known && known.name !== name && (await this.has(known.name)))) {
-          copies.push({ folder, data, modified: file.lastModified })
-          continue
-        }
-        found.set(data.id, folder)
-        projects.push({ id: data.id, name: title(data, name), modified: file.lastModified })
-      }
-      // Someone duplicated a project folder to try another version: it becomes a project of its own.
-      for (const { folder, data, modified } of copies) {
-        const id = newId()
-        await write(folder, PROJECT_FILE, new Blob([JSON.stringify({ ...data, id }, null, 2)]))
-        found.set(id, folder)
-        projects.push({ id, name: folder.name, modified })
-      }
-      this.folders = found
-      return projects.sort((a, b) => b.modified - a.modified)
+  /** One operation at a time: a save must not land in a folder that is being renamed. */
+  private alone<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.last.then(() => guard(work))
+    this.last = result.catch(() => {})
+    return result
+  }
+
+  listProjects(): Promise<ProjectSummary[]> {
+    return this.alone(async () => {
+      await this.scan()
+      return [...this.places]
+        .map(([id, { name, modified, damaged }]) => ({ id, name, modified, ...(damaged ? { damaged } : {}) }))
+        .sort((a, b) => b.modified - a.modified)
     })
   }
 
   saveProject(project: Project): Promise<void> {
-    return guard(async () => write(await this.folderFor(project), PROJECT_FILE, new Blob([JSON.stringify(project, null, 2)])))
+    return this.alone(async () => {
+      const place = await this.placeFor(project)
+      if (Date.now() - (this.backedUp.get(project.id) ?? 0) > BACKUP_EVERY_MS) await this.backUp(project.id, place)
+      await this.writeProject(place, project)
+    })
   }
 
   loadProject(id: string): Promise<unknown> {
-    return guard(async () => {
-      const folder = await this.find(id)
-      const file = folder && (await optional(folder.getFileHandle(PROJECT_FILE).then((h) => h.getFile())))
-      if (!file) throw new Error('This project is no longer in the folder.')
-      const data = await readJson(file)
-      if (!data) throw new Error('The project file is damaged.')
-      return data
+    return this.alone(async () => {
+      // Looked up afresh: the folder may have been renamed or replaced by hand.
+      await this.scan()
+      const place = this.places.get(id)
+      if (!place) throw new Error('This project is no longer in the folder.')
+      if (!place.damaged) {
+        const data = await readProject(place.folder, place.file)
+        if (data) {
+          await this.backUp(id, place).catch(() => {}) // Reading must work even on a full disk.
+          return data
+        }
+      }
+      const previous = await readBackup(place.folder)
+      if (!previous) {
+        throw new Error(`The file "${place.folder.name}/${place.file}" is damaged. Its recordings are still in "${place.folder.name}/${AUDIO_FOLDER}".`)
+      }
+      // Set the damaged file aside, in case someone can still make use of it.
+      const damaged = await optional(place.folder.getFileHandle(place.file).then((h) => h.getFile()))
+      if (damaged) await write(await place.folder.getDirectoryHandle(BACKUP_FOLDER, { create: true }), `damaged ${Date.now()}.json`, damaged)
+      return previous
     })
   }
 
   deleteProject(id: string): Promise<void> {
-    return guard(async () => {
-      const folder = await this.find(id)
-      if (!folder) return
-      const data = await optional(folder.getFileHandle(PROJECT_FILE).then((h) => h.getFile()).then(readJson))
-      const ours = Object.keys((data?.assets as object | undefined) ?? {})
+    return this.alone(async () => {
+      const place = await this.find(id)
+      if (!place) return
+      const { folder } = place
+      const data = (await readProject(folder, place.file)) ?? (await readBackup(folder))
+      if (!data) throw new Error(`This project cannot be read. Delete the folder "${folder.name}" yourself if you no longer need its recordings.`)
+      const ours = Object.keys((data.assets as object | undefined) ?? {})
       const audio = await optional(folder.getDirectoryHandle(AUDIO_FOLDER))
       if (audio) {
         for (const name of await names(audio)) if (ours.some((asset) => belongsTo(name, asset))) await audio.removeEntry(name)
-        if (!(await names(audio)).length) await folder.removeEntry(AUDIO_FOLDER)
+        await removeIfEmpty(folder, audio)
       }
-      await optional(folder.removeEntry(PROJECT_FILE))
-      this.folders.delete(id)
-      if (!(await names(folder)).length) await this.root.removeEntry(folder.name)
+      const backup = await optional(folder.getDirectoryHandle(BACKUP_FOLDER))
+      if (backup) {
+        await optional(backup.removeEntry(BACKUP_FILE))
+        await removeIfEmpty(folder, backup)
+      }
+      await optional(folder.removeEntry(place.file))
+      this.places.delete(id)
+      await removeIfEmpty(this.root, folder)
     })
   }
 
   saveAudio(project: Project, asset: Asset, file: Blob): Promise<void> {
-    return guard(async () => {
-      const audio = await (await this.folderFor(project)).getDirectoryHandle(AUDIO_FOLDER, { create: true })
+    return this.alone(async () => {
+      const audio = await (await this.placeFor(project)).folder.getDirectoryHandle(AUDIO_FOLDER, { create: true })
       const extension = EXTENSIONS[asset.type.split(';')[0]] ?? 'audio'
       await write(audio, `${fileSafe(asset.name)} ${asset.id}.${extension}`, file)
     })
   }
 
   loadAudio(projectId: string, assetId: string): Promise<Blob | undefined> {
-    return guard(async () => {
-      const audio = await optional((await this.find(projectId))?.getDirectoryHandle(AUDIO_FOLDER))
+    return this.alone(async () => {
+      const audio = await optional((await this.find(projectId))?.folder.getDirectoryHandle(AUDIO_FOLDER))
       if (!audio) return undefined
       // Found by identifier: the rest of the name may have been changed by hand.
       const name = (await names(audio)).find((n) => belongsTo(n, assetId))
@@ -129,27 +164,193 @@ export class FolderStore implements ProjectStore {
   /** Unused recordings stay in the folder: disk space is cheaper than a lost take. */
   async pruneAudio() {}
 
-  private async find(id: string) {
-    if (!this.folders.has(id)) await this.listProjects()
-    return this.folders.get(id)
+  /**
+   * Gives the folder the name of its project, unless the artist chose another name by hand.
+   * Browsers cannot rename a folder, so this makes a copy, compares it with the original byte by
+   * byte, and only then removes the original. Interrupted at any point, a complete one remains.
+   */
+  followName(project: Project): Promise<void> {
+    return this.alone(async () => {
+      const place = await this.find(project.id)
+      if (!place || place.damaged) return
+      const { folder: old } = place
+      const wanted = fileSafe(project.name)
+      const base = old.name.replace(/ \d+$/, '')
+      const follows = [old.name, base].some((n) => n === fileSafe(place.followed ?? place.name) || n === 'Untitled')
+      if (!follows || old.name.toLowerCase() === wanted.toLowerCase() || base.toLowerCase() === wanted.toLowerCase()) return
+
+      const folder = await this.newFolder(wanted, project.id)
+      try {
+        await copyFolder(old, folder, (path) => path === place.file)
+        const next: Place = { ...place, folder, file: '', followed: project.name }
+        await this.writeProject(next, project)
+        await folder.removeEntry(UNFINISHED)
+        this.places.set(project.id, next)
+      } catch (e) {
+        // Everything in the new folder is a copy we have just made.
+        await this.root.removeEntry(folder.name, { recursive: true }).catch(() => {})
+        this.places.set(project.id, place)
+        throw e
+      }
+      // The project now lives in the new folder. From here on, a failure only leaves duplicates behind.
+      await old.removeEntry(place.file)
+      await removeCopied(old, folder)
+      await removeIfEmpty(this.root, old)
+    })
   }
 
-  private async folderFor(project: Project): Promise<FileSystemDirectoryHandle> {
+  /** Looks at every subfolder again. */
+  private async scan() {
+    const found = new Map<string, Place>()
+    const copies: { place: Place; data: Record<string, unknown> }[] = []
+    for await (const [folderName, handle] of this.root.entries()) {
+      if (handle.kind !== 'directory') continue
+      const folder = handle as FileSystemDirectoryHandle
+      const main = await findProjectFile(folder)
+      if (!main) continue // Some other folder of theirs.
+      const data = main.data ?? (await readBackup(folder))
+      const place: Place = {
+        folder, file: main.file, name: data ? title(data, folderName) : folderName, modified: main.modified, damaged: !main.data,
+      }
+      const id = data ? (data.id as string) : DAMAGED + folderName
+      const known = this.places.get(id)
+      const elsewhere = known && known.folder.name !== folderName && (await optional(known.folder.getFileHandle(known.file)))
+      if (data && (found.has(id) || elsewhere)) copies.push({ place, data })
+      else found.set(id, { ...place, followed: known?.folder.name === folderName ? known.followed : undefined })
+    }
+    // Someone duplicated a project folder to try another version: it becomes a project of its own.
+    for (const { place, data } of copies) {
+      if (place.damaged) continue
+      const id = newId()
+      const name = place.folder.name
+      await this.writeProject(place, { ...data, id, name })
+      found.set(id, place)
+    }
+    this.places = found
+  }
+
+  private async find(id: string) {
+    if (!this.places.has(id)) await this.scan()
+    return this.places.get(id)
+  }
+
+  private async placeFor(project: Project): Promise<Place> {
     const known = await this.find(project.id)
     if (known) return known
-    const base = fileSafe(project.name)
-    let name = base
-    for (let n = 2; await this.has(name); n++) name = `${base} ${n}`
-    const folder = await this.root.getDirectoryHandle(name, { create: true })
+    const folder = await this.newFolder(fileSafe(project.name), project.id)
+    const place: Place = { folder, file: '', name: project.name, modified: 0, damaged: false }
     // Written first, so that the folder is recognised even if we are interrupted right after.
-    await write(folder, PROJECT_FILE, new Blob([JSON.stringify(project, null, 2)]))
-    this.folders.set(project.id, folder)
+    await this.writeProject(place, project)
+    await folder.removeEntry(UNFINISHED)
+    this.places.set(project.id, place)
+    return place
+  }
+
+  /** Creates a folder that did not exist, or takes over one that we left unfinished. */
+  private async newFolder(base: string, id: string): Promise<FileSystemDirectoryHandle> {
+    let name = base
+    for (let n = 2; ; n++) {
+      const existing = await optional(this.root.getDirectoryHandle(name))
+      if (existing) {
+        const mark = await optional(existing.getFileHandle(UNFINISHED).then((h) => h.getFile()).then((f) => f.text()))
+        if (mark?.includes(id)) return existing
+      } else if (!(await optional(this.root.getFileHandle(name)))) break
+      name = `${base} ${n}`
+    }
+    const folder = await this.root.getDirectoryHandle(name, { create: true })
+    await write(folder, UNFINISHED, new Blob([`Melo Studios is preparing this folder. You can delete it if this file is still here tomorrow. ${id}`]))
     return folder
   }
 
-  private async has(name: string): Promise<boolean> {
-    return (await optional(this.root.getDirectoryHandle(name))) !== undefined || (await optional(this.root.getFileHandle(name))) !== undefined
+  /** The project file bears the name of its folder. */
+  private async writeProject(place: Place, project: { id?: unknown; name?: unknown }) {
+    const file = place.folder.name + EXTENSION
+    await write(place.folder, file, new Blob([JSON.stringify(project, null, 2)]))
+    if (place.file && place.file !== file) await optional(place.folder.removeEntry(place.file))
+    // The folder still bears the name the project had: remember it until `followName`.
+    place.followed ??= place.name
+    Object.assign(place, { file, name: String(project.name), modified: Date.now(), damaged: false })
   }
+
+  private async backUp(id: string, { folder, file }: Place) {
+    const data = file && (await readProject(folder, file))
+    if (!data) return
+    await write(await folder.getDirectoryHandle(BACKUP_FOLDER, { create: true }), BACKUP_FILE, new Blob([JSON.stringify(data)]))
+    this.backedUp.set(id, Date.now())
+  }
+}
+
+/** The project file of a folder. `data` is missing if the file is there but damaged. */
+async function findProjectFile(folder: FileSystemDirectoryHandle) {
+  if (await optional(folder.getFileHandle(UNFINISHED))) return null
+  const found: { file: string; modified: number; data?: Record<string, unknown> }[] = []
+  for (const file of await names(folder)) {
+    if (!file.toLowerCase().endsWith(EXTENSION) && file !== OLD_FILE) continue
+    if (file.startsWith('.')) continue // macOS leaves such files on some disks.
+    const blob = await optional(folder.getFileHandle(file).then((h) => h.getFile()))
+    // An exported project is a ZIP that also ends in .melo: it is not the project file.
+    if (!blob || (await blob.slice(0, 2).text()) === 'PK') continue
+    const data = await readJson(blob)
+    // Any program may use a file called project.json.
+    if (file === OLD_FILE && data && !isIdentifier(data.id)) continue
+    found.push({ file, modified: blob.lastModified, data: isIdentifier(data?.id) ? data : undefined })
+  }
+  const rank = (f: (typeof found)[number]) => (f.data ? 2 : 0) + (f.file === folder.name + EXTENSION ? 1 : 0)
+  return found.sort((a, b) => rank(b) - rank(a) || b.modified - a.modified)[0] ?? null
+}
+
+async function readProject(folder: FileSystemDirectoryHandle, file: string) {
+  const blob = await optional(folder.getFileHandle(file).then((h) => h.getFile()))
+  const data = blob && (await readJson(blob))
+  return isIdentifier(data?.id) ? data : undefined
+}
+
+async function readBackup(folder: FileSystemDirectoryHandle) {
+  const backup = await optional(folder.getDirectoryHandle(BACKUP_FOLDER))
+  return backup && readProject(backup, BACKUP_FILE)
+}
+
+/** Copies everything, the artist's own files included, and compares each copy with its original. */
+async function copyFolder(from: FileSystemDirectoryHandle, to: FileSystemDirectoryHandle, skip: (path: string) => boolean, path = '') {
+  for (const name of await names(from)) {
+    if (skip(path + name)) continue
+    const folder = await optional(from.getDirectoryHandle(name))
+    if (folder) {
+      await copyFolder(folder, await to.getDirectoryHandle(name, { create: true }), skip, `${path}${name}/`)
+      continue
+    }
+    const original = await (await from.getFileHandle(name)).getFile()
+    await write(to, name, original)
+    if (!(await same(original, await (await to.getFileHandle(name)).getFile()))) throw new Error(`"${name}" could not be copied.`)
+  }
+}
+
+/** Removes from `old` every file whose exact copy is in `copy`, and the folders left empty. */
+async function removeCopied(old: FileSystemDirectoryHandle, copy: FileSystemDirectoryHandle) {
+  for (const name of await names(old)) {
+    const [a, b] = await Promise.all([old, copy].map((f) => optional(f.getDirectoryHandle(name))))
+    if (a && b) {
+      await removeCopied(a, b)
+      await removeIfEmpty(old, a)
+      continue
+    }
+    const [x, y] = await Promise.all([old, copy].map((f) => optional(f.getFileHandle(name).then((h) => h.getFile()))))
+    if (x && y && (await same(x, y))) await old.removeEntry(name)
+  }
+}
+
+async function removeIfEmpty(parent: FileSystemDirectoryHandle, folder: FileSystemDirectoryHandle) {
+  if (!(await names(folder)).length) await parent.removeEntry(folder.name)
+}
+
+async function same(a: Blob, b: Blob): Promise<boolean> {
+  if (a.size !== b.size) return false
+  const part = 8 * 1024 * 1024
+  for (let at = 0; at < a.size; at += part) {
+    const [x, y] = await Promise.all([a, b].map(async (f) => new Uint8Array(await f.slice(at, at + part).arrayBuffer())))
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false
+  }
+  return true
 }
 
 const belongsTo = (fileName: string, assetId: string) => fileName.replace(/\.[^.]*$/, '').endsWith(` ${assetId}`)
