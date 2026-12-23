@@ -9,9 +9,6 @@ export default {
   'The browser asks for your permission again before it opens the folder.': 'Le navigateur te redemande l’autorisation avant de l’ouvrir.',
   'Open my folder': 'Ouvrir mon dossier',
   'Choose another one': 'En choisir un autre',
-  'Where do you want to keep your music?': 'Où veux-tu garder ta musique ?',
-  'Choose a folder on your computer. Every project is saved there as you work, with its recordings.':
-    'Choisis un dossier sur ton ordinateur. Chaque projet y est sauvegardé pendant que tu travailles, avec ses prises.',
   'New project': 'Nouveau projet',
   'Untitled': 'Sans titre',
   'Open a .melo file': 'Ouvrir un fichier .melo',
@@ -19,6 +16,7 @@ export default {
   'Added to your projects.': 'Ajouté à tes projets.',
   'Projects': 'Projets',
   'Your projects': 'Tes projets',
+  'All projects ({count})': 'Tous les projets ({count})',
   'Continue “{name}”': 'Reprendre « {name} »',
   'Damaged file': 'Fichier abîmé',
   'Delete its files': 'Supprimer ses fichiers',

@@ -1,3 +1,4 @@
+import { mark, t } from '../i18n'
 import { DRUMS, MAX_STEPS, newBeat, STEPS_PER_BEAT, type Beat, type Drum, type Kit } from '../studio/beat'
 import { setTempo } from '../studio/edit'
 import type { Instrument, Note } from '../studio/notes'
@@ -48,27 +49,27 @@ export const unitAmount = (e: { on: boolean; amount: number }) => (e.on ? knob(e
 
 const knob = (value: number) => Math.round(Math.min(100, Math.max(0, value)))
 
-export const KEYS = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B']
-export const keyName = ({ key, scale }: { key: number; scale: string }) => `${KEYS[key]} ${scale}`
+export const KEYS = [mark('C'), mark('C♯ / D♭'), mark('D'), mark('D♯ / E♭'), mark('E'), mark('F'), mark('F♯ / G♭'), mark('G'), mark('G♯ / A♭'), mark('A'), mark('A♯ / B♭'), mark('B')]
+export const keyName = ({ key, scale }: { key: number; scale: string }) => scale === 'minor' ? t('{note} minor', { note: t(KEYS[key]) }) : t('{note} major', { note: t(KEYS[key]) })
 
 /** How strongly the voice is pulled to the notes. */
 export const TUNE_STYLES: { name: string; amount: number; speedMs: number }[] = [
-  { name: 'Gentle', amount: 0.6, speedMs: 100 },
-  { name: 'Natural', amount: 1, speedMs: 60 },
-  { name: 'Tight', amount: 1, speedMs: 20 },
-  { name: 'Robot', amount: 1, speedMs: 0 },
+  { name: mark('Gentle'), amount: 0.6, speedMs: 100 },
+  { name: mark('Natural'), amount: 1, speedMs: 60 },
+  { name: mark('Tight'), amount: 1, speedMs: 20 },
+  { name: mark('Robot'), amount: 1, speedMs: 0 },
 ]
 
 /** Backing voices, in steps of the scale away from the lead. */
 export const HARMONIES: { name: string; steps: number }[] = [
-  { name: 'High', steps: 2 },
-  { name: 'Low', steps: -2 },
-  { name: 'Higher', steps: 4 },
-  { name: 'Deep', steps: -5 },
+  { name: mark('High|voice'), steps: 2 },
+  { name: mark('Low|voice'), steps: -2 },
+  { name: mark('Higher|voice'), steps: 4 },
+  { name: mark('Deep|voice'), steps: -5 },
 ]
 
 /** Echo times that follow the tempo, in beats. */
-export const ECHO_BEATS: [label: string, beats: number][] = [['Short', 0.5], ['Bouncing', 0.75], ['On the beat', 1], ['Long', 1.5]]
+export const ECHO_BEATS: [label: string, beats: number][] = [[mark('Short'), 0.5], [mark('Bouncing'), 0.75], [mark('On the beat'), 1], [mark('Long'), 1.5]]
 
 /** Changes the tempo. Beats follow, and echoes set to a number of beats keep that number. */
 export function withTempo(p: Project, tempo: number): Project {
@@ -96,14 +97,14 @@ export function tappedTempo(taps: number[]): number | null {
 /** Starting points for a voice. Every value stays adjustable afterwards. */
 export interface Style { name: string; hint: string; effects: Effects; /** Also locks the voice to the notes of the key. */ tuned?: boolean }
 export const STYLES: Style[] = [
-  { name: 'Natural', hint: 'Just you', effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
-  { name: 'Studio', hint: 'Polished', effects: sound({ eq: [90, -2, 420, -3, 4], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.14 }) },
-  { name: 'Hard tune', hint: 'In key', tuned: true, effects: sound({ eq: [100, -2, 3000, 1, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 14, reverb: 0.16 }) },
-  { name: 'Double', hint: 'Wide', effects: { ...sound({ eq: [100, -2, 420, -2, 3], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.18 }), double: { on: true, amount: 0.7 } } },
-  { name: 'Warm', hint: 'Close and round', effects: sound({ eq: [60, 3, 2600, -2, -1.5], soften: 40, squeeze: 45, reverb: 0.08 }) },
-  { name: 'Bright', hint: 'Cuts through', effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
-  { name: 'Dream', hint: 'Far away', effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
-  { name: 'Radio', hint: 'Lo-fi', effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
+  { name: mark('Natural'), hint: mark('Just you'), effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
+  { name: mark('Studio'), hint: mark('Polished'), effects: sound({ eq: [90, -2, 420, -3, 4], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.14 }) },
+  { name: mark('Hard tune'), hint: mark('In key'), tuned: true, effects: sound({ eq: [100, -2, 3000, 1, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 14, reverb: 0.16 }) },
+  { name: mark('Double'), hint: mark('Wide'), effects: { ...sound({ eq: [100, -2, 420, -2, 3], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.18 }), double: { on: true, amount: 0.7 } } },
+  { name: mark('Warm'), hint: mark('Close and round'), effects: sound({ eq: [60, 3, 2600, -2, -1.5], soften: 40, squeeze: 45, reverb: 0.08 }) },
+  { name: mark('Bright'), hint: mark('Cuts through'), effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
+  { name: mark('Dream'), hint: mark('Far away'), effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
+  { name: mark('Radio'), hint: mark('Lo-fi'), effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
 ]
 
 /** The effects of a style, with its echo on the beat of the song. */
@@ -132,7 +133,7 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 export const DRUM_NAMES: Record<Drum, string> = {
-  kick: 'Kick', snare: 'Snare', clap: 'Clap', hat: 'Hat', open: 'Open hat', tom: 'Tom', rim: 'Rim', shaker: 'Shaker',
+  kick: 'Kick', snare: 'Snare', clap: 'Clap', hat: 'Hat', open: mark('Open hat'), tom: 'Tom', rim: 'Rim', shaker: 'Shaker',
 }
 export const KIT_NAMES: Record<Kit, string> = { punch: 'Punch', deep: 'Deep', dust: 'Dust' }
 
@@ -166,7 +167,7 @@ export const matchGroove = (beat: Beat, stepsPerBar: number) =>
   })?.name
 
 export const INSTRUMENT_NAMES: Record<Instrument, string> = {
-  keys: 'Keys', organ: 'Organ', bells: 'Bells', pluck: 'Pluck', pad: 'Pad', lead: 'Lead', bass: 'Bass',
+  keys: mark('Keys'), organ: mark('Organ'), bells: mark('Bells'), pluck: mark('Pluck'), pad: mark('Pad'), lead: mark('Lead'), bass: mark('Bass'),
 }
 
 /** Drums of MIDI files, by key. */

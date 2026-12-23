@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
 import type { Track } from '../studio/model'
+import { t } from '../i18n'
 import * as edit from '../studio/edit'
 import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB, travelToDb, shortcut } from './format'
 import { Icon, type IconName } from './icons'
@@ -78,7 +79,7 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
   const { studio, state } = useSession()
   const bar = useRef<HTMLElement>(null)
   const gain = track ? track.gain : state.project.masterGain
-  const name = track ? track.name : 'Master'
+  const name = track ? track.name : t('Master')
   useMeter(
     () => studio.level(track?.id),
     (level) => {
@@ -107,13 +108,13 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
       className={vertical ? 'fader vertical' : 'fader'}
       role="slider"
       tabIndex={0}
-      aria-label={`${name} volume`}
+      aria-label={t('{name} volume', { name })}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-valuemin={MIN_DB}
       aria-valuemax={MAX_DB}
       aria-valuenow={Math.max(MIN_DB, Math.round(gainToDb(gain) * 10) / 10)}
       aria-valuetext={`${formatDb(gain)} dB`}
-      title={`${formatDb(gain)} dB. Double-click to reset.`}
+      title={t('{volume} dB. Double-click to reset.', { volume: formatDb(gain) })}
       onPointerDown={onPointerDown}
       onDoubleClick={() => set(0)}
       onKeyDown={(e) => {
@@ -138,12 +139,12 @@ export function PanSlider({ track }: { track: Track }) {
       className="fader pan"
       role="slider"
       tabIndex={0}
-      aria-label={`${track.name} pan`}
+      aria-label={t('{name} pan', { name: track.name })}
       aria-valuemin={-100}
       aria-valuemax={100}
       aria-valuenow={Math.round(track.pan * 100)}
       aria-valuetext={formatPan(track.pan)}
-      title={`${formatPan(track.pan)}. Double-click to center.`}
+      title={t('{pan}. Double-click to center.', { pan: formatPan(track.pan) })}
       onPointerDown={(e) => {
         if (e.button) return
         const box = e.currentTarget.getBoundingClientRect()
@@ -189,7 +190,7 @@ export function Knob(props: {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
-      title="Drag up or down"
+      title={t('Drag up or down')}
       onPointerDown={(e) => {
         if (e.button) return
         const from = e.clientY
@@ -225,19 +226,19 @@ export function MuteSoloArm({ track }: { track: Track }) {
   return (
     <div className="mute-solo">
       <button
-        className="mute" aria-pressed={track.muted} aria-label={`Mute ${track.name}`} title="Mute"
+        className="mute" aria-pressed={track.muted} aria-label={t('Mute {name}', { name: track.name })} title={t('Mute: silence this track')}
         onClick={() => set({ muted: !track.muted })}
       >
         M
       </button>
       <button
-        className="solo" aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo"
+        className="solo" aria-pressed={track.solo} aria-label={t('Solo {name}', { name: track.name })} title={t('Solo: hear only this track')}
         onClick={() => set({ solo: !track.solo })}
       >
         S
       </button>
       <button
-        className="arm" aria-pressed={armedId === track.id} aria-label={`Record on ${track.name}`} title="Record on this track"
+        className="arm" aria-pressed={armedId === track.id} aria-label={t('Record on {name}', { name: track.name })} title={t('Ready to record: the next take goes on this track')}
         disabled={state.recordingTrackId !== null} onClick={() => arm(track.id)}
       >
         R
@@ -292,8 +293,8 @@ export function InputMeter() {
   const loud = clipped || (state.inputClipped && state.recordingTrackId !== null)
   return (
     <button
-      className={loud ? 'input-meter clipped' : 'input-meter'} aria-label={loud ? 'Microphone level: too loud' : 'Microphone level'}
-      title={loud ? 'Too loud: turn down the gain of your microphone' : `${state.microphone}. Click for the audio settings.`}
+      className={loud ? 'input-meter clipped' : 'input-meter'} aria-label={loud ? t('Microphone level: too loud') : t('Microphone level')}
+      title={loud ? t('Too loud: turn down the gain of your microphone') : t('{microphone}. Click for the audio settings.', { microphone: state.microphone })}
       onClick={() => setDialog('audio')}
     >
       <span><i ref={bar} /></span>
