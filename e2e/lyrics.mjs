@@ -112,7 +112,8 @@ try {
   check((await page.$$('.lyric.past')).length === 2, 'the start of each line can be marked while listening')
 
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('.saving').textContent))
-  await page.evaluate(() => localStorage.setItem('melo:language', 'fr'))
+  await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
+  await page.waitForFunction(() => document.documentElement.lang === 'fr')
   await page.reload()
   await (await page.waitForSelector('.project')).click()
   await click('Paroles')
