@@ -12,7 +12,7 @@ import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
-import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
+import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
   const [studio, setStudio] = useState<Studio | null>(null)
@@ -189,6 +189,17 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     if (state.recovered) notify('A take from an interrupted session was recovered.')
   }, [state.recovered, notify])
 
+  // The disk accepts takes again: the warning about them is no longer true.
+  const takesAtRisk = state.unsavedTakes.length > 0
+  const wereAtRisk = useRef(false)
+  useEffect(() => {
+    if (wereAtRisk.current && !takesAtRisk) {
+      studio.dismissProblem()
+      notify('Your take is saved.')
+    }
+    wereAtRisk.current = takesAtRisk
+  }, [studio, takesAtRisk, notify])
+
   // Several takes just came in: unfold them, so that the best parts can be picked.
   const recorded = useRef<{ id: string; takes: number } | null>(null)
   useEffect(() => {
@@ -197,6 +208,10 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     else if (recorded.current) {
       const { id, takes } = recorded.current
       recorded.current = null
+      if (studio.state.inputClipped) {
+        notify('This take was too loud and may crackle. Turn the gain of your microphone down, then sing again.')
+        return
+      }
       if (takesOf(id) > Math.max(1, takes)) {
         showTakes(id)
         notify('Drag across a take to use that part. Click it to use all of it.')
@@ -248,11 +263,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   }, [])
   useEffect(() => {
     // Closing the page now would lose something.
-    if (!recordingTrackId && !importing && state.saving === 'saved') return
+    if (!recordingTrackId && !importing && state.saving === 'saved' && !state.unsavedTakes.length) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [recordingTrackId, importing, state.saving])
+  }, [recordingTrackId, importing, state.saving, state.unsavedTakes])
 
   const close = () => setDialog(null)
   return (
@@ -266,6 +281,12 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }}
       >
         <TopBar />
+        {state.unsavedTakes.map((take) => (
+          <div className="problem" role="alert" key={take.assetId}>
+            <span>“{take.name}” ({formatTime(take.duration)}) is not saved yet. Melo keeps trying. Download it to be safe.</span>
+            <button className="button small" onClick={() => session.attempt(() => saveFile(studio.unsavedTakeFile(take.assetId)))}>Download this take</button>
+          </div>
+        ))}
         {state.problem && (
           <div className="problem" role="alert">
             <span>{state.problem}</span>

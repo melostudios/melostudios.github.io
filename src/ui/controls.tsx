@@ -289,10 +289,11 @@ export function InputMeter() {
     },
   )
   if (!state.microphone) return null
+  const loud = clipped || (state.inputClipped && state.recordingTrackId !== null)
   return (
     <button
-      className={clipped ? 'input-meter clipped' : 'input-meter'} aria-label={clipped ? 'Microphone level: too loud' : 'Microphone level'}
-      title={clipped ? 'Too loud: turn down the gain of your microphone' : `${state.microphone}. Click for the audio settings.`}
+      className={loud ? 'input-meter clipped' : 'input-meter'} aria-label={loud ? 'Microphone level: too loud' : 'Microphone level'}
+      title={loud ? 'Too loud: turn down the gain of your microphone' : `${state.microphone}. Click for the audio settings.`}
       onClick={() => setDialog('audio')}
     >
       <span><i ref={bar} /></span>
