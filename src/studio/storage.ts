@@ -13,12 +13,19 @@ export interface ProjectSummary {
   damaged?: boolean
 }
 
+/** A folder that stays after its project has been deleted, and one of the files it holds. */
+export interface LeftBehind {
+  folder: string
+  file: string
+}
+
 /** Where projects live: the browser's database, or a folder of the computer (`folder.ts`). */
 export interface ProjectStore {
   listProjects(): Promise<ProjectSummary[]>
   saveProject(project: Project): Promise<void>
   loadProject(id: string): Promise<unknown>
-  deleteProject(id: string): Promise<void>
+  /** Files of the artist are never deleted: returns where some remain. */
+  deleteProject(id: string): Promise<LeftBehind | null | void>
   saveAudio(project: Project, asset: Asset, file: Blob): Promise<void>
   loadAudio(projectId: string, assetId: string): Promise<Blob | undefined>
   /** Deletes audio that no clip or take uses any more. Only safe when a project has just been opened. */

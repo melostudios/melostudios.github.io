@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { alignTake, findProbe, makeProbe, median } from '../src/audio/dsp'
 import { encodeWav } from '../src/audio/wav'
+import { computePeaks } from '../src/studio/peaks'
 
 const SR = 48000
 
@@ -33,6 +34,26 @@ describe('alignTake', () => {
 it('median handles even and odd counts', () => {
   expect(median([3, 1, 2])).toBe(2)
   expect(median([4, 1, 2, 3])).toBe(2.5)
+})
+
+it('writes 32-bit WAV sample for sample, alone or interleaved', () => {
+  const [left, right] = [Float32Array.of(0, 0.1, -2), Float32Array.of(1, -0.3, 1e-9)]
+  const mono = new DataView(encodeWav([left], SR, 32))
+  const stereo = new DataView(encodeWav([left, right], SR, 32))
+  left.forEach((v, i) => {
+    expect(mono.getFloat32(44 + i * 4, true)).toBe(v)
+    expect(stereo.getFloat32(44 + i * 8, true)).toBe(v)
+    expect(stereo.getFloat32(48 + i * 8, true)).toBe(right[i])
+  })
+})
+
+it('draws the lowest and highest points of both channels', () => {
+  const [left, right] = [new Float32Array(600), new Float32Array(600)]
+  left[10] = 0.5
+  right[20] = -0.7
+  right[599] = 0.9
+  const { data } = computePeaks({ length: 600, numberOfChannels: 2, sampleRate: SR, getChannelData: (c: number) => [left, right][c] } as AudioBuffer)
+  expect([...data]).toEqual([-0.7, 0.5, 0, 0, 0, 0.9].map(Math.fround))
 })
 
 it('encodes 24-bit WAV, clipping out-of-range samples', () => {

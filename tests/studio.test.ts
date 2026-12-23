@@ -9,7 +9,7 @@ import { History } from '../src/studio/history'
 import { VOICE_PRESETS } from '../src/studio/presets'
 import { levelAt } from '../src/studio/schedule'
 import { mixBoost } from '../src/audio/microphone'
-import { checked, loudestChannel, splitPasses, suggestOutput } from '../src/studio/studio'
+import { checked, loudestChannel, memoryLimit, splitPasses, suggestOutput } from '../src/studio/studio'
 import { clipEnd, isAudible, newProject, parseProject, snapTime, type Project } from '../src/studio/model'
 
 const asset = { id: 'a', name: 'Guitar', type: 'audio/wav', duration: 10 }
@@ -280,6 +280,10 @@ describe('audio devices', () => {
     expect(loudestChannel([0.001, 0.3])).toBe(1)
     expect(loudestChannel([0.2, 0.3])).toBeNull()
     expect(loudestChannel([0, 0.002])).toBeNull()
+  })
+  it('warns about memory sooner on a small computer', () => {
+    expect(memoryLimit(4)).toBe(1e9)
+    expect(memoryLimit()).toBe(memoryLimit(32))
   })
   it('gives a lone input its level back, and forgets it when the other one is used', () => {
     expect(mixBoost([0.5, 0.0001], 1)).toBe(2)
