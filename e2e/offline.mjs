@@ -2,6 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4187, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -12,6 +13,7 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   const button = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)}])`, { timeout: 10000 })
   await page.goto('http://localhost:4187/')
   await button('New project')
