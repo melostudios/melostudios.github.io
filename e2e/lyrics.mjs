@@ -66,12 +66,11 @@ try {
 
   check(asked.length === 0, 'nothing was sent to the search service yet')
   await click('Words')
-  await page.type('[aria-label="Song title"]', 'Test tide')
-  await page.type('[aria-label="Artist"]', 'Nobody')
+  await page.type('[aria-label="Song and artist"]', 'nobody - Test tide (Official Video)')
   await click('Find')
   await (await page.waitForSelector('.found button')).click()
   await page.waitForFunction(() => document.querySelector('.lyric small')?.textContent === 'ba-da-ga bul-leo-yo')
-  check(asked.every((u) => u.search === '?track_name=Test+tide&artist_name=Nobody'), 'the search sends the title and the artist, nothing else')
+  check(asked.length > 0 && asked.every((u) => ['?q=nobody+Test+tide', '?track_name=nobody+Test+tide'].includes(u.search)), 'the search sends the words that name the song, nothing else')
 
   await click('Play')
   await page.waitForFunction(() => document.querySelector('.lyric.on')?.textContent.startsWith('같이'), { timeout: 15000 })
@@ -124,6 +123,25 @@ try {
   }
   await page.setViewport({ width: 390, height: 780, deviceScaleFactor: 2 })
   await page.screenshot({ path: `${SHOTS}/lyrics-phone.png` })
+
+  // A long file that says which song it is, in its own notes.
+  const tags = Buffer.from('INFOINAM\n\0\0\0Test tide\0IART\x07\0\0\0Nobody\0\0', 'latin1')
+  const sound = Buffer.alloc(8000 * 61, 128)
+  const size = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b }
+  const tagged = `${SHOTS}/track_01.wav`
+  writeFileSync(tagged, Buffer.concat([
+    Buffer.from('RIFF'), size(4 + 24 + 8 + tags.length + 8 + sound.length), Buffer.from('WAVEfmt '), size(16), Buffer.from([1, 0, 1, 0]), size(8000), size(8000), Buffer.from([1, 0, 8, 0]),
+    Buffer.from('LIST'), size(tags.length), tags, Buffer.from('data'), size(sound.length), sound,
+  ]))
+  const before = asked.length
+  await page.setViewport({ width: 1280, height: 800 })
+  await page.goto('http://localhost:4194/')
+  await click('Nouveau projet')
+  await (await page.waitForSelector('input[multiple]')).uploadFile(tagged)
+  await page.waitForFunction(() => document.querySelectorAll('.clip').length === 1)
+  await click('Paroles')
+  await page.waitForFunction(() => document.querySelector('.finder input')?.value === 'Nobody Test tide', { timeout: 10000 })
+  check(asked.length === before, 'the search is filled in with what the file says, and waits for a click')
 } catch (e) {
   check(false, e.message.split('\n')[0])
 } finally {

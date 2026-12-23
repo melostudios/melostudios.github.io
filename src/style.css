@@ -381,7 +381,7 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .lyric-editor textarea { flex: 1 0 180px; resize: none; padding: 12px; border: 0; border-radius: 12px; background: var(--bg); color: inherit; font: 16px/1.6 var(--font); }
 .lyric-editor .switch { --c: var(--accent); }
 .finder { display: grid; gap: 8px; }
-.finder-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+.finder-fields { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .finder input, .sound-list input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--raised); }
 .found { max-height: 220px; overflow-y: auto; }
 .found button { display: grid; width: 100%; padding: 7px 10px; border-radius: 9px; text-align: left; }
