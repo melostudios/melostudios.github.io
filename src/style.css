@@ -426,5 +426,5 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
   .start-card b { font-size: 15px; }
   .start-card .quiet { font-size: 13px; }
 }
-@media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
+@media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; height: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
