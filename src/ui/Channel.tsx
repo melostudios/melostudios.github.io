@@ -16,6 +16,7 @@ import {
   keyName, TUNE_STYLES, unit, unitAmount, withGroove,
 } from './presets'
 import { NotesPanel } from './Notes'
+import { SeparateButton } from './Separate'
 import { useSession } from './session'
 import { prepare } from './waveform'
 
@@ -95,6 +96,7 @@ export function Channel() {
             {takesId === track.id ? t('Hide takes') : t('{n} takes', { n: track.takes.length })}
           </button>
         )}
+        {!adjusting && <SeparateButton track={track} />}
         {adjusting && (asset
           ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
           : <Segments<Page> label={t('Settings')} value={page} onChange={setPage} options={[['tone', t('Tone')], ['space', t('Space')], ['tune', t('Tune')]]} />)}
