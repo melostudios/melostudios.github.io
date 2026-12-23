@@ -2,6 +2,10 @@
   "name": "melo-studios",
   "version": "0.1.0",
   "private": true,
+  "description": "A free, open source music studio that runs in the browser",
+  "homepage": "https://melostudios.github.io/",
+  "repository": "github:melostudios/melostudios.github.io",
+  "bugs": "https://github.com/melostudios/melostudios.github.io/issues",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {

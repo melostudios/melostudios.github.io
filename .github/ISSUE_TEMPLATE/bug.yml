@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Your music is never sent to us. If you attach a `.melo` file or a recording, everyone can download it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead? A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Import a song
+        2. Add a track
+        3. Press record
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options: [Chrome, Edge, Safari, Firefox, Other]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer or phone
+      placeholder: MacBook Air M2, macOS 15
+    validations:
+      required: true
+  - type: input
+    id: gear
+    attributes:
+      label: Microphone or audio interface
+      description: Only if the problem is about sound.
+  - type: dropdown
+    id: loss
+    attributes:
+      label: Did you lose any music?
+      description: We look at these first.
+      options: ['No', 'Yes']
+    validations:
+      required: true
