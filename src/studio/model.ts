@@ -1,20 +1,19 @@
-import { parseBeat, type Beat } from './beat'
+import { beatSeconds, parseBeat, type Beat } from './beat'
 import { parseCredit, type Credit } from './credit'
+import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
 export const FORMAT_VERSION = 4
-/** Only the versions whose whole content is understood here: version 3 has instruments. */
-const READABLE: unknown[] = [1, 2, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
 /** Only there to reject absurd files: a project may last a whole day. */
 export const MAX_DURATION = 24 * 60 * 60
-/** A beat lives in memory: it can last as long as a song, not a whole day. */
-export const MAX_BEAT_DURATION = 15 * 60
-/** All the beats of a project together: one hour takes about 700 MB of memory. */
-export const MAX_BEATS_DURATION = 60 * 60
+/** A pattern is played from memory: it can last as long as a song, not a whole day. */
+export const MAX_PATTERN_DURATION = 15 * 60
+/** All the patterns of a project together: one hour takes about 700 MB of memory. */
+export const MAX_PATTERNS_DURATION = 60 * 60
 
 export interface Asset {
   id: string
@@ -24,6 +23,8 @@ export interface Asset {
   duration: number
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
+  /** For instruments: the notes to play. Works like `beat`. */
+  part?: Part
   /** For music by somebody else: its author and license. */
   credit?: Credit
 }
@@ -102,7 +103,7 @@ export interface Track {
 }
 
 export interface Project {
-  version: 1 | 2 | typeof FORMAT_VERSION
+  version: 1 | 2 | 3 | typeof FORMAT_VERSION
   id: string
   name: string
   tempo: number
@@ -129,25 +130,24 @@ export function mentionedAudio(raw: unknown): Set<string> {
   return found
 }
 
-/** The recordings and beats that clips and takes play. */
+/** The recordings and patterns that clips and takes play. */
 export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats existed then refuses a song that has one, instead of saving it without its beats.
- * The same goes for music by somebody else, which must not lose its license.
+ * opened before beats (2), notes (3) or licenses (4) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.credit) ? FORMAT_VERSION : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.credit) ? 4 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
-/** Shortens the beats that are too long, so that together they fit in memory. */
-export function limitBeats(assets: Record<string, Asset>, used: Set<string>): Record<string, Asset> {
-  let left = MAX_BEATS_DURATION
+/** Shortens the patterns that are too long, so that together they fit in memory. */
+export function limitPatterns(assets: Record<string, Asset>, used: Set<string>): Record<string, Asset> {
+  let left = MAX_PATTERNS_DURATION
   return Object.fromEntries(Object.entries(assets).map(([id, a]) => {
-    if (!a.beat) return [id, a]
-    const duration = Math.min(a.duration, MAX_BEAT_DURATION, used.has(id) ? left : Infinity)
+    if (!isPattern(a)) return [id, a]
+    const duration = Math.min(a.duration, MAX_PATTERN_DURATION, used.has(id) ? left : Infinity)
     if (used.has(id)) left -= duration
     return [id, duration === a.duration ? a : { ...a, duration }]
   }))
@@ -187,8 +187,15 @@ export function newProject(name = 'Untitled'): Project {
   }
 }
 
-/** The beat of a track, if it comes from the beat machine. */
-export const beatAsset = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find((a) => a.beat)
+/** Beats and notes: computed when the project opens, without a file. */
+export const isPattern = (a: Asset) => a.beat !== undefined || a.part !== undefined
+
+/** The first pattern of a track, if it plays any. */
+export const patternOf = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find(isPattern)
+
+/** How long a pattern lasts before it starts again, in seconds. */
+export const patternSeconds = ({ beat, part }: Pick<Asset, 'beat' | 'part'>, tempo: number) =>
+  beat ? beatSeconds(beat, tempo) : partSeconds(part!, tempo)
 
 export const clipEnd = (c: Clip) => c.start + c.duration
 
@@ -212,9 +219,9 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (!READABLE.includes(p.version)) {
+  if (![1, 2, 3, FORMAT_VERSION].includes(p.version as number)) {
     throw new Error(
-      typeof p.version === 'number' && p.version > 2
+      typeof p.version === 'number' && p.version > FORMAT_VERSION
         ? 'This project was made with a newer version of Melo Studios.'
         : 'This is not a Melo Studios project.',
     )
@@ -224,6 +231,7 @@ export function parseProject(data: unknown): Project {
     const a = object(raw, 'asset')
     const id = identifier(a.id)
     const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
+    const part = beat || a.part === undefined ? undefined : parsePart(a.part)
     const credit = parseCredit(a.credit)
     all[id] = {
       id,
@@ -231,11 +239,12 @@ export function parseProject(data: unknown): Project {
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
       duration: number(a.duration, 0, MAX_DURATION, 0),
       ...(beat && { beat }),
+      ...(part && { part }),
       ...(credit && { credit }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
-  const assets = Object.assign(Object.create(null) as Record<string, Asset>, limitBeats(all, mentionedAudio(p.tracks)))
+  const assets = Object.assign(Object.create(null) as Record<string, Asset>, limitPatterns(all, mentionedAudio(p.tracks)))
 
   const seen = new Set<string>()
   const unique = (value: unknown) => {

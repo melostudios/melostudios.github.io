@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withMusicFolder } from './music-folder.mjs'
 
 /** One second of sound that names its author and license, like many downloaded files. */
 function makeSong(path) {
@@ -33,7 +32,7 @@ function makeSong(path) {
 const song = join(mkdtempSync(join(tmpdir(), 'melo-')), 'download.wav')
 makeSong(song)
 
-const PORT = 4188
+const PORT = 4197
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
 const shots = process.env.SHOTS
@@ -62,7 +61,8 @@ try {
   const names = () => page.$$eval('.sites:not(.music) b', (all) => all.map((b) => b.textContent).join())
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` })
 
-  await withMusicFolder(page)
+  // As in a browser that cannot open folders: exports are downloaded, where this test can read them.
+  await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await page.goto(`http://localhost:${PORT}/`)
   await click('New project')
   await click('find free music')

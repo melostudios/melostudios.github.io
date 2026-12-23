@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { IMPORT_ACCEPT, readCredit } from '../studio/codecs'
 import { conditions, creditsOf, creditsText, LICENSES, VERSIONS, webAddress, type Credit, type License } from '../studio/credit'
 import * as edit from '../studio/edit'
-import { isAudible, type Project, type Track } from '../studio/model'
+import { isAudible, isPattern, type Project, type Track } from '../studio/model'
 import { mark, t, translateMessage } from '../i18n'
 import { Field, IconButton } from './controls'
 import { Dialog } from './dialogs'
 import { MUSIC, type Piece } from './music'
-import { remember, remembered, useSession } from './session'
+import { useSession } from './session'
 
 interface Site { name: string; url: string; note?: string }
 
@@ -24,6 +24,14 @@ const musicUrl = (piece: Piece) => `./music/${piece.file}.opus`
 const OFFLINE = mark('This music could not be loaded. Check your connection, then try again.')
 const SITES_KEY = 'melo:music-sites'
 const MAX_SITES = 50
+
+function keptSites(): string | undefined {
+  try {
+    return localStorage.getItem(SITES_KEY) ?? undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** The list kept by the browser is checked like any other file. */
 export function parseSites(stored: string | undefined): Site[] {
@@ -44,7 +52,7 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
   const [playing, setPlaying] = useState('')
   const [fetching, setFetching] = useState(false)
   const player = useRef<HTMLAudioElement>(null)
-  const [sites, setSites] = useState(() => parseSites(remembered(SITES_KEY)))
+  const [sites, setSites] = useState(() => parseSites(keptSites()))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const [files, setFiles] = useState<File[]>([])
@@ -61,7 +69,11 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
 
   const keep = (next: Site[]) => {
     setSites(next)
-    remember(SITES_KEY, JSON.stringify(next))
+    try {
+      localStorage.setItem(SITES_KEY, JSON.stringify(next))
+    } catch {
+      // Without storage, the list lasts as long as this window.
+    }
   }
   const add = () => {
     const url = webAddress(address.current!.value)
@@ -240,7 +252,7 @@ export function TrackCredits({ track }: { track: Track }) {
   const { studio, state, notify } = useSession()
   const { assets } = state.project
   const recorded = new Set(track.takes.map((t) => t.assetId))
-  const imported = [...new Set(track.clips.map((c) => c.assetId))].filter((id) => !recorded.has(id) && !assets[id].beat)
+  const imported = [...new Set(track.clips.map((c) => c.assetId))].filter((id) => !recorded.has(id) && (!isPattern(assets[id]) || assets[id].credit))
   return imported.map((id) => {
     const { name, credit } = assets[id]
     return (

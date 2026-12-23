@@ -94,6 +94,12 @@ function effects({ effects: e, tune }: Track): string[] {
   ].filter((x) => x !== false)
 }
 
+/** The beats and the instruments of a track. */
+function patterns(p: Project, t: Track): string[] {
+  const played = new Set(t.clips.map((c) => p.assets[c.assetId]))
+  return [...new Set([...played].flatMap((a) => (a?.beat ? [`beat machine, ${a.beat.kit} kit`] : a?.part ? [`${a.part.instrument}, ${a.part.notes.length} ${a.part.notes.length === 1 ? 'note' : 'notes'}`] : [])))]
+}
+
 export function summarize(p: Project): string {
   const voices = [...new Set(p.tracks.filter((t) => t.tune.on).map((t) => `${NOTES[t.tune.key]} ${t.tune.scale}`))]
   const lines = [
@@ -122,6 +128,7 @@ function track(p: Project, t: Track, i: number): string[] {
     '',
     `- Volume: ${decibels(t.gain)}, ${side(t.pan)}${state.length ? `, ${state.join(', ')}` : ''}`,
     ...(used.length ? [`- Effects: ${used.join(', ')}`] : []),
+    ...patterns(p, t).map((played) => `- Plays: ${played}`),
     ...(t.takes.length ? [`- Takes: ${t.takes.length}`] : []),
     ...t.clips.slice(0, 50).map((c) => `- ${clock(c.start)} to ${clock(clipEnd(c))}: ${plain(p.assets[c.assetId]?.name ?? 'missing audio')}`),
     ...(t.clips.length > 50 ? [`- and ${t.clips.length - 50} more clips`] : []),

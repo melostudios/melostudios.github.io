@@ -152,7 +152,7 @@ export function Stage() {
             }}
           >
             <Pulse trackId={track.id} />
-            {track.name}
+            <span>{track.name}</span>
           </button>
         )
       })}

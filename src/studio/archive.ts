@@ -1,4 +1,4 @@
-import { newId, parseProject, toStored, usedAssets, type Project } from './model'
+import { isPattern, newId, parseProject, toStored, usedAssets, type Project } from './model'
 import { openZip, zipFiles, type ZipEntry } from './zip'
 
 /** Far more than any song needs: a hostile file could claim terabytes. */
@@ -8,8 +8,8 @@ const LARGEST_AUDIO = 4 * 1024 * 1024 * 1024
 /** A `.melo` file is an ordinary ZIP: `project.json` plus the original audio files. */
 export const PROJECT_EXTENSION = 'melo'
 
-/** Those that have a file. A beat is computed from its pattern. */
-export const recordedAssets = (p: Project) => new Set([...usedAssets(p)].filter((id) => !p.assets[id].beat))
+/** Those that have a file. Beats and notes are computed. */
+export const recordedAssets = (p: Project) => new Set([...usedAssets(p)].filter((id) => !isPattern(p.assets[id])))
 
 /** Packs what is there: a backup without one recording is better than no backup. `missing` names the others. */
 export async function packProject(
@@ -21,7 +21,7 @@ export async function packProject(
   const assets = Object.fromEntries(Object.entries(project.assets).filter(([id]) => used.has(id)))
   const files = [{ path: 'project.json', data: new Blob([JSON.stringify(toStored({ ...project, assets }), null, 2)]) }]
   for (const asset of Object.values(assets)) {
-    if (asset.beat) continue
+    if (isPattern(asset)) continue
     const data = await load(asset.id).catch(() => undefined)
     if (data) files.push({ path: `audio/${asset.id}`, data })
     else missing.push(asset.name)

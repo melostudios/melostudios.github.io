@@ -1,12 +1,14 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
-import type { Credit } from '../studio/credit'
-import type { Track } from '../studio/model'
 import { t, translateMessage } from '../i18n'
+import type { Credit } from '../studio/credit'
+import type { KeyResult } from '../studio/key'
+import type { Project, Track } from '../studio/model'
 import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
+import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'tempo' | 'track' | 'library'
+export type DialogName = 'export' | 'audio' | 'commands' | 'add' | 'tempo' | 'track' | 'library'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -28,6 +30,12 @@ export interface Session {
   /** The settings of the selected track are open. */
   adjusting: boolean
   setAdjusting: (adjusting: boolean) => void
+  /** Listens to the song, or to the voice when it is alone, and finds its key. Null if there are too few notes. */
+  findKey: (trackId: string) => Promise<KeyResult | null>
+  /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
+  setStyle: (trackId: string, style: Style) => void
+  /** Like `studio.edit`, for what must not change under a take in progress. */
+  editSong: (change: (project: Project) => Project, group?: string) => void
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
   setAppearance: (appearance: Appearance) => void
@@ -36,11 +44,11 @@ export interface Session {
   notify: (message: string) => void
   /** Runs an action and shows its error, if any, instead of failing silently. */
   attempt: (work: () => unknown) => void
-  openMicrophone: (deviceId?: string) => Promise<void>
   record: () => void
   togglePlay: () => void
   addTrack: () => void
   addBeat: () => void
+  addInstrument: () => void
   removeTrack: (trackId: string) => void
   /** `credit` is for music by somebody else. */
   importFiles: (files: File[], credit?: Credit) => void
@@ -79,23 +87,6 @@ export function useFrame(callback: () => void) {
     }
     return () => void frameCallbacks.delete(run)
   }, [])
-}
-
-export const MICROPHONE_KEY = 'melo:microphone'
-export const OUTPUT_KEY = 'melo:output'
-
-/** Audio devices last until the next visit. The browser may refuse to store anything. */
-export function remember(key: string, id: string) {
-  try {
-    localStorage.setItem(key, id)
-  } catch { /* Asked again next time. */ }
-}
-export function remembered(key: string): string | undefined {
-  try {
-    return localStorage.getItem(key) || undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** Turns errors of the browser or the engine into something a musician can act on, in their language. */
