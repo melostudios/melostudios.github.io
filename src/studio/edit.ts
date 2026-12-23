@@ -1,7 +1,7 @@
 import { beatSeconds, type Beat } from './beat'
 import type { Credit } from './credit'
 import {
-  clipEnd, fitFades, MAX_BEAT_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration,
+  clipEnd, fitFades, limitBeats, MAX_BEAT_DURATION, MAX_BEATS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type Take, type Track,
 } from './model'
 
@@ -242,11 +242,20 @@ export function addHarmony(p: Project, trackId: string, steps: number, name: str
 
 // --- Beats ---------------------------------------------------------------------------------------
 
+/** How much longer the beats of a project may become, in seconds. */
+function roomForBeats(p: Project): number {
+  return [...usedAssets(p)].reduce((room, id) => room - (p.assets[id].beat ? p.assets[id].duration : 0), MAX_BEATS_DURATION)
+}
+
+const FULL = 'This project already holds one hour of beats. Shorten or delete one first.'
+
 /** Adds a track that plays a beat until the end of the song, or for eight patterns if there is no song yet. */
 export function addBeat(p: Project, track: Track, beat: Beat): Project {
   const pattern = beatSeconds(beat, p.tempo)
   const patterns = Math.ceil(projectDuration(p) / pattern - 0.01) || 8
-  const asset: Asset = { id: newId(), name: track.name, type: 'audio/wav', duration: Math.min(MAX_BEAT_DURATION, patterns * pattern), beat }
+  const duration = Math.min(MAX_BEAT_DURATION, roomForBeats(p), patterns * pattern)
+  if (duration < MIN_CLIP) throw new Error(FULL)
+  const asset: Asset = { id: newId(), name: track.name, type: 'audio/wav', duration, beat }
   return addClip(addAsset(addTrack(p, track), asset), track.id, { assetId: asset.id, start: 0 })
 }
 
@@ -263,6 +272,7 @@ export function separateBeat(p: Project, clipId: string): Project {
   const { track, clip } = findClip(p, clipId)
   const asset = p.assets[clip.assetId]
   if (!asset.beat) throw new Error('Unknown beat.')
+  if (roomForBeats(p) < asset.duration) throw new Error(FULL)
   const copy = { ...asset, id: newId() }
   return mapTrack(addAsset(p, copy), track.id, (t) => ({ ...t, clips: t.clips.map((c) => (c === clip ? { ...c, assetId: copy.id } : c)) }))
 }
@@ -271,7 +281,7 @@ export function separateBeat(p: Project, clipId: string): Project {
 function lengthenBeat(p: Project, assetId: string, duration: number): Project {
   const asset = p.assets[assetId]
   if (!asset.beat || duration <= asset.duration) return p
-  return addAsset(p, { ...asset, duration: Math.min(MAX_BEAT_DURATION, Math.ceil(duration / 60) * 60) })
+  return addAsset(p, { ...asset, duration: Math.min(MAX_BEAT_DURATION, asset.duration + roomForBeats(p), Math.ceil(duration / 60) * 60) })
 }
 
 /** Changes the tempo. Beats follow it, and stay on the same bars. Recordings do not move. */
@@ -279,9 +289,8 @@ export function setTempo(p: Project, tempo: number): Project {
   if (tempo === p.tempo) return p
   const k = p.tempo / tempo
   const follows = (c: Clip) => p.assets[c.assetId].beat !== undefined
-  const assets = Object.fromEntries(
-    Object.entries(p.assets).map(([id, a]) => [id, a.beat ? { ...a, duration: Math.min(MAX_BEAT_DURATION, a.duration * k) } : a]),
-  )
+  const stretched = Object.entries(p.assets).map(([id, a]) => [id, a.beat ? { ...a, duration: a.duration * k } : a])
+  const assets = limitBeats(Object.fromEntries(stretched), usedAssets(p))
   return {
     ...p,
     tempo,

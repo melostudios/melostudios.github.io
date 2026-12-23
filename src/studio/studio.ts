@@ -1,7 +1,7 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
 import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
-import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, usedAssets, zipFiles } from './archive'
+import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, zipFiles } from './archive'
 import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
 import { creditsFile, creditsOf, type Credit } from './credit'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
@@ -9,7 +9,7 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
@@ -609,6 +609,9 @@ export class Studio {
     const duration = samples.length / session.sampleRate
     const passes = splitPasses(session, duration)
     if (passes.length) {
+      // The singer may still be singing when the recording stops: end without a click.
+      const fade = Math.min(samples.length, Math.round(0.003 * session.sampleRate))
+      for (let i = 1; i <= fade; i++) samples[samples.length - i] *= (i - 1) / fade
       const file = new Blob([encodeWav([samples], session.sampleRate, 32)], { type: 'audio/wav' })
       const asset: Asset = { id: newId(), name: 'Recording', type: file.type, duration }
       this.buffers.set(asset.id, await this.toBuffer(samples, session.sampleRate, file))

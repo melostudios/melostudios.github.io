@@ -1,4 +1,4 @@
-import type { Asset, Project } from './model'
+import { toStored, type Asset, type Project } from './model'
 
 /** Everything stays on the device, in the browser's own database. */
 const NAME = 'melo-studios'
@@ -52,9 +52,16 @@ const wait = <T>(request: IDBRequest<T>) =>
 const range = (id: string) => IDBKeyRange.bound([id], [id, []])
 
 export class Storage implements ProjectStore {
-  private constructor(private readonly db: IDBDatabase) {}
+  private closed = false
+  private reopening: Promise<void> | null = null
+
+  private constructor(private readonly name: string, private db: IDBDatabase) {}
 
   static async open(name = NAME): Promise<Storage> {
+    return new Storage(name, await Storage.connect(name))
+  }
+
+  private static async connect(name: string): Promise<IDBDatabase> {
     const request = indexedDB.open(name, VERSION)
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result
@@ -68,16 +75,38 @@ export class Storage implements ProjectStore {
     const db = await wait(request)
     // Let a newer version of the app, open in another tab, upgrade the database.
     db.onversionchange = () => db.close()
-    return new Storage(db)
+    return db
   }
 
   close() {
+    this.closed = true
     this.db.close()
+  }
+
+  /** The browser closes the database for good after some errors, such as a full disk: open it again. */
+  private reopen(): Promise<void> {
+    this.reopening ??= Storage.connect(this.name)
+      .then((db) => void (this.db = db))
+      .catch((e: Error) => {
+        throw e.name === 'VersionError' ? new Error('Melo Studios was updated in another tab. Reload this page.') : e
+      })
+      .finally(() => (this.reopening = null))
+    return this.reopening
+  }
+
+  private async begin(stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> {
+    try {
+      return this.db.transaction(stores, mode)
+    } catch (e) {
+      if (this.closed || (e as Error).name !== 'InvalidStateError') throw e
+      await this.reopen()
+      return this.db.transaction(stores, mode)
+    }
   }
 
   /** Runs one transaction and resolves once it is really written. */
   private async run<T>(stores: string[], mode: IDBTransactionMode, work: (tx: IDBTransaction) => Promise<T> | T): Promise<T> {
-    const tx = this.db.transaction(stores, mode)
+    const tx = await this.begin(stores, mode)
     const done = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve()
       tx.onabort = () =>
@@ -99,7 +128,7 @@ export class Storage implements ProjectStore {
   }
 
   saveProject(project: Project): Promise<void> {
-    const stored: StoredProject = { id: project.id, name: project.name, modified: Date.now(), project }
+    const stored: StoredProject = { id: project.id, name: project.name, modified: Date.now(), project: toStored(project) }
     return this.run(['projects'], 'readwrite', (tx) => void tx.objectStore('projects').put(stored))
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { packProject, unpackProject } from '../src/studio/archive'
 import { conditions, creditsFile, creditsOf, creditsText, licenseIn, parseCredit, webAddress, type Credit, type License } from '../src/studio/credit'
 import * as edit from '../src/studio/edit'
-import { isAudible, newProject, newTrack, parseProject } from '../src/studio/model'
+import { isAudible, newProject, newTrack, parseProject, toStored } from '../src/studio/model'
 import { parseSites } from '../src/ui/Library'
 
 const music = (license: License, title: string = license): Credit => ({ title, author: 'Ana', license, version: license === 'other' ? '' : '4.0', url: 'https://example.com/a' })
@@ -39,6 +39,11 @@ describe('credits', () => {
     expect(parseProject(JSON.parse(JSON.stringify(project)))).toEqual(project)
     const { file } = await packProject(project, async () => new Blob(['x']))
     expect(creditsOf((await unpackProject(file)).project)).toEqual([music('by-nc')])
+  })
+  it('are never dropped by an older version, which refuses the project', () => {
+    expect(toStored(projectWith(music('by')))).toMatchObject({ version: 3 })
+    expect(toStored(projectWith(undefined))).toMatchObject({ version: 1 })
+    expect(creditsOf(parseProject(JSON.parse(JSON.stringify(toStored(projectWith(music('by')))))))).toEqual([music('by')])
   })
   it('from a file cannot fake a permission, a link or extra lines', () => {
     expect(parseCredit({ title: 'A\n- Do\u2028what you want', license: 'free', version: '9', url: 'javascript:alert(1)' }))
