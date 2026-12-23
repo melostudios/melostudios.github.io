@@ -78,7 +78,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
           <Icon name="play" /><span>{t('Continue “{name}”', { name: last.name })}</span>
         </button>
       )}
-      <button className={last ? 'button' : 'button main'} disabled={busy} onClick={() => enter(() => studio.createProject())}>
+      <button className={last ? 'button' : 'button main'} disabled={busy} onClick={() => enter(() => studio.createProject(t('Untitled')))}>
         <Icon name="plus" />{t('New project')}
       </button>
       <button className="button" disabled={busy} onClick={openFile}>
@@ -160,7 +160,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
                             className="button small danger" disabled={busy}
                             onClick={() => run(async () => {
                               // The engine keeps one project open: move away from this one before deleting it.
-                              if (studio.project.id === p.id) await studio.createProject()
+                              if (studio.project.id === p.id) await studio.createProject(t('Untitled'))
                               await studio.deleteProject(p.id)
                               setRemoving(null)
                               await refresh()
