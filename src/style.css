@@ -84,7 +84,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   option::checkmark { width: 12px; font-size: 12px; }
 }
 
-.empty h1 { font: 650 clamp(30px, 4.4vw, 56px) / 1.05 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+.empty h1 { font: 650 clamp(25px, 4.4vw, 56px) / 1.05 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
 .link { color: inherit; text-decoration: underline; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .home-actions .button { min-height: 46px; padding: 0 20px; border-radius: 13px; }
