@@ -275,14 +275,17 @@ try {
     await s.stop()
     s.edit((p) => edit.updateTrack(p, id, { tune }))
     const again = await pitch()
+    s.canTuneLive = false // Its file could not be loaded.
+    s.edit((p) => edit.updateTrack(p, id, { tune: { ...tune, on: true } }))
+    const without = await pitch()
     s.setMonitoring(null)
     const take = findPitch(s.buffers.get(s.project.tracks[0].takes[0].assetId).getChannelData(0), SR).filter((p) => p > 0)
     s.closeMicrophone()
     navigator.mediaDevices.getUserMedia = real
-    return { plain, tuned, other, again, recorded: take.reduce((a, b) => a + b, 0) / take.length }
+    return { without, plain, tuned, other, again, recorded: take.reduce((a, b) => a + b, 0) / take.length }
   })
   console.log(JSON.stringify(ears))
-  check(Math.abs(ears.plain[0] - 57.4) < 0.05 && Math.abs(ears.tuned[0] - 57) < 0.05 && Math.abs(ears.other - 58) < 0.05 && Math.abs(ears.again - 57.4) < 0.05, 'singers hear the pitch correction, and its changes, at once')
+  check(Math.abs(ears.plain[0] - 57.4) < 0.05 && Math.abs(ears.tuned[0] - 57) < 0.05 && Math.abs(ears.other - 58) < 0.05 && Math.abs(ears.again - 57.4) < 0.05 && Math.abs(ears.without - 57.4) < 0.05, 'singers hear the pitch correction, and its changes, at once')
   check(Math.abs(ears.recorded - 57.4) < 0.05 && Math.abs(ears.tuned[1] - ears.plain[1] - 3) < 0.01, 'the recording stays untouched, and the added delay is counted')
 
   // The files of this version are gone from the site.

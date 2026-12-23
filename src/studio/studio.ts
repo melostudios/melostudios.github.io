@@ -121,6 +121,7 @@ export class Studio {
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
   private liveTune: AudioWorkletNode | null = null
+  private canTuneLive = false
   private readonly transport: Transport
   private readonly tuner: Tuner
   /** What the audio of each beat was computed from. */
@@ -394,7 +395,8 @@ export class Studio {
     this.refuseWhileRecording()
     this.closeMicrophone()
     await this.wake()
-    await this.ctx.audioWorklet.addModule(liveTuneUrl)
+    // Only a comfort: without it, singers hear their voice as it is.
+    this.canTuneLive ||= await this.ctx.audioWorklet.addModule(liveTuneUrl).then(() => true, () => false)
     const mic = await Microphone.open(this.ctx, deviceId)
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
@@ -496,7 +498,7 @@ export class Studio {
     const track = this.project.tracks.find((t) => t.id === trackId)
     if (!track) throw new Error('Unknown track.')
     const input = this.mixer.input(trackId)
-    if (tunesLive(track)) {
+    if (this.canTuneLive && tunesLive(track)) {
       this.liveTune ??= new AudioWorkletNode(this.ctx, 'melo-live-tune', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] })
       const { key, scale, amount, speedMs, cents } = track.tune
       this.liveTune.port.postMessage({ notes: SCALES[scale].map((n) => (n + key) % 12), amount, speedMs, cents })
