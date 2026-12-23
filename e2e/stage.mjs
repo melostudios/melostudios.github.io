@@ -34,13 +34,15 @@ try {
     return { x: b.x + b.width / 2, y: b.y + b.height / 2, title: m.title }
   }))
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 300)))) // Text and layout settle.
   const start = await places()
   check(start.every((a, i) => start.slice(i + 1).every((b) => far(a, b) > 86)), 'ten tracks at the same spot are all visible')
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/stage-ten.png` })
 
   await page.mouse.click(start[4].x + 10, start[4].y + 10)
   const clicked = await places()
-  check(clicked.every((p, i) => far(p, start[i]) < 0.5 && p.title === start[i].title), 'a click changes nothing')
+  const shift = Math.max(...clicked.map((p, i) => far(p, start[i])))
+  check(shift < 0.5 && clicked.every((p, i) => p.title === start[i].title), `a click changes nothing (${shift.toFixed(1)} px)`)
 
   let worst = 0
   let others = 0
