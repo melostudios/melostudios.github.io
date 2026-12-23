@@ -13,8 +13,8 @@ const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d
 for (const id of ['undo', 'redo', 'sounds', 'lyr', 'cmd', 'look', 'home', 'play', 'rec', 'loop', 'met', 'cut']) $(id).innerHTML = ic(id)
 
 const LOOKS = {
-  minimal: ['Minimal', ['#bda9ff', '#ffb27a', '#f0d36b', '#86d9b8', '#8fc3ff', '#ff9c9c'], ['#8d72ee', '#ee8636', '#c9a21c', '#35ac7f', '#4a90e0', '#e66a6a']],
-  clips: ['Clips', ['#cdbbff', '#ffb889', '#f7dc7a', '#a9dcc8', '#b7c9ff', '#ff8f4a'], ['#9a7df0', '#f08a45', '#d1a92a', '#3da583', '#6d86e8', '#ee6a1c']],
+  minimal: ['Minimal', ['#bda9ff', '#ffb27a', '#f5d565', '#ff9fd0', '#8fc3ff', '#ff9c9c'], ['#8d72ee', '#ee8636', '#dba510', '#e0589f', '#4a90e0', '#e66a6a']],
+  clips: ['Clips', ['#cdbbff', '#ffb889', '#f7dc7a', '#f5a9c8', '#b7c9ff', '#ff8f4a'], ['#9a7df0', '#f08a45', '#d1a92a', '#d9578f', '#6d86e8', '#ee6a1c']],
   wave: ['Wave', ['#8d97ff', '#b3baff', '#8d97ff', '#b3baff', '#8d97ff', '#e6f05a'], ['#2f3be8', '#5964f0', '#2f3be8', '#5964f0', '#2f3be8', '#8f9a00']],
   reel: ['Reel', ['#b9a2e8', '#f2a65e', '#ffd466', '#e7b9d6', '#d3a5f0', '#f27ba2'], ['#8a68cf', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4', '#d9497a']],
 }
@@ -240,7 +240,7 @@ function act(a, t, k) {
 }
 $('rows').ondblclick = (e) => { const n = e.target.closest('.nm'); if (!n) return; const t = track(+n.closest('.row').dataset.t), i = document.createElement('input'); i.className = 'nm'; i.value = t.name; i.setAttribute('aria-label', 'Track name'); n.replaceWith(i); i.select(); let ok = true; const fin = () => { if (!ok) return; ok = false; t.name = i.value.trim() || t.name; commit(); all() }; i.onblur = fin; i.onkeydown = (q) => { q.stopPropagation(); if (q.key === 'Enter') fin(); if (q.key === 'Escape') { i.value = t.name; fin() } } }
 function rulerDraw() {
-  const W = Math.min(total() * U.ppb, 16000), r = W > 7000 ? 1 : Math.min(devicePixelRatio || 1, 2), cv = $('ruler'), g = cv.getContext('2d'); cv.width = W * r; cv.height = 24 * r; cv.style.width = W + 'px'; cv.style.height = '24px'; g.scale(r, r); g.font = '500 13px Inter,system-ui'; g.fillStyle = css('--quiet')
+  const W = Math.min(total() * U.ppb, 16000), r = W > 7000 ? 1 : Math.min(devicePixelRatio || 1, 2), cv = $('ruler'), g = cv.getContext('2d'); cv.width = W * r; cv.height = 24 * r; cv.style.width = W + 'px'; cv.style.height = '24px'; g.scale(r, r); g.font = '500 13px Geist,system-ui'; g.fillStyle = css('--quiet')
   const st = [1, 2, 4, 8, 16, 32, 64].find((s) => s * 4 * U.ppb > 38) || 128
   for (let b = 0; b * 4 < total(); b++) { const x = b * 4 * U.ppb; if (b % st === 0) g.fillText(b + 1, x + 5, 15); g.fillRect(x, b % st ? 19 : 8, 1, b % st ? 5 : 16) }
   $('sections').innerHTML = SEC.map(([n, a, b], i) => `<button data-i="${i}" class="${U.loop && U.loop[0] === a && U.loop[1] === b ? 'on' : ''}" title="Click to go there, double-click to loop" style="left:${a * U.ppb + 1}px;width:${(b - a) * U.ppb - 3}px">${n}</button>`).join('')
@@ -305,7 +305,7 @@ function curve(cv, t, full) {
   const g = cv.getContext('2d'), y = (d) => h / 2 - (d / 20) * (h / 2 - 6); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h)
   if (full) {
     g.fillStyle = css('--line'); for (const f of [100, 1000, 10000]) g.fillRect(fx(f) * w, 0, 1, h); g.fillRect(0, h / 2, w, 1)
-    g.fillStyle = css('--quiet'); g.font = '13px Inter,system-ui'; for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, fx(f) * w + 5, h - 7)
+    g.fillStyle = css('--quiet'); g.font = '13px Geist,system-ui'; for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, fx(f) * w + 5, h - 7)
     const o = Eng.ch[t.id]; if (o && Eng.playing) { const n = o.an.frequencyBinCount, d = new Uint8Array(n); o.an.getByteFrequencyData(d); g.fillStyle = color(t) + '30'; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 3) g.lineTo(x, h - (d[Math.min(n - 1, Math.round((xf(x / w) / (Eng.ctx.sampleRate / 2)) * n))] / 255) * h * .85); g.lineTo(w, h); g.fill() }
   }
   g.strokeStyle = t.eqOn ? color(t) : css('--quiet'); g.lineWidth = full ? 2.2 : 1.6; g.beginPath(); for (let x = 0; x <= w; x += 2) g.lineTo(x, y(resp(t, xf(x / w)))); g.stroke()

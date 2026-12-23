@@ -1,0 +1,76 @@
+/* The first screen. It has its own white, or black, and otherwise uses the Minimal look. */
+:root[data-screen='home'] { --bg: #000; --panel: #161618; --raised: #242427; }
+:root[data-screen='home'][data-theme='light'] { --bg: #fff; --panel: #f5f5f7; --raised: #ededf0; }
+
+.home { min-height: 100%; display: flex; flex-direction: column; font-size: 16px; }
+.home.failure { max-width: 620px; margin: 0 auto; padding: 20vh 24px; gap: 16px; }
+.home h1 { font: 650 clamp(44px, 7.2vw, 104px) / 0.98 var(--display); letter-spacing: -0.045em; text-wrap: balance; }
+.home h2 { font: 650 clamp(34px, 4.8vw, 68px) / 1.02 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+.home .lead { max-width: 40em; color: var(--quiet); font-size: clamp(18px, 1.6vw, 22px); line-height: 1.4; text-wrap: balance; }
+.home .note { max-width: 46em; color: var(--quiet); font-size: 14px; text-wrap: pretty; }
+.home .link { color: var(--ink); text-underline-offset: 3px; }
+.home .home-actions .button { min-height: 50px; padding: 0 22px; border-radius: 25px; font-size: 16px; }
+
+.home-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 10px clamp(20px, 4vw, 56px); background: color-mix(in srgb, var(--bg) 88%, #0000); backdrop-filter: blur(20px) saturate(1.8); }
+.home-bar .brand { display: flex; align-items: center; gap: 10px; font: 600 16px/1 var(--display); letter-spacing: -0.02em; }
+.home-bar nav { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.home-bar a, .home footer a { text-decoration: none; }
+.home-bar a:hover, .home footer a:hover { text-decoration: underline; }
+.home-bar .icon-button[aria-pressed='true'] { color: var(--quiet); }
+.home .advice { margin: 12px clamp(20px, 4vw, 56px); }
+
+/* First visit */
+.hero { min-height: max(56vh, 430px); display: flex; flex-direction: column; align-items: center; gap: 22px; padding: clamp(28px, 7vh, 84px) 24px 28px; text-align: center; }
+.hero h1 { max-width: 12em; }
+.hero .home-actions { justify-content: center; }
+
+/* Coming back */
+.desk { width: min(1160px, 100%); margin: 0 auto; padding: clamp(28px, 7vh, 72px) 24px 40px; display: grid; gap: 28px; }
+.desk h1 { font-size: clamp(40px, 5.4vw, 76px); }
+.folder-choice { display: grid; gap: 12px; padding: 28px; border-radius: 24px; background: var(--panel); }
+.folder-choice h2 { font-size: 24px; letter-spacing: -0.02em; }
+.desk ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
+.desk li { position: relative; display: grid; gap: 6px; align-content: start; }
+.project { display: grid; gap: 2px; width: 100%; border-radius: 20px; text-align: left; }
+.project b { margin-top: 10px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project .quiet { font-size: 14px; }
+.cover { width: 100%; height: 132px; display: block; border-radius: 20px; background: color-mix(in srgb, var(--c) 14%, var(--bg)); transition: background 0.2s; }
+.cover rect { fill: var(--c); transform-box: fill-box; transform-origin: center; transition: transform 0.3s; }
+.project:hover:not(:disabled) .cover { background: color-mix(in srgb, var(--c) 24%, var(--bg)); }
+.project:hover:not(:disabled) .cover rect { transform: scaleY(1.2); }
+.home .delete { justify-self: start; padding: 4px 0; color: var(--quiet); font-size: 14px; text-decoration: none; }
+.home .delete:hover { color: var(--ink); text-decoration: underline; }
+
+/* The wave that turns into the studio */
+.scene { height: 155vh; }
+.scene-view { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.shot { display: block; height: auto; border-radius: 16px; box-shadow: 0 0 0 1px var(--line-strong), 0 30px 80px #0000001f; }
+.scene .shot { position: absolute; inset: 56px 0 0; margin: auto; width: min(1240px, 92vw, (100vh - 120px) * 1.756); opacity: 0; }
+
+.tour section { display: flex; flex-direction: column; align-items: center; gap: 22px; width: min(1240px, 100%); margin: 0 auto; padding: clamp(72px, 13vh, 150px) 24px 0; text-align: center; }
+.tour section .shot { width: 100%; margin-top: 26px; }
+.shot.wide { overflow-x: auto; background: var(--panel); }
+.shot.wide img { display: block; width: 100%; min-width: 900px; height: auto; }
+.tour .promise { padding-bottom: clamp(80px, 16vh, 180px); }
+
+.home footer { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding: 22px clamp(20px, 4vw, 56px); border-top: 1px solid var(--line-strong); color: var(--quiet); font-size: 13px; }
+.home footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+
+@media (max-width: 700px) {
+  .hero { min-height: 60vh; }
+  .scene .shot { right: auto; left: 20px; width: 680px; }
+  .tour section > .shot:not(.wide) { width: 160%; align-self: flex-start; max-width: none; }
+  .tour section { overflow-x: clip; }
+}
+@media (max-width: 360px) {
+  .home-bar { padding: 10px 14px; }
+  .home-bar nav { gap: 4px; }
+  .home-bar .brand { gap: 7px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scene-view { height: auto; position: static; }
+  .scene-view { display: flex; flex-direction: column-reverse; align-items: center; }
+  .scene canvas { position: static; height: 40vh; }
+  .scene .shot { position: static; opacity: 1; }
+}
