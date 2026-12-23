@@ -9,7 +9,7 @@ import { readAnswer } from '../src/lyrics/find'
 import { spellFrench } from '../src/lyrics/french'
 import { lineAt, parseLyrics, readText, setSound, setTime, shiftTimes, withText, type LyricLine } from '../src/lyrics/lyrics'
 import { pronounceLines } from '../src/lyrics/phonetics'
-import { newProject, parseProject } from '../src/studio/model'
+import { FORMAT_VERSION, newProject, parseProject, toStored } from '../src/studio/model'
 import { koreanSounds, spellKorean } from '../src/lyrics/korean'
 
 const table = (text: string) => text.trim().split('\n').map((line) => line.trim().split(' = '))
@@ -196,6 +196,16 @@ describe('lyrics', () => {
     expect(lines).toEqual([{ text: 'la', sounds: { fr: 'là' } }, { text: 'lo' }, { text: 'la', sounds: { fr: 'là' } }])
     expect(setSound(lines, 'la', 'fr', '')).toEqual([{ text: 'la' }, { text: 'lo' }, { text: 'la' }])
   })
+  it('is refused by versions that would lose it, and only then', () => {
+    const song = { ...newProject(), lyrics: { language: 'auto' as const, lines: [{ text: 'La la la' }] } }
+    expect(toStored(song).version).toBe(5)
+    expect(toStored(newProject()).version).toBe(1)
+    expect(parseProject(JSON.parse(JSON.stringify(toStored(song))))).toEqual(song)
+    for (let version = 1; version <= FORMAT_VERSION; version++) expect(parseProject({ ...song, version }).lyrics).toEqual(song.lyrics)
+    for (const version of [0, 1.5, '5', undefined]) expect(() => parseProject({ ...song, version })).toThrow('This is not a Melo Studios project.')
+    expect(() => parseProject({ ...song, version: FORMAT_VERSION + 1 })).toThrow('newer version')
+  })
+
   it('are saved with the project, and damaged ones do not prevent it from opening', () => {
     const lyrics = { language: 'es' as const, lines: [{ text: 'sol', at: 2, sounds: { en: 'sohl' } }] }
     expect(parseProject(JSON.parse(JSON.stringify({ ...newProject(), lyrics }))).lyrics).toEqual(lyrics)

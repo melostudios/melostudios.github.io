@@ -3,7 +3,7 @@ import { parseBeat, type Beat } from './beat'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 5
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -96,7 +96,7 @@ export interface Track {
 }
 
 export interface Project {
-  version: 1 | typeof FORMAT_VERSION
+  version: number
   id: string
   name: string
   tempo: number
@@ -130,10 +130,10 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats existed then refuses a song that has one, instead of saving it without its beats.
+ * opened before beats (2) or lyrics (5) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
-  return { ...p, version: [...usedAssets(p)].some((id) => p.assets[id]?.beat) ? 2 : 1 }
+  return { ...p, version: p.lyrics ? 5 : [...usedAssets(p)].some((id) => p.assets[id]?.beat) ? 2 : 1 }
 }
 
 /** Shortens the beats that are too long, so that together they fit in memory. */
@@ -206,7 +206,7 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (p.version !== 1 && p.version !== FORMAT_VERSION) {
+  if (!Number.isInteger(p.version) || (p.version as number) < 1 || (p.version as number) > FORMAT_VERSION) {
     throw new Error(
       typeof p.version === 'number' && p.version > FORMAT_VERSION
         ? 'This project was made with a newer version of Melo Studios.'

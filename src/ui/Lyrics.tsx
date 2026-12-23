@@ -75,26 +75,27 @@ function useSounds({ lines, language }: Lyrics, reader: Reader) {
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (lastSounds?.key === key) return setWritten(lastSounds.found)
-    let open = true
+    const work = new AbortController()
+    const { signal } = work
     const words = JSON.parse(texts) as string[]
     setProblem('')
     if (!words.length || language === 'other') return setWritten(NONE)
     // Most songs take an instant: only a longer wait needs a word.
     const slow = setTimeout(() => setNote(t('Writing the pronunciation…')), 300)
-    const downloading = () => open && setNote(isJapanese(words) ? t('Downloading a dictionary (17 MB), only once…') : t('Downloading a dictionary, only once…'))
-    pronounce(words, language, reader, downloading).then(
+    const downloading = () => setNote(isJapanese(words) ? t('Downloading a dictionary (17 MB), only once…') : t('Downloading a dictionary, only once…'))
+    pronounce(words, language, reader, signal, downloading).then(
       (found) => {
-        if (!open) return
+        if (signal.aborted) return
         lastSounds = { key, found }
         setWritten(found)
       },
-      (e: unknown) => open && setProblem((e as Error).message),
+      (e: unknown) => !signal.aborted && setProblem((e as Error).message),
     ).finally(() => {
       clearTimeout(slow)
-      if (open) setNote('')
+      if (!signal.aborted) setNote('')
     })
     return () => {
-      open = false
+      work.abort()
       clearTimeout(slow)
       setNote('')
     }
