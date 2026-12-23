@@ -49,16 +49,15 @@ function pluck(ctx: AudioContext, column: number) {
 /**
  * A song drawn as one wave, with all its tracks stacked. Scrolling takes the stack apart, until every
  * bar sits on its track in a picture of the studio. Click or drag across it to play it.
- * As a strip, it stays a wave, in the height that the style sheet gives it.
  */
-export function Wave({ theme, strip = false }: { theme: Theme; strip?: boolean }) {
+export function Wave({ theme }: { theme: Theme }) {
   const scene = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const frame = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
     const area = scene.current!
-    const image = frame.current
+    const image = frame.current!
     const node = canvas.current!
     const g = node.getContext('2d')!
     const colors = LOOKS.minimal[theme]
@@ -85,9 +84,9 @@ export function Wave({ theme, strip = false }: { theme: Theme; strip?: boolean }
       const screen = innerHeight
       // From the moment the scene is half in view, until it has been pinned for a while.
       const from = Math.min(top + scrollY, screen * 0.5)
-      const progress = calm || strip ? 0 : clamp((from - top) / (from + screen * 0.45), 0, 1)
+      const progress = calm ? 0 : clamp((from - top) / (from + screen * 0.45), 0, 1)
       const arrived = clamp((progress - 0.9) / 0.1, 0, 1)
-      if (image) image.style.opacity = calm ? '' : String(smooth(clamp((progress - 0.55) / 0.35, 0, 1)))
+      image.style.opacity = calm ? '' : String(smooth(clamp((progress - 0.55) / 0.35, 0, 1)))
 
       // Nothing moves: keep the last drawing.
       const state = calm || arrived === 1 ? `${progress} ${theme} ${width}` : ''
@@ -96,13 +95,13 @@ export function Wave({ theme, strip = false }: { theme: Theme; strip?: boolean }
         g.setTransform(ratio, 0, 0, ratio, 0, 0)
         g.clearRect(0, 0, width, height)
         g.globalAlpha = 1 - arrived
-        const box = { x: image?.offsetLeft ?? 0, y: image?.offsetTop ?? 0, width: image?.offsetWidth ?? 0, height: image?.offsetHeight ?? 0 }
+        const box = { x: image.offsetLeft, y: image.offsetTop, width: image.offsetWidth, height: image.offsetHeight }
         const pitch = (width * 1.02) / COLUMNS
         const thick = clamp(pitch * 0.58, 2, 9)
         // The wave fills what the first screen leaves free under the words.
         const free = clamp(screen - top - scrollY, screen * 0.34, screen * 0.5)
-        const tall = calm || strip ? height * 0.72 : Math.min(free * 0.78, 400)
-        const middle = calm || strip ? height / 2 : free * 0.52
+        const tall = calm ? height * 0.72 : Math.min(free * 0.78, 400)
+        const middle = calm ? height / 2 : free * 0.52
         const time = calm ? 0 : now / 1000
 
         for (let column = 0; column < COLUMNS; column++) {
@@ -184,9 +183,8 @@ export function Wave({ theme, strip = false }: { theme: Theme; strip?: boolean }
       still.removeEventListener('change', wake)
       void audio?.close()
     }
-  }, [theme, strip])
+  }, [theme])
 
-  if (strip) return <div className="wave-strip" ref={scene}><canvas ref={canvas} aria-hidden="true" /></div>
   return (
     <div className="scene" ref={scene}>
       <div className="scene-view">

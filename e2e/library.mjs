@@ -65,7 +65,7 @@ try {
   await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await page.goto(`http://localhost:${PORT}/`)
   await click('New project')
-  await click('find free music')
+  await click('Find free music')
   await page.waitForSelector('.sites')
   check((await names()) === 'ccMixter,Jamendo,Freesound', 'three sites are offered')
   check(await page.$$eval('.sites a', (all) => all.every((a) => a.target === '_blank' && a.rel.includes('noopener'))), 'sites open in a new tab')
@@ -91,7 +91,7 @@ try {
   await closed()
   await page.reload()
   await click('New project')
-  await click('find free music')
+  await click('Find free music')
   await page.waitForSelector('.sites')
   check((await names()) === 'ccMixter,Freesound,Openverse,example.com', 'the list of sites is remembered')
 

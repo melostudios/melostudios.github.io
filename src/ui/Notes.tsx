@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { t } from '../i18n'
+import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
 import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, type Note, type Part } from '../studio/notes'
@@ -14,7 +14,7 @@ const ROWS = HIGHEST - LOWEST + 1
 const PITCHES = Array.from({ length: ROWS }, (_, i) => HIGHEST - i)
 const SOFT = 0.4
 const STRONG = 0.8
-const GRIDS: [label: string, beats: number][] = [['1 beat', 1], ['1/2 beat', 1 / 2], ['1/3 beat', 1 / 3], ['1/4 beat', 1 / 4], ['1/8 beat', 1 / 8]]
+const GRIDS: [label: string, beats: number][] = [[mark('1 beat'), 1], [mark('1/2 beat'), 1 / 2], [mark('1/3 beat'), 1 / 3], [mark('1/4 beat'), 1 / 4], [mark('1/8 beat'), 1 / 8]]
 
 const isBlack = (pitch: number) => [1, 3, 6, 8, 10].includes(pitch % 12)
 
@@ -216,7 +216,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
         <div className="notes-fields">
           <Field label={t('Grid')}>
             <select value={GRIDS.find(([, beats]) => beats === grid)?.[1]} onChange={(e) => setGrid(+e.target.value)}>
-              {GRIDS.map(([label, beats]) => <option key={label} value={beats}>{label}</option>)}
+              {GRIDS.map(([label, beats]) => <option key={label} value={beats}>{t(label)}</option>)}
             </select>
           </Field>
           <Field label={t('Length')}>

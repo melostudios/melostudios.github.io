@@ -1,6 +1,8 @@
 /** Free music, its licenses and the conditions to publish. */
 export default {
   'Free music': 'Musique libre',
+  'Find free music': 'Trouver de la musique libre',
+  'Pick a song or a loop you can use freely': 'Choisis un morceau ou une boucle à utiliser librement',
   'Ready to sing over': 'Prêt à chanter',
   'Listen to {title}': 'Écouter {title}',
   'Stop {title}': 'Arrêter {title}',

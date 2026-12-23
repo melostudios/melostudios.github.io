@@ -18,6 +18,7 @@ First public version.
 - Beat machine with eight drums, three kits and six grooves.
 - Seven instruments, a note editor, MIDI keyboards and MIDI files.
 - Import of WAV, FLAC, MP3, Opus and M4A files.
+- Free music to sing over, with its license and what it lets you publish.
 
 ### Voice
 
