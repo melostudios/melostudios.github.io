@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const SHOTS = '/tmp/melo-shots'
 mkdirSync(SHOTS, { recursive: true })
@@ -92,6 +93,7 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   await page.setViewport({ width: 1280, height: 800 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && check(false, `console: ${m.text()}`))
@@ -138,19 +140,14 @@ try {
   await until(() => document.querySelector('.saving').textContent.startsWith('Saved'))
   // The files as they were stored.
   const stored = await page.evaluate(async () => {
-    const { name } = (await indexedDB.databases())[0]
-    const db = await new Promise((resolve) => { indexedDB.open(name).onsuccess = (e) => resolve(e.target.result) })
-    const found = {}
-    for (const store of db.objectStoreNames) {
-      const all = await new Promise((resolve) => { db.transaction(store).objectStore(store).getAll().onsuccess = (e) => resolve(e.target.result) })
-      const look = (value) => {
-        if (value instanceof Blob) found[value.size] ??= []
-        if (value instanceof Blob) found[value.size].push(value)
-        else if (value && typeof value === 'object' && !ArrayBuffer.isView(value) && !(value instanceof ArrayBuffer)) Object.values(value).forEach(look)
+    const blobs = []
+    const look = async (folder) => {
+      for await (const entry of folder.values()) {
+        if (entry.kind === 'directory') await look(entry)
+        else if (entry.name.endsWith('.wav')) blobs.push(await entry.getFile())
       }
-      all.forEach(look)
     }
-    const blobs = Object.values(found).flat().filter((b) => b.type === 'audio/wav')
+    await look(await navigator.storage.getDirectory())
     return Promise.all(blobs.map(async (b) => {
       const bytes = new Uint8Array(await b.arrayBuffer())
       let text = ''
