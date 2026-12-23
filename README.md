@@ -19,7 +19,7 @@ Free and open source. No account, no ads, and your music stays on your device.
   <img src="public/home/arrange-light.webp" alt="A song of eight tracks on the timeline of the studio" />
 </picture>
 
-> **Early version.** Keep a `.melo` copy of anything you care about.
+> **Beta.** The studio is young: some things may break or change. Keep a `.melo` copy of anything you care about (**Export**, then **Complete project**), and [tell us what goes wrong](https://github.com/melostudios/melostudios.github.io/issues/new/choose).
 
 ## What it does today
 
@@ -44,7 +44,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 ### Build, mix and export
 
 - **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A, MIDI) and sing over them.
-- **Separate** the voice and the instruments of a song, on your computer.
+- **Separate** the voice and the instruments of a song (15 minutes at most), on your computer.
 - **Make a beat** on a grid, and **play instruments** with a note editor or a MIDI keyboard.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
 - **Mix** with faders, or on the **Stage**: slide a track left or right, bring it closer to make it louder.
@@ -69,16 +69,13 @@ What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try
 | Safari and Firefox | Not tested yet. Some export formats may be missing. |
 | Phones and tablets | The layout adapts, but recording is not tested yet. |
 
-Saving straight into a folder of your computer works in Chrome and Edge only, because other browsers do not allow it. They use the browser storage and `.melo` files.
+The studio keeps your music in a folder of your computer. Only Chrome and Edge allow a website to do that.
 
 ## Where your work is saved
 
-**In Chrome and Edge, choose a working folder on the first screen.** Each project gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. Your settings are in `Melo Studios.md`, in the same folder. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. Your settings are in `Melo Studios.md`, in the same folder. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
-**Without a folder**, projects save themselves in the browser, on your device. Two things to know:
-
-- **Clearing the browser data erases these projects.** Use **Export**, then **Complete project**, to keep a `.melo` copy.
-- **They belong to the address of the site.** Move them to another computer or browser with a `.melo` file.
+**In Safari and Firefox**, projects stay in the browser, on your device, and clearing the browser data erases them. Use **Export**, then **Complete project**, to keep a `.melo` copy or to continue on another computer.
 
 While you record, takes are written about once per second, so a crash costs a second at most.
 
@@ -102,11 +99,11 @@ Melo Studios is a community project. It is built by musicians, testers, designer
 - **Yours:** your music stays on your device, and exports use standard formats.
 - **Open:** plans, code and decisions are public, and everyone can take part.
 
-The goal of the first versions: let you record, import existing stems, mix and export a complete song. Desktop apps for macOS and Windows, then iOS, come later.
+The goal of the beta: let you record, import existing stems, mix and export a complete song. Desktop apps for macOS and Windows, then iOS, come later.
 
 ## Run it locally
 
-You need [Node.js](https://nodejs.org) 22 or later.
+You need [Node.js](https://nodejs.org) 22.12 or later.
 
 ```sh
 npm install
