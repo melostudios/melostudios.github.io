@@ -17,8 +17,8 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 11 | Clean up a voice: noise, harsh "s" sounds | Yes | Noise only |
 | 12 | Echo | Yes | Yes |
 | 13 | Pitch correction in the key of the song | Yes | Yes |
-| 14 | Harmonies, doubling, character voices | Planned | Yes |
-| 15 | Saturation, chorus | Planned | Yes |
+| 14 | Harmonies and doubling (character voices are planned) | Yes | Yes |
+| 15 | Saturation, chorus | Yes | Yes |
 | 16 | Automation of volume and effects | Planned | No |
 | 17 | Beat machine | Planned | Yes |
 | 18 | Instruments and note editor | Planned | Yes |

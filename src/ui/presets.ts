@@ -13,7 +13,7 @@ const sound = ({ eq: [lowCutHz, lowDb, midHz, midDb, highDb], squeeze = 0, clean
   ...defaultEffects(),
   gate: gate(cleanUp),
   eq: { on: true, lowCutHz, lowDb, midHz, midDb, highDb },
-  deEsser: deEsser(soften),
+  deEsser: unit(soften),
   compressor: compressor(squeeze),
   delay: { ...defaultEffects().delay, seconds: 0.375, ...echoMix(echo) },
   reverb,
@@ -23,9 +23,6 @@ const sound = ({ eq: [lowCutHz, lowDb, midHz, midDb, highDb], squeeze = 0, clean
 
 export const gate = (amount: number): Effects['gate'] => ({ on: amount > 0, thresholdDb: -80 + amount * 0.5, releaseMs: 200 })
 export const gateAmount = (g: Effects['gate']) => (g.on ? knob((g.thresholdDb + 80) / 0.5) : 0)
-
-export const deEsser = (amount: number): Effects['deEsser'] => ({ on: amount > 0, amount: amount / 100 })
-export const deEsserAmount = (d: Effects['deEsser']) => (d.on ? knob(d.amount * 100) : 0)
 
 /** The further it turns, the lower the threshold and the stronger the ratio. */
 export const compressor = (amount: number): Effects['compressor'] => ({
@@ -42,6 +39,10 @@ export const compressorAmount = (c: Effects['compressor']) => (c.on ? knob(-c.th
 export const echoMix = (amount: number) => ({ on: amount > 0, mix: amount * 0.006 })
 export const echoAmount = (d: Effects['delay']) => (d.on ? knob(d.mix / 0.006) : 0)
 
+/** For the effects whose engine setting already goes from 0 to 1. */
+export const unit = (amount: number) => ({ on: amount > 0, amount: amount / 100 })
+export const unitAmount = (e: { on: boolean; amount: number }) => (e.on ? knob(e.amount * 100) : 0)
+
 const knob = (value: number) => Math.round(Math.min(100, Math.max(0, value)))
 
 export const KEYS = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B']
@@ -52,6 +53,14 @@ export const TUNE_STYLES: { name: string; amount: number; speedMs: number }[] = 
   { name: 'Natural', amount: 1, speedMs: 60 },
   { name: 'Tight', amount: 1, speedMs: 20 },
   { name: 'Robot', amount: 1, speedMs: 0 },
+]
+
+/** Backing voices, in steps of the scale away from the lead. */
+export const HARMONIES: { name: string; steps: number }[] = [
+  { name: 'High', steps: 2 },
+  { name: 'Low', steps: -2 },
+  { name: 'Higher', steps: 4 },
+  { name: 'Deep', steps: -5 },
 ]
 
 /** Echo times that follow the tempo, in beats. */

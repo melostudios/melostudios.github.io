@@ -16,8 +16,8 @@ A free, open source music studio that runs in the browser. Record your voice, si
 - **Choose your gear:** microphone or audio interface, input on that interface, and headphones (Chrome and Edge).
 - **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A) and sing over them.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
-- **Mix** with volume, pan, mute, solo, a visual EQ, noise clean-up, softer "s" sounds, a compressor, reverb and echo, or pick a voice style in one click.
-- **Tune** a voice to the key of the song, from gentle to robotic.
+- **Mix** with volume, pan, mute, solo, a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo, or pick a voice style in one click.
+- **Tune** a voice to the key of the song, from gentle to robotic, and add backing voices that sing in harmony.
 - **Export** the mix, every track, or the whole project as a `.melo` file.
 - **Four looks**, day and night, and four icon sets. Tell us which ones you prefer.
 

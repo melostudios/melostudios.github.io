@@ -2,20 +2,25 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import type { Effects, Track, Tune } from '../studio/model'
 import { SCALES, type Scale } from '../studio/tune'
-import { arrowSteps, drag, Knob, PanSlider, Switch } from './controls'
+import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
 import { clamp, formatPan } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
-  compressor, compressorAmount, deEsser, deEsserAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, KEYS, matchStyle, STYLES, TUNE_STYLES,
+  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, HARMONIES, KEYS, matchStyle, STYLES,
+  TUNE_STYLES, unit, unitAmount,
 } from './presets'
 import { useSession } from './session'
 import { prepare } from './waveform'
+
+type Page = 'tone' | 'space' | 'tune'
+type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Effects>]
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
   const { studio, state, track, appearance, clipIds, takesId, showTakes, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [adjusting, setAdjusting] = useState(false)
+  const [page, setPage] = useState<Page>('tone')
   if (!track) return null
   const { effects } = track
   const set = (change: Partial<Effects>, group?: string) =>
@@ -25,12 +30,23 @@ export function Channel() {
   const { delay } = effects
   const beat = 60 / state.project.tempo
   const echoTime = ECHO_BEATS.find(([, beats]) => Math.abs(beats * beat - delay.seconds) < 0.001)?.[1] ?? ''
-  const knobs: [label: string, value: number, change: (v: number) => Partial<Effects>][] = [
+  const tone: KnobSpec[] = [
     ['Clean up', gateAmount(effects.gate), (v) => ({ gate: gate(v) })],
-    ['Soften S', deEsserAmount(effects.deEsser), (v) => ({ deEsser: deEsser(v) })],
+    ['Soften S', unitAmount(effects.deEsser), (v) => ({ deEsser: unit(v) })],
     ['Compressor', compressorAmount(effects.compressor), (v) => ({ compressor: compressor(v) })],
+    ['Warmth', effects.saturation.on ? Math.round(effects.saturation.drive * 100) : 0, (v) => ({ saturation: { on: v > 0, drive: v / 100 } })],
+  ]
+  const space: KnobSpec[] = [
+    ['Double', unitAmount(effects.double), (v) => ({ double: unit(v) })],
+    ['Chorus', unitAmount(effects.chorus), (v) => ({ chorus: unit(v) })],
     ['Reverb', Math.round(effects.reverb * 100), (v) => ({ reverb: v / 100 })],
   ]
+  const knobs = (specs: KnobSpec[]) => specs.map(([label, value, change]) => (
+    <div className="panel effect" key={label}>
+      <h3>{label}</h3>
+      <Knob label={`${label} amount`} value={value} onEnd={end} onChange={(v, group) => set(change(v), group)} />
+    </div>
+  ))
   const index = state.project.tracks.findIndex((t) => t.id === track.id)
   const reorder = (to: number) => studio.edit((p) => edit.reorderTrack(p, track.id, to))
 
@@ -56,6 +72,7 @@ export function Channel() {
             {takesId === track.id ? 'Hide takes' : `${track.takes.length} takes`}
           </button>
         )}
+        {adjusting && <Segments<Page> label="Settings" value={page} onChange={setPage} options={[['tone', 'Tone'], ['space', 'Space'], ['tune', 'Tune']]} />}
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? 'Close' : 'Adjust'}
         </button>
@@ -63,31 +80,35 @@ export function Channel() {
 
       {adjusting && (
         <div className="panels">
-          <div className="panel equalizer">
-            <h3>EQ<Switch label="EQ" on={effects.eq.on} onChange={(on) => set({ eq: { ...effects.eq, on } })} /></h3>
-            <Equalizer track={track} onChange={(eq, group) => set({ eq: { ...effects.eq, ...eq, on: true } }, group)} onEnd={end} />
-          </div>
-          <TunePanel track={track} />
-          {knobs.map(([label, value, change]) => (
-            <div className="panel effect" key={label}>
-              <h3>{label}</h3>
-              <Knob label={`${label} amount`} value={value} onEnd={end} onChange={(v, group) => set(change(v), group)} />
-            </div>
-          ))}
-          <div className="panel effect">
-            <h3>Echo</h3>
-            <Knob
-              label="Echo amount" value={echoAmount(delay)} onEnd={end}
-              onChange={(v, group) => set({ delay: { ...delay, ...echoMix(v) } }, group)}
-            />
-            <select
-              aria-label="Echo time" value={echoTime} disabled={!delay.on}
-              onChange={(e) => set({ delay: { ...delay, seconds: +e.target.value * beat } })}
-            >
-              {echoTime === '' && <option value="">Free</option>}
-              {ECHO_BEATS.map(([label, beats]) => <option key={beats} value={beats}>{label}</option>)}
-            </select>
-          </div>
+          {page === 'tone' && (
+            <>
+              <div className="panel equalizer">
+                <h3>EQ<Switch label="EQ" on={effects.eq.on} onChange={(on) => set({ eq: { ...effects.eq, on } })} /></h3>
+                <Equalizer track={track} onChange={(eq, group) => set({ eq: { ...effects.eq, ...eq, on: true } }, group)} onEnd={end} />
+              </div>
+              {knobs(tone)}
+            </>
+          )}
+          {page === 'space' && (
+            <>
+              {knobs(space)}
+              <div className="panel effect">
+                <h3>Echo</h3>
+                <Knob
+                  label="Echo amount" value={echoAmount(delay)} onEnd={end}
+                  onChange={(v, group) => set({ delay: { ...delay, ...echoMix(v) } }, group)}
+                />
+                <select
+                  aria-label="Echo time" value={echoTime} disabled={!delay.on}
+                  onChange={(e) => set({ delay: { ...delay, seconds: +e.target.value * beat } })}
+                >
+                  {echoTime === '' && <option value="">Free</option>}
+                  {ECHO_BEATS.map(([label, beats]) => <option key={beats} value={beats}>{label}</option>)}
+                </select>
+              </div>
+            </>
+          )}
+          {page === 'tune' && <TunePanel track={track} />}
           <div className="panel output">
             <h3>Pan</h3>
             <PanSlider track={track} />
@@ -115,20 +136,44 @@ function TunePanel({ track }: { track: Track }) {
     set(on ? { on, ...(other && { key: other.key, scale: other.scale }), ...(style < 0 && { amount: 1, speedMs: 60 }) } : { on })
   }
   return (
-    <div className="panel tune">
-      <h3>Tune<Switch label="Tune" on={tune.on} onChange={toggle} /></h3>
-      <select aria-label="Key" value={tune.key} disabled={!tune.on} onChange={(e) => set({ key: +e.target.value })}>
-        {KEYS.map((name, i) => <option key={name} value={i}>{name}</option>)}
-      </select>
-      <select aria-label="Scale" value={tune.scale} disabled={!tune.on} onChange={(e) => set({ scale: e.target.value as Scale })}>
-        {Object.keys(SCALES).map((name) => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}
-      </select>
-      <select aria-label="Tuning style" value={style} disabled={!tune.on} onChange={(e) => { const { amount, speedMs } = TUNE_STYLES[+e.target.value]; set({ amount, speedMs }) }}>
-        {style < 0 && <option value={-1}>Custom</option>}
-        {TUNE_STYLES.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
-      </select>
-      <span className="quiet" role="status">{tune.on && state.tuning ? 'Preparing…' : ''}</span>
-    </div>
+    <>
+      <div className="panel tune">
+        <h3>Stay in tune<Switch label="Tune" on={tune.on} onChange={toggle} /></h3>
+        <div className="tune-fields">
+          <Field label="Key">
+            <select value={tune.key} disabled={!tune.on} onChange={(e) => set({ key: +e.target.value })}>
+              {KEYS.map((name, i) => <option key={name} value={i}>{name}</option>)}
+            </select>
+          </Field>
+          <Field label="Scale">
+            <select value={tune.scale} disabled={!tune.on} onChange={(e) => set({ scale: e.target.value as Scale })}>
+              {Object.keys(SCALES).map((name) => <option key={name} value={name}>{name[0].toUpperCase() + name.slice(1)}</option>)}
+            </select>
+          </Field>
+          <Field label="Strength">
+            <select value={style} disabled={!tune.on} onChange={(e) => { const { amount, speedMs } = TUNE_STYLES[+e.target.value]; set({ amount, speedMs }) }}>
+              {style < 0 && <option value={-1}>Custom</option>}
+              {TUNE_STYLES.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <span className="quiet" role="status">{state.tuning ? 'Preparing…' : ''}</span>
+      </div>
+      <div className="panel harmonies">
+        <h3>Add a backing voice</h3>
+        <div className="buttons">
+          {HARMONIES.map(({ name, steps }) => (
+            <button
+              key={name} className="button small" disabled={!tune.on || !track.clips.length || state.recordingTrackId !== null}
+              onClick={() => studio.edit((p) => edit.addHarmony(p, track.id, steps, `${track.name} ${name.toLowerCase()}`))}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p className="quiet">{tune.on ? 'It sings along in the same key, on its own track.' : 'Turn on Stay in tune and choose the key of the song first.'}</p>
+      </div>
+    </>
   )
 }
 

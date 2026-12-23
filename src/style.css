@@ -197,8 +197,9 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .channel-row h2 { flex: none; display: flex; align-items: center; gap: 10px; max-width: 190px; padding-right: 18px; border-right: 1px solid var(--line-strong); font-size: 14px; }
 .channel-row h2 .icon { flex: none; width: 18px; height: 18px; color: var(--c); }
 .channel-row .adjust, .takes-button { flex: none; }
-.channel-row > .button { margin-left: auto; }
-.channel-row > .button + .button { margin-left: 0; }
+.channel-row > .button, .channel-row > .segments { flex: none; }
+.channel-row > :is(.styles, .buttons) + * { margin-left: auto; }
+.panel.output { margin-left: auto; }
 .styles { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 .styles button { flex: none; padding: 6px 14px; border-radius: 16px; color: var(--quiet); font-weight: 500; }
 .styles button:hover { background: var(--raised); color: var(--ink); }
@@ -209,10 +210,13 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .equalizer { flex: 1 0 280px; }
 .effect { flex: none; width: 124px; padding: 0 10px; }
 .effect h3 { justify-content: center; }
-.effect select, .tune select { height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--raised); font-size: 12px; }
+.effect select { height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--raised); font-size: 12px; }
 .effect select { margin-top: -4px; }
-.tune { flex: none; width: 158px; gap: 7px; }
-.tune .quiet { font-size: 12px; }
+.tune { flex: none; }
+.tune h3 { justify-content: flex-start; }
+.tune-fields { display: flex; gap: 12px; }
+.tune-fields select { width: 140px; }
+.harmonies { flex: 1 0 300px; }
 .output { flex: none; width: 230px; }
 .output .buttons { margin-top: auto; flex-wrap: nowrap; }
 .switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--raised); }
@@ -308,6 +312,9 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
   .project-name { max-width: 130px; }
   .channel-row { gap: 10px; padding-left: 14px; }
   .channel-row h2 { max-width: 110px; padding-right: 10px; }
+  #channel.open :is(.styles, .takes-button, .channel-row .buttons) { display: none; }
+  #channel.open .channel-row { justify-content: space-between; }
+  #channel.open h2 .track-name { display: none; }
 }
 @media (max-width: 420px) { .transport .icon-button { width: 38px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
