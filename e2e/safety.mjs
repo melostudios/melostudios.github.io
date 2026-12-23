@@ -129,6 +129,18 @@ try {
   })
   check(once.tracks === 1 && once.takes === 1 && !once.recovered && once.ending < 0.02, 'a take written before its project does not come back twice, and ends softly')
 
+  const closed = await page.evaluate(async () => {
+    const s = window.studio
+    await s.createProject()
+    addVoice()
+    await s.record(s.project.tracks[0].id)
+    await sleep(1500)
+    s.storage.db.close() // What the browser does by itself when the disk is really full.
+    await s.stop()
+    return { saving: s.state.saving, problem: s.state.problem, unsaved: s.state.unsavedTakes.length, stored: (await s.storage.loadProject(s.project.id)).tracks[0].takes.length }
+  })
+  check(closed.saving === 'saved' && !closed.unsaved && !closed.problem && closed.stored === 1, 'saving goes on after the browser has closed the database')
+
   const mixed = await page.evaluate(async () => {
     const s = window.studio
     await s.createProject('A')
