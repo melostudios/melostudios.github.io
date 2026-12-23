@@ -14,6 +14,8 @@ import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
+import type { KeyResult } from './key'
+import { listenForKey, toMono } from './listen'
 
 const SAVE_DELAY_MS = 400
 const FOLDER_SETTING = 'folder'
@@ -650,6 +652,27 @@ export class Studio {
 
   private refuseWhileRecording() {
     if (this.current.recordingTrackId) throw new Error('Stop the recording first.')
+  }
+
+  /**
+   * Finds the key of a track, or of the whole song without `trackId`. The song gives the best answer
+   * when there is music under the voice. Null when there are not enough notes. Changes nothing by
+   * itself: `edit.setKey` applies the result.
+   */
+  async findKey(trackId?: string): Promise<KeyResult | null> {
+    const { project } = this
+    const sr = this.ctx.sampleRate
+    if (trackId === undefined) {
+      const plain = project.tracks.map((t) => ({ ...t, tune: { ...t.tune, on: false } }))
+      return listenForKey(toMono(await this.render({ ...project, tracks: plain })), sr)
+    }
+    const track = project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const parts = track.clips.flatMap((c) => {
+      const buffer = this.buffers.get(c.assetId)
+      return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
+    })
+    return parts.length ? listenForKey(concat(parts), sr) : null
   }
 
   // --- Audio files -----------------------------------------------------------------------------

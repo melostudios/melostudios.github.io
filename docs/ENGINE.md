@@ -57,6 +57,7 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 
 - It is prepared in the background, about 3 seconds per minute of singing the first time, then almost at once. `state.tuning` is true meanwhile, and the track plays its previous version. Exports wait for it.
 - **Harmonies:** `edit.addHarmony(p, trackId, 2, 'High voice')` adds a track that sings a third above the lead, in its key. `tune.harmony` counts steps of the scale, up or down.
+- `await studio.findKey(trackId?)` finds the key of a track, or of the whole song, with its tuning. `edit.setKey(project, found)` applies it to every voice. Below a `confidence` of about 0.5, show the `alternatives` too.
 - It works on one voice at a time, not on chords or a full song.
 - Singers do not hear it while recording.
 
@@ -104,6 +105,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `codecs.ts` | Import and export formats |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
+| `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |
 | `presets.ts` | Voice presets |

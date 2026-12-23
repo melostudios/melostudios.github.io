@@ -15,7 +15,7 @@ interface Job {
   finish: () => void
 }
 
-const keyOf = ({ key, scale, amount, speedMs, harmony }: Tune, assetId: string) => [assetId, key, scale, amount, speedMs, harmony].join('|')
+const keyOf = ({ key, scale, amount, speedMs, harmony, cents }: Tune, assetId: string) => [assetId, key, scale, amount, speedMs, harmony, cents].join('|')
 const slotOf = (trackId: string, assetId: string) => `${trackId}|${assetId}`
 
 /**

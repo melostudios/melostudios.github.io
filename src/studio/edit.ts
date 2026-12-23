@@ -1,4 +1,5 @@
 import { beatSeconds, type Beat } from './beat'
+import type { Scale } from './tune'
 import {
   clipEnd, fitFades, limitBeats, MAX_BEAT_DURATION, MAX_BEATS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type Take, type Track,
@@ -208,6 +209,11 @@ export function renameTake(p: Project, trackId: string, takeId: string, name: st
 /** Forgets a take. Parts of it already used on the track stay there. */
 export function removeTake(p: Project, trackId: string, takeId: string): Project {
   return mapTrack(p, trackId, (t) => ({ ...t, takes: t.takes.filter((k) => k.id !== takeId) }))
+}
+
+/** Sets the key of the song: the one every voice is corrected to. */
+export function setKey(p: Project, { key, scale, cents = 0 }: { key: number; scale: Scale; cents?: number }): Project {
+  return { ...p, tracks: p.tracks.map((t) => ({ ...t, tune: { ...t.tune, key, scale, cents } })) }
 }
 
 /**
