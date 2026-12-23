@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TARGET_MS, type Verification } from '../audio/calibration'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
-import { Field, Switch } from './controls'
-import { clamp, dbToTravel, gainToDb, shortcut } from './format'
+import { projectDuration } from '../studio/model'
+import { Field, Segments, Switch } from './controls'
+import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
-import { STYLES, styleEffects, tappedTempo, withTempo } from './presets'
-import { explain, OUTPUT_KEY, remember, saveFile, useFrame, useSession } from './session'
+import { STYLES, tappedTempo, withTempo } from './presets'
+import { explain, saveFile, useFrame, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -21,7 +22,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
-type Content = 'mix' | 'stems' | 'project'
+type Content = 'mix' | 'excerpt' | 'stems' | 'project'
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { studio, state, notify } = useSession()
@@ -31,6 +32,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [available, setAvailable] = useState<ExportFormat[]>(['wav24', 'wav16', 'wav32'])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const { loop } = state.project
+  // An excerpt starts where the loop does or, without a loop, where the song is stopped.
+  const [playhead] = useState(() => (studio.position < projectDuration(state.project) ? studio.position : 0))
+  const [seconds, setSeconds] = useState(loop.on ? 'loop' : '15')
+  const from = loop.on ? loop.start : playhead
+  const to = seconds === 'loop' ? loop.end : Math.min(from + Number(seconds), projectDuration(state.project))
 
   useEffect(() => {
     let open = true
@@ -46,9 +53,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setWorking(true)
     setError('')
     try {
-      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
-      saveFile(file)
-      notify(`Exported ${file.name}`)
+      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format, { start: from, end: to }) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
+      // A copy of the project is meant to go elsewhere. The rest belongs next to the song, when there is a folder.
+      const path = content === 'project' ? null : await studio.saveExport(file).catch(() => null)
+      if (!path) saveFile(file)
+      notify(path ? `Saved in ${path}` : `Exported ${file.name}`)
       onClose()
     } catch (e) {
       setError(explain(e))
@@ -62,10 +71,22 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <Field label="What">
         <select value={content} disabled={working} onChange={(e) => setContent(e.target.value as Content)}>
           <option value="mix">Full mix</option>
+          <option value="excerpt">Excerpt, for a short post</option>
           <option value="stems">Every track, as separate files</option>
           <option value="project">Complete project, to keep or continue elsewhere</option>
         </select>
       </Field>
+      {content === 'excerpt' && (
+        <>
+          <Segments
+            label="Length of the excerpt" value={seconds} onChange={setSeconds}
+            options={[...(loop.on ? [['loop', 'The loop'] as [string, string]] : []), ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]}
+          />
+          <p className="quiet">
+            From {formatTime(from)} to {formatTime(to)}, with a soft ending. To choose the section, drag along the top of the timeline.
+          </p>
+        </>
+      )}
       {content !== 'project' && (
         <Field label="Format">
           <select value={format} disabled={working} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
@@ -85,7 +106,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 const ms = (v: number) => `${v.toFixed(1)} ms`
 
 export function AudioDialog({ onClose }: { onClose: () => void }) {
-  const { studio, state, track, armedId, openMicrophone } = useSession()
+  const { studio, state, track, armedId } = useSession()
   const [working, setWorking] = useState('')
   const [message, setMessage] = useState('')
   const [verification, setVerification] = useState<Verification | null>(null)
@@ -108,8 +129,8 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
     }
     setWorking('')
   }
-  const open = (id?: string) => run('opening', async () => { setVerification(null); await openMicrophone(id) })
-  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id); remember(OUTPUT_KEY, id) })
+  const open = (id?: string) => run('opening', async () => { setVerification(null); await studio.openMicrophone(id) })
+  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id) })
   const findChannel = () =>
     run('listening', async () => {
       if (!(await studio.detectInputChannel())) setMessage('No input stood out. Check the gain on your interface, then sing a little louder.')
@@ -124,6 +145,7 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   const current = inputs.find((d) => d.name === microphone)
   const systemOutput = outputs.find((d) => d.id === 'default')
   const delay = studio.monitoringDelayMs
+  const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
   return (
     <Dialog title="Audio" onClose={onClose}>
       <h2>Audio</h2>
@@ -184,7 +206,7 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
               <b>Hear yourself with effects</b>
               <p className="quiet">
                 Headphones only. {delay !== null && `Your voice comes back about ${Math.round(delay)} ms late. `}
-                If your microphone has a direct monitor button, prefer it.
+                {tuned ? 'It is corrected to the key as you sing. For that, turn off direct monitoring on your microphone.' : 'If your microphone has a direct monitor button, prefer it.'}
               </p>
             </div>
             <Switch
@@ -224,6 +246,30 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
       )}
       {message && <p className="error" role="alert">{message}</p>}
       <div className="dialog-actions"><button className="button" onClick={onClose}>Done</button></div>
+    </Dialog>
+  )
+}
+
+/** What a new track can be. */
+export function AddDialog({ onClose }: { onClose: () => void }) {
+  const { addTrack, addBeat, addInstrument, pickFiles, appearance } = useSession()
+  const choices: [icon: TrackIconName, name: string, hint: string, run: () => void][] = [
+    ['voice', 'Voice', 'Record with your microphone', addTrack],
+    ['beat', 'Beat machine', 'Tap a rhythm on a grid', addBeat],
+    ['synth', 'Instrument', 'Draw a melody, or play it on a MIDI keyboard', addInstrument],
+    ['audio', 'Audio or MIDI files', 'Import a song, or its separate tracks', pickFiles],
+  ]
+  return (
+    <Dialog title="Add a track" onClose={onClose}>
+      <h2>Add a track</h2>
+      <div className="choices">
+        {choices.map(([icon, name, hint, run], i) => (
+          <button key={name} style={withColor(trackColor(appearance, i))} onClick={() => { onClose(); run() }}>
+            <span className="choice-icon"><TrackIcon name={icon} style={appearance.icons} /></span>
+            <span><b>{name}</b><span className="quiet">{hint}</span></span>
+          </button>
+        ))}
+      </div>
     </Dialog>
   )
 }
@@ -326,8 +372,9 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Split clip at the playhead', shortcut: 'T', run: session.splitClips },
       { name: 'Duplicate clip', shortcut: '⌘D', run: session.duplicateClips },
       { name: 'Delete clip', shortcut: '⌫', run: session.removeClips },
-      { name: 'Add track', run: session.addTrack },
+      { name: 'Add a voice track', run: session.addTrack },
       { name: 'Add a beat', run: session.addBeat },
+      { name: 'Add an instrument', run: session.addInstrument },
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
@@ -339,7 +386,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Show the stage', shortcut: '3', run: () => setView('stage') },
       { name: 'Day or night', run: () => setAppearance({ ...appearance, mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
       ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: `Look: ${LOOKS[look].label}`, run: () => setAppearance({ ...appearance, look }) })),
-      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => studio.edit((p) => edit.updateTrack(p, track.id, { effects: styleEffects(s, state.project.tempo) })) })) : []),
+      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => session.setStyle(track.id, s) })) : []),
       ...state.project.tracks.flatMap((t) => [
         { name: `${t.solo ? 'Unsolo' : 'Solo'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { solo: !t.solo })) },
         { name: `${t.muted ? 'Unmute' : 'Mute'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { muted: !t.muted })) },

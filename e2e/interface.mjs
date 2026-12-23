@@ -308,8 +308,8 @@ try {
     }
   })
   await click('Loop')
-  await click('Add')
-  await click('Voice or instrument')
+  await click('Add track')
+  await click('VoiceRecord with your microphone')
   await click('Record')
   await page.waitForSelector('.clip.live')
   await page.evaluate(() => void (window.full = true))
