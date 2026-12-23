@@ -10,6 +10,7 @@ import {
   compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, HARMONIES, KEYS, matchStyle, STYLES, styleEffects,
   TUNE_STYLES, unit, unitAmount,
 } from './presets'
+import { SeparateButton } from './Separate'
 import { useSession } from './session'
 import { prepare } from './waveform'
 
@@ -76,6 +77,7 @@ export function Channel() {
             {takesId === track.id ? 'Hide takes' : `${track.takes.length} takes`}
           </button>
         )}
+        {!adjusting && <SeparateButton track={track} />}
         {adjusting && <Segments<Page> label="Settings" value={page} onChange={setPage} options={[['tone', 'Tone'], ['space', 'Space'], ['tune', 'Tune']]} />}
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? 'Close' : 'Adjust'}

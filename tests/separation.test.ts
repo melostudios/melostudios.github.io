@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import * as edit from '../src/studio/edit'
+import { newProject, newTrack, type Asset } from '../src/studio/model'
+import { addBlock, block, blockCount, resample, separateBlock } from '../src/studio/separation/dsp'
+
+const tone = (hz: number, rate: number, length: number, from = 0) =>
+  Float32Array.from({ length }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * (i + from)) / rate))
+/** Largest difference, away from the ends. */
+const gap = (a: Float32Array, b: Float32Array, margin = 200) => {
+  let worst = 0
+  for (let i = margin; i < Math.min(a.length, b.length) - margin; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]))
+  return worst
+}
+const loudest = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+
+describe('separating a song', () => {
+  it('changes the sample rate without moving or coloring the sound', () => {
+    for (const rate of [48000, 96000, 22050]) {
+      for (const hz of [60, 1000, 9000]) {
+        const down = resample(tone(hz, rate, rate), rate, 44100, 44100)
+        expect(gap(down, tone(hz, 44100, 44100))).toBeLessThan(0.0005)
+      }
+    }
+  })
+
+  it('gives a block back unchanged when everything is voice', async () => {
+    for (const rate of [44100, 48000]) {
+      const { from, to, start, end } = block(3, rate)
+      const channels = [tone(440, rate, to - from, from), tone(7000, rate, to - from, from)]
+      const voice = await separateBlock(channels, rate, async (m) => new Float32Array(m.length).fill(1))
+      expect(voice.map((c) => c.length)).toEqual([end - start, end - start])
+      expect(gap(voice[0], tone(440, rate, end - start, start), 0)).toBeLessThan(0.0005)
+      expect(gap(voice[1], tone(7000, rate, end - start, start), 0)).toBeLessThan(0.0005)
+    }
+  })
+
+  it('treats left and right separately', async () => {
+    const { from, to } = block(0, 44100)
+    const same = tone(440, 44100, to - from)
+    const [left, right] = await separateBlock([same, same], 44100, async (m) => new Float32Array(m.length).fill(1, 0, m.length / 2))
+    expect(loudest(left)).toBeGreaterThan(0.49)
+    expect(loudest(right)).toBeLessThan(1e-6)
+  })
+
+  it('joins the blocks without a gap or a bump, whatever the length', () => {
+    for (const rate of [44100, 48000]) {
+      for (const seconds of [0.02, 9.99, 10, 10.03, 31.7]) {
+        const song = new Float32Array(Math.round(seconds * rate))
+        const count = blockCount(song.length, rate)
+        for (let i = 0; i < count; i++) {
+          const { start, end } = block(i, rate)
+          addBlock(song, new Float32Array(end - start).fill(1), i, count, rate)
+        }
+        expect(song.every((v) => Math.abs(v - 1) < 1e-6)).toBe(true)
+      }
+    }
+  })
+})
+
+describe('a separated song in the project', () => {
+  const asset = (id: string): Asset => ({ id, name: id, type: 'audio/wav', duration: 10 })
+  const song = { ...newTrack('Song'), gain: 0.7, solo: true }
+  let project = edit.addTrack(edit.addTrack(newProject(), song), newTrack('Voice'))
+  project = edit.addClip(edit.addAsset(project, asset('a')), song.id, { assetId: 'a', start: 2, offset: 1, duration: 4, fadeIn: 0.5 })
+  project = edit.addClip(edit.addAsset(project, asset('b')), song.id, { assetId: 'b', start: 8 })
+  const parts: edit.SeparatedAssets = new Map([['a', { voice: asset('av'), instruments: asset('ai') }]])
+  const next = edit.addSeparated(project, song.id, parts)
+
+  it('puts both parts under the song, in the same place, and mutes the song', () => {
+    expect(next.tracks.map((t) => t.name)).toEqual(['Song', 'Song (voice)', 'Song (instruments)', 'Voice'])
+    const [original, voice, instruments] = next.tracks
+    expect([original.muted, original.solo, voice.muted, voice.solo, voice.gain]).toEqual([true, false, false, true, 0.7])
+    expect(voice.clips[0]).toMatchObject({ assetId: 'av', start: 2, offset: 1, duration: 4, fadeIn: 0.5 })
+    expect(instruments.clips[0]).toMatchObject({ assetId: 'ai', start: 2, offset: 1, duration: 4, fadeIn: 0.5 })
+    expect(Object.keys(next.assets)).toEqual(expect.arrayContaining(['a', 'av', 'ai']))
+  })
+
+  it('keeps audio added meanwhile with the instruments', () => {
+    expect(next.tracks[1].clips).toHaveLength(1)
+    expect(next.tracks[2].clips[1]).toMatchObject({ assetId: 'b', start: 8 })
+  })
+
+  it('says so when the song is gone', () => {
+    expect(() => edit.addSeparated(edit.removeTrack(project, song.id), song.id, parts)).toThrow('deleted')
+  })
+})

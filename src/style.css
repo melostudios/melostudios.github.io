@@ -99,6 +99,8 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .project-name:hover { background: var(--raised); }
 .saving { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .problem { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 18px; background: color-mix(in srgb, var(--record) 22%, var(--panel)); }
+.work { display: flex; align-items: center; gap: 16px; padding: 8px 18px; background: var(--raised); }
+.work progress { flex: 1; height: 4px; accent-color: var(--ink); }
 .menu { position: relative; }
 .menu > .icon-button .icon { stroke-width: 3; }
 .menu-panel { position: absolute; top: 44px; right: 0; z-index: 20; width: 280px; padding: 8px; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow), 0 0 0 1px var(--line-strong); }

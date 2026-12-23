@@ -31,5 +31,6 @@ jobs:
       - run: npm run build
       - run: node e2e/stage.mjs
       - run: node e2e/offline.mjs
+      - run: node e2e/separation.mjs
       - run: node e2e/folder.mjs
       - run: node e2e/studio.mjs

@@ -12,6 +12,7 @@ import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
+import { SeparationStatus } from './ui/Separate'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -263,11 +264,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   }, [])
   useEffect(() => {
     // Closing the page now would lose something.
-    if (!recordingTrackId && !importing && state.saving === 'saved' && !state.unsavedTakes.length) return
+    if (!recordingTrackId && !importing && !state.separation && state.saving === 'saved' && !state.unsavedTakes.length) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [recordingTrackId, importing, state.saving, state.unsavedTakes])
+  }, [recordingTrackId, importing, state.separation, state.saving, state.unsavedTakes])
 
   const close = () => setDialog(null)
   return (
@@ -281,6 +282,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }}
       >
         <TopBar />
+        <SeparationStatus />
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
             <span>“{take.name}” ({formatTime(take.duration)}) is not saved yet. Melo keeps trying. Download it to be safe.</span>

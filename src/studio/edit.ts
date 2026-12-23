@@ -208,6 +208,40 @@ export function removeTake(p: Project, trackId: string, takeId: string): Project
   return mapTrack(p, trackId, (t) => ({ ...t, takes: t.takes.filter((k) => k.id !== takeId) }))
 }
 
+/** What a song becomes once its voice is separated: two new assets for each original one. */
+export type SeparatedAssets = Map<string, { voice: Asset; instruments: Asset }>
+
+/**
+ * Adds a track for the voice and one for the instruments under a track, which is muted. Played
+ * together, they sound like the original.
+ */
+export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets): Project {
+  const song = p.tracks.find((t) => t.id === trackId)
+  if (!song) throw new Error('The track was deleted before its voice was separated.')
+  let next = p
+  for (const { voice, instruments } of parts.values()) next = addAsset(addAsset(next, voice), instruments)
+  const make = (part: 'voice' | 'instruments', color: number): Track => ({
+    ...newTrack(`${song.name.slice(0, 180)} (${part})`, color),
+    icon: part === 'voice' ? 'voice' : 'audio',
+    gain: song.gain,
+    pan: song.pan,
+    solo: song.solo,
+    effects: song.effects,
+    clips: song.clips.flatMap((c) => {
+      const found = parts.get(c.assetId)
+      // Audio added meanwhile stays whole, with the instruments.
+      if (!found && part === 'voice') return []
+      return [{ ...c, id: newId(), assetId: found ? found[part].id : c.assetId }]
+    }),
+  })
+  const voice = make('voice', p.tracks.length)
+  const instruments = make('instruments', p.tracks.length + 1)
+  next = addTrack(addTrack(next, voice), instruments)
+  const at = p.tracks.indexOf(song) + 1
+  next = reorderTrack(reorderTrack(next, voice.id, at), instruments.id, at + 1)
+  return updateTrack(next, trackId, { muted: true, solo: false })
+}
+
 /**
  * Adds a backing voice that sings along `steps` notes away in the scale of the track. It uses the
  * same recordings, and is an ordinary track: it can be moved, muted or edited on its own.
