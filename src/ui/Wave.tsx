@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { t } from '../i18n'
 import { clamp } from './format'
 import song from './hero-song.json'
 import { LOOKS, type Theme } from './look'
@@ -189,7 +190,7 @@ export function Wave({ theme }: { theme: Theme }) {
       <div className="scene-view">
         <img
           ref={frame} className="shot" src={`./home/arrange-${theme}.webp`} width="1440" height="820"
-          alt="The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline."
+          alt={t('The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.')}
         />
         <canvas ref={canvas} aria-hidden="true" />
       </div>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { locale, t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { formatDate } from './format'
 import { Icon } from './icons'
 import { Mark, trackColor, withColor, type Theme } from './look'
+import { LanguageSwitch } from './LanguageSwitch'
 import { explain } from './session'
 import { Wave } from './Wave'
 import './home.css'
@@ -26,12 +28,11 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
 
   const { folder, folderNeedsPermission, problem } = useSyncExternalStore(studio.subscribe, () => studio.state)
 
-  const [storage, setStorage] = useState('')
+  const [storage, setStorage] = useState<{ free: number; kept: boolean } | null>(null)
   useEffect(() => {
     if (folder || !navigator.storage?.estimate) return
     Promise.all([navigator.storage.estimate(), navigator.storage.persisted()]).then(([{ quota = 0, usage = 0 }, kept]) => {
-      const free = (quota - usage) / 1e9
-      setStorage(` About ${free < 10 ? free.toFixed(1) : Math.round(free)} GB left.${kept ? '' : ' The browser may erase projects by itself when the disk is nearly full.'}`)
+      setStorage({ free: (quota - usage) / 1e9, kept })
     }, () => {}) // Only a hint: some browsers refuse to tell.
   }, [folder])
 
@@ -52,26 +53,32 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
   const start = (
     <>
       <button className="button main" disabled={busy} onClick={() => run(() => studio.createProject(), true)}>
-        <Icon name="plus" />New project
+        <Icon name="plus" />{t('New project')}
       </button>
       <button className="button" disabled={busy} onClick={() => picker.current!.click()}>
-        <Icon name="file" />Open a .melo file
+        <Icon name="file" />{t('Open a .melo file')}
       </button>
     </>
   )
   const chooseFolder = (label: string, className: string) => (
     <button className={className} disabled={busy} onClick={() => run(() => studio.chooseFolder(), false)}>{label}</button>
   )
-  const withoutFolder = `Projects are saved in this browser, on this device. Clearing the browser data erases them, so export a .melo file to keep a copy or continue on another computer.${storage}`
+  const withoutFolder = [
+    t('Projects are saved in this browser, on this device. Clearing the browser data erases them, so export a .melo file to keep a copy or continue on another computer.'),
+    storage && t('About {size} GB left.', { size: storage.free.toLocaleString(locale(), { maximumFractionDigits: storage.free < 10 ? 1 : 0 }) }),
+    storage && !storage.kept && t('The browser may erase projects by itself when the disk is nearly full.'),
+  ].filter(Boolean).join(' ')
+  const [before, after] = t('Made with ❤️ in Switzerland').split('❤️')
 
   return (
     <div className="home">
       <header className="home-bar">
         <span className="brand"><Mark look="minimal" />Melo Studios</span>
-        <nav aria-label="Project">
-          <a href={REPO}>Source code</a>
+        <nav aria-label={t('Settings')}>
+          <a className="wide-only" href={REPO}>{t('Source code')}</a>
+          <LanguageSwitch />
           <button
-            className="icon-button" aria-label="Night mode" aria-pressed={theme === 'dark'} title={theme === 'dark' ? 'Day' : 'Night'}
+            className="icon-button" aria-label={t('Night mode')} aria-pressed={theme === 'dark'} title={theme === 'dark' ? t('Day') : t('Night')}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
@@ -79,31 +86,31 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
         </nav>
       </header>
       <input
-        ref={picker} type="file" accept=".melo" hidden aria-label="Project file"
+        ref={picker} type="file" accept=".melo" hidden aria-label={t('Project file')}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (file) void run(async () => { if ((await studio.importProject(file)) === 'added') notify('Added to your projects.') }, true)
+          if (file) void run(async () => { if ((await studio.importProject(file)) === 'added') notify(t('Added to your projects.')) }, true)
         }}
       />
       <main>
         {problem && (
           <div className="advice" role="alert">
-            <p>{problem}</p>
-            <button className="button small" onClick={() => studio.dismissProblem()}>Dismiss</button>
+            <p>{translateMessage(problem)}</p>
+            <button className="button small" onClick={() => studio.dismissProblem()}>{t('Dismiss')}</button>
           </div>
         )}
         {/* Until the projects are read, nobody knows which of the two to show. */}
         {!ready ? <div className="hero" /> : returning ? (
-          <section className="desk" aria-label="Projects">
-            <h1>Your projects</h1>
+          <section className="desk" aria-label={t('Projects')}>
+            <h1>{t('Your projects')}</h1>
             {folderNeedsPermission && (
-              <div className="folder-choice" role="group" aria-label="Working folder">
-                <h2>Your working folder is waiting</h2>
-                <p>The browser asks for your permission again before it opens the folder.</p>
+              <div className="folder-choice" role="group" aria-label={t('Working folder')}>
+                <h2>{t('Your working folder is waiting')}</h2>
+                <p>{t('The browser asks for your permission again before it opens the folder.')}</p>
                 <div className="home-actions">
-                  <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder(), false)}><Icon name="folder" />Open my folder</button>
-                  {chooseFolder('Choose another one', 'button')}
+                  <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder(), false)}><Icon name="folder" />{t('Open my folder')}</button>
+                  {chooseFolder(t('Choose another one'), 'button')}
                 </div>
               </div>
             )}
@@ -114,7 +121,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
                   <li key={p.id}>
                     <button className="project" disabled={busy} onClick={() => run(() => studio.openProject(p.id), true)}>
                       <Cover id={p.id} theme={theme} />
-                      <b>{p.name}</b><span className="quiet">{p.damaged ? 'Damaged file' : formatDate(p.modified)}</span>
+                      <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
                     </button>
                     {removing === p.id ? (
                       <div className="buttons">
@@ -128,12 +135,12 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
                             await refresh()
                           }, false)}
                         >
-                          {folder ? 'Delete its files' : 'Delete for good'}
+                          {folder ? t('Delete its files') : t('Delete for good')}
                         </button>
-                        <button className="button small" onClick={() => setRemoving(null)}>Keep</button>
+                        <button className="button small" onClick={() => setRemoving(null)}>{t('Keep')}</button>
                       </div>
                     ) : (
-                      <button className="link delete" aria-label={`Delete ${p.name}`} onClick={() => setRemoving(p.id)}>Delete</button>
+                      <button className="link delete" aria-label={t('Delete {name}', { name: p.name })} onClick={() => setRemoving(p.id)}>{t('Delete')}</button>
                     )}
                   </li>
                 ))}
@@ -141,26 +148,26 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
             )}
             {folder ? (
               <p className="note">
-                Projects save themselves in the folder “{folder}”. Each one has its own folder, with a .melo file and its recordings. Copy them to back up your work.{' '}
-                {chooseFolder('Change folder', 'link')}{' · '}
-                <button className="link" disabled={busy} onClick={() => run(() => studio.forgetFolder(), false)}>Stop using it</button>
+                {t('Projects save themselves in the folder “{folder}”. Each one has its own folder, with a .melo file and its recordings. Copy them to back up your work.', { folder })}{' '}
+                {chooseFolder(t('Change folder'), 'link')}{' · '}
+                <button className="link" disabled={busy} onClick={() => run(() => studio.forgetFolder(), false)}>{t('Stop using it')}</button>
               </p>
             ) : (
               <p className="note">
                 {withoutFolder}{' '}
-                {studio.folderSupported && !folderNeedsPermission && chooseFolder('Save them in a folder instead', 'link')}
+                {studio.folderSupported && !folderNeedsPermission && chooseFolder(t('Save them in a folder instead'), 'link')}
               </p>
             )}
           </section>
         ) : (
           <section className="hero">
-            <h1>A music studio nobody can take away.</h1>
-            <p className="lead">Record your voice, mix and export, right in your browser. Free and open source.</p>
+            <h1>{t('A music studio nobody can take away.')}</h1>
+            <p className="lead">{t('Record your voice, mix and export, right in your browser. Free and open source.')}</p>
             <div className="home-actions">{start}</div>
             {studio.folderSupported ? (
-              <p className="note" role="group" aria-label="Working folder">
-                {chooseFolder('Choose a folder for your music', 'link')} and every project saves itself there as you work.
-                Without one, projects stay in this browser, and clearing its data erases them.
+              <p className="note" role="group" aria-label={t('Working folder')}>
+                {t('Without a folder, projects stay in this browser, and clearing its data erases them.')}{' '}
+                {chooseFolder(t('Choose a folder for your music'), 'link')}
               </p>
             ) : <p className="note">{withoutFolder}</p>}
           </section>
@@ -168,11 +175,11 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
         {ready && <Tour theme={theme} />}
       </main>
       <footer>
-        <nav aria-label="About">
-          <a href={REPO}>Source code</a><a href={`${REPO}/issues`}>Report a problem</a>
-          <a href="./mockup/">Design preview</a><a href="./third-party-licenses.txt">Licenses</a>
+        <nav aria-label={t('About')}>
+          <a href={REPO}>{t('Source code')}</a><a href={`${REPO}/issues`}>{t('Report a problem')}</a>
+          <a href="./mockup/">{t('Design preview')}</a><a href="./third-party-licenses.txt">{t('Licenses')}</a>
         </nav>
-        <p>© 2026 Melo Studios contributors · Made with <span role="img" aria-label="love">❤️</span> in Switzerland</p>
+        <p>© 2026 {t('Melo Studios contributors')} · {before}<span role="img" aria-label={t('love')}>❤️</span>{after}</p>
       </footer>
     </div>
   )
@@ -201,20 +208,20 @@ function Tour({ theme }: { theme: Theme }) {
     <div className="tour">
       <Wave theme={theme} />
       <section>
-        <h2>Sing it rough. Make it shine.</h2>
-        <p className="lead">Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.</p>
+        <h2>{t('Sing it rough. Make it shine.')}</h2>
+        <p className="lead">{t('Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.')}</p>
         <div className="shot wide">
-          <img src={`./home/voice-${theme}.webp`} width="1440" height="235" loading="lazy" alt="The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice." />
+          <img src={`./home/voice-${theme}.webp`} width="1440" height="235" loading="lazy" alt={t('The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice.')} />
         </div>
       </section>
       <section>
-        <h2>Walk into the mix.</h2>
-        <p className="lead">Every track is a circle. Slide it left or right, bring it closer to make it louder.</p>
-        <img className="shot" src={`./home/stage-${theme}.webp`} width="1440" height="820" loading="lazy" alt="The stage: eight circles named after their tracks, spread from left to right around the lead vocal." />
+        <h2>{t('Walk into the mix.')}</h2>
+        <p className="lead">{t('Every track is a circle. Slide it left or right, bring it closer to make it louder.')}</p>
+        <img className="shot" src={`./home/stage-${theme}.webp`} width="1440" height="820" loading="lazy" alt={t('The stage: eight circles named after their tracks, spread from left to right around the lead vocal.')} />
       </section>
       <section className="promise">
-        <h2>No account. No ads. No upload.</h2>
-        <p className="lead">Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.</p>
+        <h2>{t('No account. No ads. No upload.')}</h2>
+        <p className="lead">{t('Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.')}</p>
       </section>
     </div>
   )
