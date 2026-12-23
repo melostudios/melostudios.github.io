@@ -74,7 +74,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   })
   useEffect(() => void run(async () => { await studio.flush(); await refresh() }).then(() => setReady(true)), [studio, folder])
 
-  const returning = folder !== null || folderNeedsPermission || (projects !== null && projects.length > 0)
+  const returning = folderNeedsPermission || (projects !== null && projects.length > 0)
   const last = projects?.find((p) => !p.damaged)
   const start = (
     <>

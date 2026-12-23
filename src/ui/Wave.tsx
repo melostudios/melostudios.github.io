@@ -158,8 +158,9 @@ export function Wave({ theme }: { theme: Theme }) {
     const release = () => { pointer.down = false }
     const leave = () => { pointer.y = -1 }
 
-    const watcher = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting
+    // After a quick scroll several changes arrive together: only the last one still holds.
+    const watcher = new IntersectionObserver((changes) => {
+      visible = changes.at(-1)!.isIntersecting
       if (visible) wake()
     })
     watcher.observe(area)
