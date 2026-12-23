@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 
-const PORT = 4188
+const PORT = 4192
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'],

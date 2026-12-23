@@ -1,6 +1,7 @@
 // Opens every screen in every look, day and night, on three sizes of screen, and checks what a tired
 // eye would miss: text that is cut or hard to read, controls without a name, pages that overflow.
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. SHOTS=folder also saves pictures.
+import { readdir } from 'node:fs/promises'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 
@@ -12,6 +13,11 @@ const browser = await puppeteer.launch({
 const shots = process.env.SHOTS
 const SIZES = { desktop: [1440, 900], laptop: [1024, 700], phone: [390, 844] }
 const LOOKS = ['Minimal', 'Clips', 'Wave', 'Reel']
+const french = {}
+for (const file of await readdir('src/i18n/fr')) Object.assign(french, (await import('../src/i18n/fr/' + file)).default)
+let language = 'en'
+/** The name of a button, as it is shown. The app puts a fixed space before some French signs. */
+const shown = (name) => (language === 'fr' && french[name] ? french[name].replace(/ (?=[:;?!»%])/g, '\u00a0') : name)
 let failed = false
 const check = (ok, message) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${message}`)
@@ -65,6 +71,7 @@ function inspect() {
       const name = el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent.trim() || (el.labels?.length && el.labels[0].textContent.trim())
       if (!name) say(el, 'no name')
     }
+    if (style.webkitLineClamp !== 'none') continue // Long names are cut on purpose.
     const speaks = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
     if (!speaks) continue
     if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && style.overflowX !== 'visible' && style.textOverflow !== 'ellipsis' && !['auto', 'scroll'].includes(style.overflowX)) say(el, 'cut text')
@@ -72,6 +79,8 @@ function inspect() {
     range.selectNodeContents(el)
     const text = range.getBoundingClientRect()
     if (el.matches('button') && style.overflowX === 'visible' && text.width > el.getBoundingClientRect().width + 1) say(el, 'text wider than its button')
+    const button = el.closest('button')
+    if (button && text.height > button.getBoundingClientRect().height + 1) say(el, 'text taller than its button')
     if (el.closest(':disabled, [aria-disabled=true]')) continue
     const back = behind(el)
     if (!back) continue
@@ -93,14 +102,14 @@ const page = await context.newPage()
 page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
 page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))
 
-const click = async (name, within = '') => {
+const click = async (english) => {
+  const name = shown(english)
   const button = await page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}][not(@disabled)])`, { timeout: 8000 })
   await button.evaluate((b) => b.click())
 }
 const pickTrack = (n) => page.$$eval('[data-track] .track-name, [data-track]', (all, i) => {
   const rows = [...new Set(all.map((x) => x.closest('[data-track]')))]
-  rows[i].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-  rows[i].querySelector('button')?.click()
+  rows[i].querySelector('.track-name').click()
 }, n)
 const close = async () => {
   await page.keyboard.press('Escape')
@@ -151,16 +160,21 @@ const SCREENS = {
 try {
   await page.setViewport({ width: 1440, height: 900 })
   await compose()
-  for (const look of LOOKS) {
+  for (const [look, words] of [...LOOKS.map((name) => [name, 'en']), ['Minimal', 'fr']]) {
     for (const time of ['Day', 'Night']) {
-      await page.evaluate((settings) => localStorage.setItem('melo:settings', JSON.stringify(settings)), { Look: look, 'Day or night': time })
+      language = words
+      await page.evaluate((settings, chosen) => {
+        localStorage.setItem('melo:settings', JSON.stringify(settings))
+        localStorage.setItem('melo:language', chosen)
+      }, { Look: look, 'Day or night': time }, language)
       for (const [size, [width, height]] of Object.entries(SIZES)) {
+        if (language !== 'en' && time === 'Night') continue
         if (size !== 'desktop' && time === 'Night' && look !== 'Minimal') continue // The layout is the same by night.
         const problems = []
         const see = async (name) => {
           await new Promise((r) => setTimeout(r, 260)) // Transitions.
           problems.push(...(await page.evaluate(inspect)).map((p) => `${name}: ${p}`))
-          if (shots) await page.screenshot({ path: `${shots}/${look}-${time}-${size}-${name}.png`.toLowerCase() })
+          if (shots) await page.screenshot({ path: `${shots}/${look}-${time}-${size}-${language}-${name}.png`.toLowerCase() })
         }
         await page.setViewport({ width, height, deviceScaleFactor: 1, hasTouch: size === 'phone', isMobile: size === 'phone' })
         await page.goto(`http://localhost:${PORT}/`)
@@ -174,11 +188,24 @@ try {
           if (await page.$('dialog[open], .menu-panel')) await close()
         }
         for (const [name, n] of [['voice', 2], ['notes', 1], ['beat', 0]]) {
+          await click('Arrange')
           await pickTrack(n)
+          if (await page.$('dialog[open]')) await close()
+          if (!(await page.$('#channel.open'))) await click('Adjust')
+          if (n < 2) await page.$eval('#channel .channel-row > .segments button', (b) => b.click())
           await see(name)
+          await click('Tone')
+          await see(name + '-tone')
+          await click('Space')
+          await see(name + '-space')
+          if (name === 'voice') {
+            await click('Tune')
+            await see('voice-tune')
+          }
+          await click('Close')
         }
         const unique = [...new Set(problems)]
-        check(unique.length === 0, `${look}, ${time.toLowerCase()}, ${size}${unique.map((p) => `\n       ${p}`).join('')}`)
+        check(unique.length === 0, `${look}, ${time.toLowerCase()}, ${size}, ${language}${unique.map((p) => `\n       ${p}`).join('')}`)
       }
     }
   }

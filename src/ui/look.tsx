@@ -29,7 +29,7 @@ export const LOOKS: Record<LookName, { label: string; dark: string[]; light: str
   reel: {
     label: 'Reel',
     dark: ['#f27ba2', '#b9a2e8', '#f2a65e', '#ffd466', '#e7b9d6', '#d3a5f0'],
-    light: ['#d9497a', '#8a68cf', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4'],
+    light: ['#de5584', '#9a7adb', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4'],
   },
 }
 
@@ -80,7 +80,13 @@ export function trackColor({ look, theme }: Appearance, color: number): string {
   return colors[color % colors.length]
 }
 
-export const withColor = (color: string) => ({ '--c': color }) as CSSProperties
+/** Dark text on a track color, unless it is too dark for that. */
+export function textOn(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19 ? '#17151c' : '#fff'
+}
+
+export const withColor = (color: string) => ({ '--c': color, '--on-color': textOn(color) }) as CSSProperties
 
 const BLOCKS = (
   <>

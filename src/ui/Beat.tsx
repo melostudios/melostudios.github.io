@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { t } from '../i18n'
 import { DRUMS, resizeBeat, setStep, STEPS_PER_BEAT, stepSeconds, type Beat, type Drum, type Kit } from '../studio/beat'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
@@ -7,6 +8,8 @@ import { DRUM_NAMES, KIT_NAMES } from './presets'
 import { useFrame, useSession } from './session'
 
 const SOFT = 0.45
+
+export const barCount = (n: number) => (n === 1 ? t('1 bar') : t('{n} bars', { n: Math.round(n * 100) / 100 }))
 
 /** The steps of a beat, one row per drum. */
 export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; beat: Beat }) {
@@ -52,12 +55,12 @@ export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; 
 
   return (
     <>
-      <div className="panel beat" ref={grid} role="group" aria-label="Steps" style={{ '--steps': beat.length } as React.CSSProperties}>
+      <div className="panel beat" ref={grid} role="group" aria-label={t('Steps')} style={{ '--steps': beat.length } as React.CSSProperties}>
         {DRUMS.map((drum, row) => (
           <div className="beat-row" key={drum}>
-            <button className="drum" title="Listen" onClick={() => hear(drum)}>{DRUM_NAMES[drum]}</button>
+            <button className="drum" title={t('Listen')} onClick={() => hear(drum)}>{t(DRUM_NAMES[drum])}</button>
             <input
-              type="range" min="0" max="1.5" step="0.05" value={beat.rows[drum].level} aria-label={`${DRUM_NAMES[drum]} level`} title="Level"
+              type="range" min="0" max="1.5" step="0.05" value={beat.rows[drum].level} aria-label={t('{drum} level', { drum: t(DRUM_NAMES[drum]) })} title={t('Level')}
               onChange={(e) => { const level = +e.target.value; change((b) => ({ ...b, rows: { ...b.rows, [drum]: { ...b.rows[drum], level } } }), 'level') }}
               onPointerUp={() => studio.endGesture()} onBlur={() => studio.endGesture()}
             />
@@ -65,7 +68,7 @@ export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; 
               <button
                 key={step} data-drum={drum} data-step={step} tabIndex={focus[0] === row && focus[1] === step ? 0 : -1}
                 className={`step ${step % STEPS_PER_BEAT ? '' : 'on-beat'} ${bars > 1 && step % perBar === 0 ? 'new-bar' : ''} ${strength > 0 && strength < 0.7 ? 'soft' : ''}`}
-                aria-pressed={strength > 0} aria-label={`${DRUM_NAMES[drum]}, step ${step + 1}`}
+                aria-pressed={strength > 0} aria-label={t('{drum}, step {n}', { drum: t(DRUM_NAMES[drum]), n: step + 1 })}
                 onPointerDown={(e) => paint(e, drum, step)} onKeyDown={(e) => move(e, row, step)}
                 onClick={(e) => { if (e.detail === 0) { toggle(drum, step, e.shiftKey); studio.endGesture() } }}
               />
@@ -75,26 +78,26 @@ export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; 
         <PlayingStep grid={grid} track={track} asset={asset} beat={beat} tempo={tempo} />
       </div>
       <div className="panel beat-settings">
-        <h3>Sound</h3>
-        <Segments<Kit> label="Drum sounds" value={beat.kit} onChange={(kit) => change((b) => ({ ...b, kit }))} options={Object.entries(KIT_NAMES) as [Kit, string][]} />
-        <h3>Length</h3>
-        <div className="segments" role="group" aria-label="Length of the pattern">
+        <h3>{t('Sound')}</h3>
+        <Segments<Kit> label={t('Drum sounds')} value={beat.kit} onChange={(kit) => change((b) => ({ ...b, kit }))} options={Object.entries(KIT_NAMES) as [Kit, string][]} />
+        <h3>{t('Length')}</h3>
+        <div className="segments" role="group" aria-label={t('Length of the pattern')}>
           {[1, 2, 4].map((n) => (
-            <button key={n} aria-pressed={bars === n} onClick={() => change((b) => resizeBeat(b, n * perBar))}>{n} bar{n > 1 && 's'}</button>
+            <button key={n} aria-pressed={bars === n} onClick={() => change((b) => resizeBeat(b, n * perBar))}>{barCount(n)}</button>
           ))}
         </div>
         {uses.length > 1 && chosen && (
           <button
-            className="button small" title="Change this clip without changing the others"
+            className="button small" title={t('Change this clip without changing the others')}
             onClick={() => attempt(() => { editSong((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
           >
-            Make a variation
+            {t('Make a variation')}
           </button>
         )}
       </div>
       <div className="panel effect">
-        <h3>Swing</h3>
-        <Knob label="Swing" value={Math.round(beat.swing * 100)} onEnd={() => studio.endGesture()} onChange={(v, group) => change((b) => ({ ...b, swing: v / 100 }), group)} />
+        <h3>{t('Swing')}</h3>
+        <Knob label={t('Swing')} value={Math.round(beat.swing * 100)} onEnd={() => studio.endGesture()} onChange={(v, group) => change((b) => ({ ...b, swing: v / 100 }), group)} />
       </div>
     </>
   )

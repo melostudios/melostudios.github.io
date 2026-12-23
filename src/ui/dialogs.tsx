@@ -60,7 +60,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       notify(path ? `Saved in ${path}` : `Exported ${file.name}`)
       onClose()
     } catch (e) {
-      setError((e as Error).message)
+      setError(explain(e))
       setWorking(false)
     }
   }

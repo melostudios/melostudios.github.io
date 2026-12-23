@@ -15,6 +15,7 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 - **Measure latency** on your own hardware and attach the report to an issue (see the README).
 - **Report a bug** with the device, browser, steps and expected result.
 - **Suggest a feature** by describing the musical need before the solution.
+- **Translate** the interface into your language: see [Languages](docs/DESIGN.md#languages).
 
 ## Writing code
 
@@ -24,7 +25,7 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 4. If musicians will notice the change, add a line to `CHANGELOG.md`.
 5. Open a short pull request that covers a single topic.
 
-Code, comments, commit messages and the interface are in English.
+Code, comments and commit messages are in English. The interface is translated: see [Languages](docs/DESIGN.md#languages).
 
 Three principles guide our choices:
 

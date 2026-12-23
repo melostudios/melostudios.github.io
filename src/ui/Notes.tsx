@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { t } from '../i18n'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
 import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, type Note, type Part } from '../studio/notes'
+import { barCount } from './Beat'
 import { arrowSteps, drag, Field, Switch } from './controls'
 import { noteName } from './format'
 import { listenToMidi, midiAllowed, midiSupported, openMidi } from './midi'
@@ -182,12 +184,12 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
 
   return (
     <>
-      <div className="panel notes" ref={scroller} role="group" aria-label="Notes" onScroll={measure}>
+      <div className="panel notes" ref={scroller} role="group" aria-label={t('Notes')} onScroll={measure}>
         <div className="notes-content" style={{ width: `max(100%, ${46 + part.length * 34}px)`, height: ROWS * ROW }}>
           <div className="piano">
             {PITCHES.map((pitch) => (
               <button
-                key={pitch} tabIndex={-1} className={isBlack(pitch) ? 'black' : ''} aria-label={`Play ${noteName(pitch)}`}
+                key={pitch} tabIndex={-1} className={isBlack(pitch) ? 'black' : ''} aria-label={t('Play {note}', { note: noteName(pitch) })}
                 onPointerDown={(e) => { if (!e.button) drag(e, () => {}, press(pitch, STRONG)) }}
               >
                 {pitch % 12 === 0 && noteName(pitch)}
@@ -201,45 +203,45 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
             {part.notes.map((n) => n.start < window.to && n.start + n.length > window.from && (
               <button
                 key={`${n.pitch} ${n.start}`} className="note" style={place(n)}
-                aria-label={`${noteName(n.pitch)}, beat ${Math.round((n.start + 1) * 100) / 100}`} title="Drag to move, drag the end to change its length, click to remove"
+                aria-label={t('{note}, beat {n}', { note: noteName(n.pitch), n: Math.round((n.start + 1) * 100) / 100 })} title={t('Drag to move, drag the end to change its length, click to remove')}
                 onPointerDown={(e) => grab(e, n)} onKeyDown={(e) => onKey(e, n)}
               />
             ))}
-            {part.notes.length === 0 && <p className="quiet">Click to add notes, or play them on a MIDI keyboard.</p>}
+            {part.notes.length === 0 && <p className="quiet">{t('Click to add notes, or play them on a MIDI keyboard.')}</p>}
             <i className="note-playhead" ref={playhead} hidden />
           </div>
         </div>
       </div>
       <div className="panel notes-settings">
         <div className="notes-fields">
-          <Field label="Grid">
+          <Field label={t('Grid')}>
             <select value={GRIDS.find(([, beats]) => beats === grid)?.[1]} onChange={(e) => setGrid(+e.target.value)}>
               {GRIDS.map(([label, beats]) => <option key={label} value={beats}>{label}</option>)}
             </select>
           </Field>
-          <Field label="Length">
+          <Field label={t('Length')}>
             <select value={part.length} onChange={(e) => { const length = +e.target.value; change((p) => resizePart(p, length)) }}>
-              {!lengths.includes(bars) && <option value={part.length}>{Math.round(bars * 100) / 100} bar{bars !== 1 && 's'}</option>}
-              {lengths.map((n) => <option key={n} value={n * beatsPerBar}>{n} bar{n > 1 && 's'}</option>)}
+              {!lengths.includes(bars) && <option value={part.length}>{barCount(bars)}</option>}
+              {lengths.map((n) => <option key={n} value={n * beatsPerBar}>{barCount(n)}</option>)}
             </select>
           </Field>
         </div>
-        <h3>Write what I play<Switch
-          label="Write what I play" on={writing}
+        <h3>{t('Write what I play')}<Switch
+          label={t('Write what I play')} on={writing}
           onChange={(on) => {
             setWriting(on)
-            if (on) notify('Press Play, then play your notes. They are placed on the grid.')
+            if (on) notify(t('Press Play, then play your notes. They are placed on the grid.'))
           }}
         /></h3>
         {midiSupported && (midi === null
-          ? <button className="button small" onClick={() => attempt(connect)}>Connect a MIDI keyboard</button>
-          : <span className="quiet">{midi || 'No MIDI keyboard found. Plug one in: it will just work.'}</span>)}
+          ? <button className="button small" onClick={() => attempt(connect)}>{t('Connect a MIDI keyboard')}</button>
+          : <span className="quiet">{midi || t('No MIDI keyboard found. Plug one in: it will just work.')}</span>)}
         {uses.length > 1 && chosen && (
           <button
-            className="button small" title="Change this clip without changing the others"
+            className="button small" title={t('Change this clip without changing the others')}
             onClick={() => attempt(() => { editSong((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
           >
-            Make a variation
+            {t('Make a variation')}
           </button>
         )}
       </div>

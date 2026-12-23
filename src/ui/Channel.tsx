@@ -251,7 +251,7 @@ function TunePanel({ track }: { track: Track }) {
             </select>
           </Field>
           <Field label="Strength">
-            <select value={style} disabled={!tune.on} onChange={(e) => { const { amount, speedMs } = TUNE_STYLES[+e.target.value]; set({ amount, speedMs }) }}>
+            <select value={style < 0 && !tune.on ? 1 : style} disabled={!tune.on} onChange={(e) => { const { amount, speedMs } = TUNE_STYLES[+e.target.value]; set({ amount, speedMs }) }}>
               {style < 0 && <option value={-1}>Custom</option>}
               {TUNE_STYLES.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
             </select>

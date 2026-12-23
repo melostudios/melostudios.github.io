@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { t, translateMessage, useLanguage } from './i18n'
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
 import * as edit from './studio/edit'
@@ -13,12 +14,14 @@ import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, Track
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
+import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, applyAppearance, loadAppearance, LOOKS, Mark, readAppearance, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
+  useLanguage() // Draws everything again when it changes.
   const [studio, setStudio] = useState<Studio | null>(null)
   const [failure, setFailure] = useState('')
   const [home, setHome] = useState(true)
@@ -51,7 +54,7 @@ export function App() {
         if (gone) void s.dispose()
         else setStudio(s)
       },
-      (e: Error) => setFailure(e.message),
+      (e: unknown) => setFailure(explain(e)),
     )
     return () => {
       gone = true
@@ -72,9 +75,9 @@ export function App() {
     <>
       {failure && (
         <main className="home">
-          <h1>The studio could not start</h1>
+          <h1>{t('The studio could not start')}</h1>
           <p>{failure}</p>
-          <p>Use a recent version of Chrome or Edge, and check that the browser may store data for this site.</p>
+          <p>{t('Use a recent version of Chrome or Edge, and check that the browser may store data for this site.')}</p>
         </main>
       )}
       {studio && home && <Home studio={studio} appearance={appearance} onOpen={() => setHome(false)} notify={setMessage} />}
@@ -240,7 +243,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         } else if (imported) {
           notify(imported === 1 ? '1 file imported.' : `${imported} files imported.`)
         }
-        if (failed.length) notify(`${failed[0].name}: ${failed[0].reason}${failed.length > 1 ? ` (${failed.length - 1} more failed)` : ''}`)
+        if (failed.length) notify(`${failed[0].name}: ${translateMessage(failed[0].reason)}${failed.length > 1 ? ` (${failed.length - 1} more failed)` : ''}`)
       })),
       splitClips: unlessRecording(() => {
         const at = studio.position
@@ -350,7 +353,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         ))}
         {state.problem && (
           <div className="problem" role="alert">
-            <span>{state.problem}</span>
+            <span>{translateMessage(state.problem)}</span>
             {state.saving === 'failed' && <button className="button small" onClick={() => setDialog('export')}>Export a copy</button>}
             <button className="button small" onClick={() => studio.dismissProblem()}>Dismiss</button>
           </div>
@@ -425,6 +428,7 @@ function TopBar() {
         <IconButton icon="undo" label="Undo" shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
         <IconButton icon="redo" label="Redo" shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
         <IconButton icon="headphones" label="Audio input and output" onClick={() => setDialog('audio')} />
+        <LanguageSwitch className="wide-only" />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>Export</button>
       </div>
@@ -467,6 +471,7 @@ function Menu() {
             label="Day or night" value={appearance.theme} options={[['light', 'Day'], ['dark', 'Night']]}
             onChange={(theme) => setAppearance({ ...appearance, theme })}
           />
+          <LanguageSwitch className="narrow-only" />
           <div className="looks" role="group" aria-label="Look">
             {(Object.keys(LOOKS) as LookName[]).map((look) => (
               <button key={look} aria-pressed={appearance.look === look} onClick={() => setAppearance({ ...appearance, look })}>
