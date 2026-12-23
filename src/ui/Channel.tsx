@@ -71,7 +71,7 @@ export function Channel() {
       <div className="channel-row">
         <h2>
           <button className="track-title" title={t('Change the name, icon and color')} onClick={() => setDialog('track')}>
-            <TrackIcon name={trackIcon(track)} style={appearance.icons} /><span className="track-name">{track.name}</span>
+            <TrackIcon name={trackIcon(track)} /><span className="track-name">{track.name}</span>
           </button>
         </h2>
         {clipIds.length ? (

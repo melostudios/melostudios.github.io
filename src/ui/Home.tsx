@@ -23,7 +23,7 @@ const FEW = 4
 export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   studio: Studio
   appearance: Appearance
-  setAppearance: (appearance: Appearance) => void
+  setAppearance: (chosen: Pick<Appearance, 'mode'>) => void
   onOpen: () => void
   notify: (message: string) => void
 }) {
@@ -114,10 +114,10 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   return (
     <div className="home">
       <header className="home-bar"><div>
-        <div className="brand"><Mark look="minimal" />Melo Studios<Beta /></div>
+        <div className="brand"><Mark />Melo Studios<Beta /></div>
         <nav aria-label={t('Settings')}>
           <LanguageSwitch />
-          <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
+          <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ mode })} />
         </nav>
       </div></header>
       <input
@@ -217,7 +217,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 function Cover({ id, theme }: { id: string; theme: Theme }) {
   let seed = [...id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7)
   const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
-  const color = trackColor({ look: 'minimal', theme }, Math.floor(next() * 6))
+  const color = trackColor({ theme }, Math.floor(next() * 6))
   const slow = 0.12 + next() * 0.2
   const phase = next() * 6
   return (

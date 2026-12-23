@@ -21,7 +21,7 @@ const TOUR = {
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [
-  'Melo Studios', 'Minimal', 'Clips', 'Wave', 'Reel', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
+  'Melo Studios', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
   'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
   ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
 ].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
@@ -144,8 +144,7 @@ try {
   const pages = await page.$$('#channel .segments button')
   await pages[2].click()
   await shot('tune-fr')
-  await page.click('.menu .icon-button')
-  await page.click('.menu-panel .item:nth-of-type(2)')
+  await page.click('.transport [aria-label="Entrée et sortie audio"]')
   await page.waitForSelector('dialog')
   await shot('audio-fr')
   await page.keyboard.press('Escape')
@@ -172,7 +171,7 @@ try {
   }, change)
   await new Promise((r) => setTimeout(r, 1000))
   const written = await settingsFile([])
-  check(['Language: Français', 'Day or night: Day', 'Look: Minimal', 'Track icons: Solid', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
+  check(['Language: Français', 'Day or night: Day', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
   check(written.includes('| Language | Français, English |'), 'and says what can be written')
   await settingsFile([['- Language: Français', '- Language: english'], ['- Day or night: Day', 'My own line.\n- Day or night: Night']])
   await visit()
@@ -218,11 +217,6 @@ try {
       await fits(`${code}, lyrics, ${name}`)
     }
     await page.click(`.actions [aria-label="${lyrics}"]`)
-    await page.click('.menu .icon-button')
-    await fits(`${code}, menu`)
-    await page.click('.menu-panel .item:nth-of-type(5)')
-    await fits(`${code}, look`)
-    await page.keyboard.press('Escape')
     for (const name of words.dialogs) {
       await command(name)
       await page.waitForSelector('dialog h2')
