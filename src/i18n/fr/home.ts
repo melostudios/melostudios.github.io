@@ -19,6 +19,7 @@ export default {
   'Added to your projects.': 'Ajouté à tes projets.',
   'Projects': 'Projets',
   'Your projects': 'Tes projets',
+  'Continue “{name}”': 'Reprendre « {name} »',
   'Damaged file': 'Fichier abîmé',
   'Delete its files': 'Supprimer ses fichiers',
   'Delete for good': 'Supprimer pour de bon',

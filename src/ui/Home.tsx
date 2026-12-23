@@ -70,9 +70,15 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   useEffect(() => void run(async () => { await studio.flush(); await refresh() }).then(() => setReady(true)), [studio, folder])
 
   const returning = folder !== null || folderNeedsPermission || (projects !== null && projects.length > 0)
+  const last = projects?.find((p) => !p.damaged)
   const start = (
     <>
-      <button className="button main" disabled={busy} onClick={() => enter(() => studio.createProject())}>
+      {last && (
+        <button className="button main continue" disabled={busy} onClick={() => open(last.id)}>
+          <Icon name="play" /><span>{t('Continue “{name}”', { name: last.name })}</span>
+        </button>
+      )}
+      <button className={last ? 'button' : 'button main'} disabled={busy} onClick={() => enter(() => studio.createProject())}>
         <Icon name="plus" />{t('New project')}
       </button>
       <button className="button" disabled={busy} onClick={openFile}>
@@ -123,52 +129,57 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
         )}
         {/* Until the projects are read, nobody knows which of the two to show. */}
         {!ready ? <div className="hero" /> : returning ? (
-          <section className="desk" aria-label={t('Projects')}>
-            <h1>{t('Your projects')}</h1>
-            {folderNeedsPermission && (
-              <div className="folder-choice" role="group" aria-label={t('Working folder')}>
-                <h2>{t('Your working folder is waiting')}</h2>
-                <p>{t('The browser asks for your permission again before it opens the folder.')}</p>
-                <div className="home-actions">
-                  <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder())}><Icon name="folder" />{t('Open my folder')}</button>
-                  {chooseFolder(t('Choose another one'), 'button')}
+          <>
+            <div className="hero back">
+              <h1>{t('A music studio nobody can take away.')}</h1>
+            </div>
+            <Wave theme={theme} strip />
+            <section className="desk" aria-label={t('Your projects')}>
+              {folderNeedsPermission && (
+                <div className="folder-choice" role="group" aria-label={t('Working folder')}>
+                  <h2>{t('Your working folder is waiting')}</h2>
+                  <p>{t('The browser asks for your permission again before it opens the folder.')}</p>
+                  <div className="home-actions">
+                    <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder())}><Icon name="folder" />{t('Open my folder')}</button>
+                    {chooseFolder(t('Choose another one'), 'button')}
+                  </div>
                 </div>
-              </div>
-            )}
-            <div className="home-actions">{start}</div>
-            {projects && projects.length > 0 && (
-              <ul>
-                {projects.map((p) => (
-                  <li key={p.id}>
-                    <button className="project" disabled={busy} onClick={() => open(p.id)}>
-                      <Cover id={p.id} theme={theme} />
-                      <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
-                    </button>
-                    {removing === p.id ? (
-                      <div className="buttons">
-                        <button
-                          className="button small danger" disabled={busy}
-                          onClick={() => run(async () => {
-                            // The engine keeps one project open: move away from this one before deleting it.
-                            if (studio.project.id === p.id) await studio.createProject()
-                            await studio.deleteProject(p.id)
-                            setRemoving(null)
-                            await refresh()
-                          })}
-                        >
-                          {folder ? t('Delete its files') : t('Delete for good')}
-                        </button>
-                        <button className="button small" onClick={() => setRemoving(null)}>{t('Keep')}</button>
-                      </div>
-                    ) : (
-                      <button className="link delete" aria-label={t('Delete {name}', { name: p.name })} onClick={() => setRemoving(p.id)}>{t('Delete')}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {note}
-          </section>
+              )}
+              <div className="home-actions">{start}</div>
+              {projects && projects.length > 0 && (
+                <ul>
+                  {projects.map((p) => (
+                    <li key={p.id}>
+                      <button className="project" disabled={busy} onClick={() => open(p.id)}>
+                        <Cover id={p.id} theme={theme} />
+                        <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
+                      </button>
+                      {removing === p.id ? (
+                        <div className="buttons">
+                          <button
+                            className="button small danger" disabled={busy}
+                            onClick={() => run(async () => {
+                              // The engine keeps one project open: move away from this one before deleting it.
+                              if (studio.project.id === p.id) await studio.createProject()
+                              await studio.deleteProject(p.id)
+                              setRemoving(null)
+                              await refresh()
+                            })}
+                          >
+                            {folder ? t('Delete its files') : t('Delete for good')}
+                          </button>
+                          <button className="button small" onClick={() => setRemoving(null)}>{t('Keep')}</button>
+                        </div>
+                      ) : (
+                        <button className="link delete" aria-label={t('Delete {name}', { name: p.name })} onClick={() => setRemoving(p.id)}>{t('Delete')}</button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {note}
+            </section>
+          </>
         ) : (
           <section className="hero">
             <h1>{t('A music studio nobody can take away.')}</h1>
@@ -177,7 +188,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             {note}
           </section>
         )}
-        {ready && <Tour theme={theme} />}
+        {ready && <Tour theme={theme} wave={!returning} />}
       </main>
       <footer>
         <nav aria-label={t('About')}>
@@ -208,10 +219,14 @@ function Cover({ id, theme }: { id: string; theme: Theme }) {
 }
 
 /** What the studio does, with real pictures of it (design/home-images.mjs). Only features that are online. */
-function Tour({ theme }: { theme: Theme }) {
+function Tour({ theme, wave }: { theme: Theme; wave: boolean }) {
   return (
     <div className="tour">
-      <Wave theme={theme} />
+      {wave ? <Wave theme={theme} /> : (
+        <section>
+          <img className="shot" src={`./home/arrange-${theme}.webp`} width="1440" height="820" loading="lazy" alt={t('The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.')} />
+        </section>
+      )}
       <section>
         <h2>{t('Sing it rough. Make it shine.')}</h2>
         <p className="lead">{t('Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.')}</p>
