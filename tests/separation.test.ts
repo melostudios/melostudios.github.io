@@ -80,6 +80,13 @@ describe('a separated song in the project', () => {
     expect(next.tracks[2].clips[1]).toMatchObject({ assetId: 'b', start: 8 })
   })
 
+  it('keeps the key of the song, and corrects only the voice', () => {
+    const tuned = edit.updateTrack(edit.setKey(project, { key: 9, scale: 'minor', cents: 12 }), song.id, { tune: { ...song.tune, key: 9, scale: 'minor', cents: 12, on: true } })
+    const [, voice, instruments] = edit.addSeparated(tuned, song.id, parts).tracks
+    expect(voice.tune).toMatchObject({ key: 9, scale: 'minor', cents: 12, on: true })
+    expect(instruments.tune).toMatchObject({ key: 9, scale: 'minor', cents: 12, on: false })
+  })
+
   it('remembers which part is which', () => {
     const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), part: 'voice' }), { ...asset('x'), part: 'drums' as 'voice' })))
     const clips = [{ ...project.tracks[0].clips[0], id: 'v1', assetId: 'v', start: 20 }, { ...project.tracks[0].clips[0], id: 'x1', assetId: 'x', start: 30 }]

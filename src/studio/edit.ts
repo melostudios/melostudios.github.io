@@ -1,4 +1,5 @@
 import { beatSeconds, type Beat } from './beat'
+import type { Scale } from './tune'
 import {
   clipEnd, fitFades, limitBeats, MAX_BEAT_DURATION, MAX_BEATS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type SongPart, type Take, type Track,
@@ -232,6 +233,8 @@ export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets
     pan: song.pan,
     solo: song.solo,
     effects: song.effects,
+    // The key belongs to the song. Only a voice can be corrected.
+    tune: { ...song.tune, on: song.tune.on && part === 'voice' },
     clips: song.clips.flatMap((c) => {
       const found = parts.get(c.assetId)
       // Audio added meanwhile stays whole, with the instruments.
@@ -245,6 +248,11 @@ export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets
   const at = p.tracks.indexOf(song) + 1
   next = reorderTrack(reorderTrack(next, voice.id, at), instruments.id, at + 1)
   return updateTrack(next, trackId, { muted: true, solo: false })
+}
+
+/** Sets the key of the song: the one every voice is corrected to. */
+export function setKey(p: Project, { key, scale, cents = 0 }: { key: number; scale: Scale; cents?: number }): Project {
+  return { ...p, tracks: p.tracks.map((t) => ({ ...t, tune: { ...t.tune, key, scale, cents } })) }
 }
 
 /**

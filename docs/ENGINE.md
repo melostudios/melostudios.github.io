@@ -57,8 +57,9 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 
 - It is prepared in the background, about 3 seconds per minute of singing the first time, then almost at once. `state.tuning` is true meanwhile, and the track plays its previous version. Exports wait for it.
 - **Harmonies:** `edit.addHarmony(p, trackId, 2, 'High voice')` adds a track that sings a third above the lead, in its key. `tune.harmony` counts steps of the scale, up or down.
+- `await studio.findKey(trackId?)` finds the key of a track, or of the whole song, with its tuning. `edit.setKey(project, found)` applies it to every voice. Below a `confidence` of about 0.5, show the `alternatives` too.
 - It works on one voice at a time, not on chords or a full song.
-- Singers do not hear it while recording.
+- With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
 
 ## Separating a voice from a song
 
@@ -91,10 +92,20 @@ await studio.forgetFolder()      // back to the browser's storage
 `listProjects`, `openProject`, `createProject` and saving then use the folder. Each project is a readable subfolder:
 
 ```
-My song/My song.melo
-My song/audio/Lead voice 1b4e28ba-….wav
-My song/backup/previous.json
+Melo Studios.md                            settings of the app
+My song/
+  My song.melo                             the project (JSON)
+  My song.md                               a summary, for people
+  audio/Lead voice 1b4e28ba-….wav          the recordings, as they were
+  exports/My song.mp3                      finished mixes
+  backup/previous.json                     an earlier version of the project
 ```
+
+Everything is an open format, works without a network, and can be copied, synchronised or backed up like any folder.
+
+- **`Melo Studios.md`** holds lines such as `- Look: Wave`. `studio.saveSettings({ Look: 'Wave' })` changes them, and `state.settings` holds what was read. People can edit the file: check every value before using it. Lines we do not know are kept. Without a folder, settings stay in the browser. The microphone, its input and the output are remembered here by name, because identifiers change from one browser to the next: `openMicrophone()` without an argument finds them again.
+- **`My song.md`** is written at each save and never read. Once somebody changes it, it is theirs, and the summary goes to `My song - summary.md`.
+- **`exports`**: `studio.saveExport(file)` puts an export there without overwriting anything, and returns its path, or null without a folder.
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
@@ -123,6 +134,9 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
+| `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
+| `live-tune.worklet.js` | Pitch correction heard while singing |
+| `notes.ts` | The Markdown files of the folder: settings, and project summaries |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |
 | `presets.ts` | Voice presets |
