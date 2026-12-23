@@ -34,8 +34,8 @@ export default {
   'Your email, only if you want an answer': 'Ton e-mail, seulement si tu veux une réponse',
   'Sent with your message: version {version}, {browser}. Nothing from your songs.':
     'Envoyé avec ton message : version {version}, {browser}. Rien de tes morceaux.',
-  'Messages go through Formspree, in the United States, which may keep them. Your address is only used to answer you.':
-    'Les messages passent par Formspree, aux États-Unis, qui peut les conserver. Ton adresse ne sert qu’à te répondre.',
+  'Sent via Formspree (United States). Your address is only used to reply.':
+    'Envoyé via Formspree (États-Unis). Ton adresse sert seulement à te répondre.',
   'The message could not be sent. Your text is still here: try again, or copy it for later.':
     'Le message n’est pas parti. Ton texte est toujours là : réessaie, ou copie-le pour plus tard.',
   'Thank you, your message is sent.': 'Merci, ton message est envoyé.',
@@ -70,6 +70,8 @@ export default {
   'Start from anything.': 'Pars de ce que tu veux.',
   'A beat, a free track from the library, or a song you love: take its voice out and sing over it, with the lyrics on screen. Hum a melody, and it becomes notes.':
     'Un beat, un titre libre de la bibliothèque, ou un morceau que tu aimes : retire la voix et chante dessus, paroles à l’écran. Fredonne une mélodie, elle devient des notes.',
+  'Melo Studios generates no music, no voice and no lyrics. One optional tool uses AI, on your device.':
+    'Melo Studios ne génère ni musique, ni voix, ni paroles. Un seul outil facultatif utilise l’IA, sur ton appareil.',
   'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Ta musique reste chez toi.',
   'Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.':
     'Tout se passe sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
