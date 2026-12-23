@@ -1,10 +1,12 @@
-// Switches the interface between English and French, in a real Chrome.
+// Switches the interface between English and French, in a real Chrome, then opens every screen
+// in both languages and at three widths to check that no text is cut off.
 // Requires: Chrome (CHROME_PATH) and a prior `npm run build`.
+import { readdirSync, readFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 import { withMusicFolder } from './music-folder.mjs'
 
-const server = await preview({ preview: { port: 4188, strictPort: true } })
+const server = await preview({ preview: { port: 4189, strictPort: true } })
 const open = (language) => puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', `--accept-lang=${language}`],
 })
@@ -13,14 +15,75 @@ const check = (ok, message) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${message}`)
   if (!ok) failed = true
 }
+const TOUR = {
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste'] },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track'] },
+}
+/** Words that are the same in French, and names that are not translated. */
+const SAME = [
+  'Melo Studios', 'Minimal', 'Clips', 'Wave', 'Reel', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
+  'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
+  ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
+].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
+SAME.push(/^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
+/** Runs in the page: everything that can be read, or heard with a screen reader, except the names of projects. */
+function readTexts() {
+  const texts = []
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!node.parentElement.closest('.project b')) texts.push(node.data)
+    }
+    else for (const name of ['title', 'aria-label', 'placeholder', 'aria-valuetext', 'alt']) texts.push(node.getAttribute(name) ?? '')
+  }
+  return texts.map((text) => text.trim()).filter((text) => /\p{L}{3}/u.test(text))
+}
+/** Runs in the page. Names typed by people may be shortened; the words of the interface may not. */
+function cutTexts() {
+  const cut = []
+  const walker = document.createTreeWalker(document.querySelector('dialog') ?? document.body, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  while (walker.nextNode()) {
+    const text = walker.currentNode.data.trim()
+    const parent = walker.currentNode.parentElement
+    if (!text || parent.closest('.track-name, .project-name, .saving, .toast, select, svg') || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    range.selectNodeContents(walker.currentNode)
+    const words = range.getBoundingClientRect()
+    if (!words.width) continue
+    for (let box = parent; box && box !== document.body; box = box.parentElement) {
+      const style = getComputedStyle(box)
+      const outer = box.getBoundingClientRect()
+      // What scrolls can be reached. A button must hold its own label, without touching its edges.
+      if (/auto|scroll/.test(style.overflowX)) break
+      const spare = box.tagName === 'BUTTON' ? Math.min(3, parseFloat(style.paddingLeft)) : -1
+      if ((box.tagName === 'BUTTON' || /hidden|clip/.test(style.overflowX)) && (words.left < outer.left + spare || words.right > outer.right - spare)) {
+        cut.push(text)
+        break
+      }
+      if (box.parentElement === document.body && (words.left < -1 || words.right > innerWidth + 1)) cut.push(text)
+    }
+  }
+  // A menu cuts its own text, before the arrow. The names of microphones are as long as they are.
+  const pen = document.createElement('canvas').getContext('2d')
+  for (const menu of (document.querySelector('dialog') ?? document.body).querySelectorAll('select')) {
+    const text = menu.selectedOptions[0]?.text ?? ''
+    const style = getComputedStyle(menu)
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const room = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 16
+    if (menu.clientWidth && !menu.closest('.in-out') && pen.measureText(text).width > room) cut.push(text)
+  }
+  return [...new Set(cut)]
+}
 let browser = await open('fr-CH,fr')
 try {
   let page = await browser.newPage()
   await withMusicFolder(page)
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
+  page.on('dialog', (d) => d.accept()) // Leaving while a change is being saved asks first.
   await page.setViewport({ width: 1280, height: 800 })
   const visit = async () => {
-    await page.goto('http://localhost:4188/')
+    await page.goto('http://localhost:4189/')
     await page.waitForSelector('.home .language')
   }
   const text = (selector) => page.$eval(selector, (n) => n.innerText)
@@ -29,6 +92,29 @@ try {
   /** Changes to this language with the one visible switch. */
   const press = async (code) => {
     if ((await page.$eval('html', (n) => n.lang)) !== code) await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
+  }
+  const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} and not(@disabled)])`, { timeout: 10000 })).click()
+  const command = async (name) => {
+    await page.keyboard.down('Control')
+    await page.keyboard.press('k')
+    await page.keyboard.up('Control')
+    await page.waitForSelector('dialog .search')
+    await page.type('.search', name)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => !document.querySelector('dialog .search'))
+  }
+  /** Looks for text wider or taller than its box, or that leaves the window. */
+  const seen = { FRA: [], ENG: [] }
+  const fits = async (where) => {
+    seen[where.slice(0, 3)].push([where, await page.evaluate(readTexts)])
+    for (const width of [1280, 1024, 390]) {
+      await page.setViewport({ width, height: 800 })
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      const cut = await page.evaluate(cutTexts)
+      check(!cut.length, `${where}, ${width} pixels wide: ${cut.length ? cut.join(' | ') : 'every text fits'}`)
+      if (cut.length) await shot(`cut-${where.replace(/\W+/g, '-')}-${width}`)
+    }
+    await page.setViewport({ width: 1280, height: 800 })
   }
 
   await visit()
@@ -44,13 +130,78 @@ try {
   await page.waitForSelector('.top-bar')
   await press('fr')
   check((await page.$eval('html', (n) => n.lang)) === 'fr', 'the switch is also in the studio')
+  check(await sees('Par quoi veux-tu commencer'), 'and changes the studio at once')
+  await page.keyboard.down('Control')
+  await page.keyboard.press('k')
+  await page.keyboard.up('Control')
+  await page.waitForSelector('dialog .search')
+  await page.type('.search', 'ajouter une piste')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.track-header')
+  check((await text('.track-header .track-name')) === 'Voix', 'commands and new tracks are in French')
+  await page.click('.adjust')
   await shot('studio-fr')
+  const pages = await page.$$('#channel .segments button')
+  await pages[2].click()
+  await shot('tune-fr')
+  await page.click('.actions .icon-button:nth-of-type(3)')
+  await page.waitForSelector('dialog')
+  await shot('audio-fr')
+  await page.keyboard.press('Escape')
   await page.setViewport({ width: 390, height: 800 })
   check(await page.$$eval('.top-bar .wide-only', (all) => all.every((n) => !n.offsetWidth)), 'on a phone, it moves to the menu')
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the studio fits a phone')
   await page.click('.menu .icon-button')
   check(await page.$eval('.menu-panel .language', (n) => n.offsetWidth > 0 && n.textContent === 'English'), 'and stays easy to find')
   await shot('phone-fr')
+  await page.keyboard.press('Escape')
+
+  for (const [code, words] of Object.entries(TOUR)) {
+    await page.setViewport({ width: 1280, height: 800 })
+    await visit()
+    await press(code === 'FRA' ? 'fr' : 'en')
+    await fits(`${code}, first page`)
+    await click(words.create)
+    await page.waitForSelector('.empty')
+    await fits(`${code}, empty project`)
+    await click(words.beat)
+    await page.waitForSelector('.beat .step')
+    await fits(`${code}, beat machine`)
+    await command(words.instrument)
+    await page.waitForSelector('.notes .sheet')
+    await fits(`${code}, notes of an instrument`)
+    await command(words.track)
+    for (const tab of words.tabs) {
+      await click(tab)
+      await fits(`${code}, ${tab}`)
+    }
+    for (const view of words.views) {
+      await click(view)
+      await fits(`${code}, ${view}`)
+    }
+    await page.click('.menu .icon-button[aria-expanded], .top-bar .menu .icon-button')
+    await fits(`${code}, menu`)
+    await page.keyboard.press('Escape')
+    for (const name of words.dialogs) {
+      await command(name)
+      await page.waitForSelector('dialog h2')
+      await fits(`${code}, ${name}`)
+      if (await page.$('dialog option[value=excerpt]')) {
+        await page.select('dialog select:has([value=excerpt])', 'excerpt')
+        await fits(`${code}, ${name}, excerpt`)
+      }
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('dialog'))
+    }
+  }
+  // The same screens, one by one: a text that did not change was not translated.
+  seen.FRA.forEach(([where, texts], i) => {
+    const english = new Set(seen.ENG[i][1])
+    const left = [...new Set(texts)].filter((text) => english.has(text) && !SAME.some((same) => same.test(text)))
+    // Only a warning while several screens are being written at the same time. It becomes a failure once they are in.
+    if (left.length) console.log(`WARN ${where}: still in English: ${left.join(' | ')}`)
+    else check(true, `${where}: nothing left in English`)
+  })
   await browser.close()
 
   browser = await open('de-CH,de')

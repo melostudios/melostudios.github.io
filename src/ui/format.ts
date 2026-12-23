@@ -1,11 +1,12 @@
-import { locale } from '../i18n'
+import { locale, t } from '../i18n'
 
 /** Conversions between what the engine stores (seconds, linear gain) and what people read. */
 
 const APPLE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
 /** Shortcuts are written for a Mac in the code, and shown for the computer in use. */
 export const shortcut = (keys: string, apple = APPLE) =>
-  apple ? keys : keys.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+').replace('⌫', 'Delete')
+  keys === 'Space' ? t('Space|key') : keys === 'Home' ? t('Home|key') :
+  apple ? keys : keys.replace('⇧⌘', t('Ctrl+Shift+')).replace('⌘', 'Ctrl+').replace('⌫', t('Delete|key'))
 
 export const MIN_DB = -48
 export const MAX_DB = 6
@@ -29,7 +30,7 @@ export function formatDb(gain: number): string {
 
 export function formatPan(pan: number): string {
   const amount = Math.round(Math.abs(pan) * 100)
-  return amount === 0 ? 'Center' : `${amount} % ${pan < 0 ? 'left' : 'right'}`
+  return amount === 0 ? t('Center') : pan < 0 ? t('{n} % left', { n: amount }) : t('{n} % right', { n: amount })
 }
 
 export function formatTime(seconds: number): string {

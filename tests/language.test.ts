@@ -21,7 +21,7 @@ describe('language', () => {
     expect(getLanguage()).toBe('fr')
     expect(t('Delete {name}', { name: 'Demo' })).toBe('Supprimer Demo')
     // The signs French sets apart stay on the same line. Names are left as typed.
-    expect(t('Where do you want to keep your music?')).toBe('Où veux-tu garder ta musique\u00a0?')
+    expect(t('How do you want to start?')).toBe('Par quoi veux-tu commencer\u00a0?')
     expect(t('Delete {name}', { name: 'Why ? {name}' })).toBe('Supprimer Why ? {name}')
   })
   it('shows the English text when a translation is missing, without its note', () => {
@@ -49,6 +49,11 @@ describe('messages of the engine', () => {
   })
 })
 
+// Only a warning while several screens are being written at the same time. It becomes a failure once they are in.
+const warn = (what: string, texts: string[]) => {
+  if (texts.length) console.warn(`${what}:\n${texts.map((text) => `  ${text}`).join('\n')}`)
+}
+
 describe.each(languages)('translations: %s', (language) => {
   const entries = Object.entries(translations).filter(([path]) => path.includes(`/i18n/${language}/`)).flatMap(([, words]) => Object.entries(words))
 
@@ -67,12 +72,22 @@ describe.each(languages)('translations: %s', (language) => {
     const used = sources.flatMap(([path, code]) => {
       const shown = [...code.matchAll(/\b(?:t|mark)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/gs)].map((m) => m[2])
       // The engine does not translate: its errors and problems are translated when they are shown.
-      const said = [...code.matchAll(/(?:Error\(|problem: )\s*(['"`])([^$\n]*?)\1/g)].map((m) => m[2])
+      const said = [...code.matchAll(/(?:Error\(|problem: )\s*(['"`])([^$\n]+?)\1/g)].map((m) => m[2])
       return [...shown, ...said].map((text) => ({ path, text: text.replace(/\\(['"`])/g, '$1') }))
     })
     expect(used.length).toBeGreaterThan(20)
-    const missing = used.filter(({ text }) => !known.has(text))
-    // Not a failure: the English text is shown, and somebody else may speak the language.
-    if (missing.length) console.warn(`No "${language}" translation yet:\n${missing.map(({ path, text }) => `  ${path}: ${text}`).join('\n')}`)
+    const missing = used.filter(({ text }) => !known.has(text)).map(({ path, text }) => `${path}: ${text}`)
+    warn(`No "${language}" translation yet, add them to src/i18n/${language}/`, missing)
   })
+})
+
+it('list the texts of the interface that are written without t()', () => {
+  const bare = sources.filter(([path]) => path.endsWith('.tsx')).flatMap(([path, code]) => [
+    // Text between two tags, and the attributes that people see or hear.
+    ...code.matchAll(/<\/?[a-zA-Z][^<>]*(?<!=)>\s*([^<>{}()=;]*[a-z]{2}[^<>{}()=;]*?)\s*(?=[<{])/g),
+    ...code.matchAll(/(?<!=)>\s*([^<>{}()=;]*[a-z]{2}[^<>{}()=;]*?)\s*(?=<\/)/g),
+    ...code.matchAll(/\b(?:label|title|placeholder|alt|aria-label|aria-valuetext)="([^"]+)"/g),
+    ...code.matchAll(/\bnotify\(\s*['"`]([^'"`$][^'"`]*)/g),
+  ].map(([, text]) => `${path}: ${text}`)).filter((text) => !/: (?:Melo Studios|BPM)$/.test(text))
+  warn('Written without t()', bare)
 })
