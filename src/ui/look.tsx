@@ -1,10 +1,15 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ICON_STYLES, type IconStyle } from './icons'
 
 export type Theme = 'dark' | 'light'
+/** What the artist chose. "system" follows the computer, also when it changes during the day. */
+export type Mode = 'system' | Theme
+export const MODES: Mode[] = ['light', 'dark', 'system']
 export type LookName = 'minimal' | 'clips' | 'wave' | 'reel'
 export interface Appearance {
   look: LookName
+  mode: Mode
+  /** The mode on the screen, once the computer has been asked. */
   theme: Theme
   icons: IconStyle
 }
@@ -35,42 +40,41 @@ export const LOOKS: Record<LookName, { label: string; dark: string[]; light: str
 
 const KEY = 'melo:appearance'
 
-export function loadAppearance(): Appearance {
-  const theme: Theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+const night = globalThis.matchMedia?.('(prefers-color-scheme: dark)')
+const subscribe = (listener: () => void) => {
+  night?.addEventListener('change', listener)
+  return () => night?.removeEventListener('change', listener)
+}
+
+type Settings = Omit<Appearance, 'theme'>
+
+function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (saved && Object.hasOwn(LOOKS, saved.look) && (saved.theme === 'dark' || saved.theme === 'light') && Object.hasOwn(ICON_STYLES, saved.icons)) return saved
+    // Before modes existed, the theme was saved without having been chosen.
+    if (saved && Object.hasOwn(LOOKS, saved.look) && Object.hasOwn(ICON_STYLES, saved.icons)) {
+      return { look: saved.look, icons: saved.icons, mode: MODES.includes(saved.mode) ? saved.mode : 'light' }
+    }
   } catch {
     // Private browsing or damaged value: use the default.
   }
-  return { look: 'minimal', theme, icons: 'solid' }
+  return { look: 'minimal', icons: 'solid', mode: 'light' }
 }
 
-export function saveAppearance(appearance: Appearance) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(appearance))
-  } catch {
-    // Private browsing: the choice lasts until the page closes.
-  }
-}
-
-const HOME_KEY = 'melo:home-theme'
-
-/** The home page is white until somebody turns the night on there. The studio keeps its own look. */
-export function loadHomeTheme(): Theme {
-  try {
-    return localStorage.getItem(HOME_KEY) === 'dark' ? 'dark' : 'light'
-  } catch {
-    return 'light'
-  }
-}
-
-export function saveHomeTheme(theme: Theme) {
-  try {
-    localStorage.setItem(HOME_KEY, theme)
-  } catch {
-    // Same as above.
-  }
+/** The look and the mode, shared by the first screen and the studio, and kept for the next visit. */
+export function useAppearance(): [Appearance, (appearance: Settings) => void] {
+  const [settings, setSettings] = useState(loadSettings)
+  const { look, icons, mode } = settings
+  const system: Theme = useSyncExternalStore(subscribe, () => night?.matches ?? false) ? 'dark' : 'light'
+  const theme = mode === 'system' ? system : mode
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ look, icons, mode }))
+    } catch {
+      // Private browsing: the choice lasts until the page closes.
+    }
+  }, [look, icons, mode])
+  return [useMemo(() => ({ look, icons, mode, theme }), [look, icons, mode, theme]), setSettings]
 }
 
 export function showAppearance({ look, theme }: Pick<Appearance, 'look' | 'theme'>, screen: 'home' | 'studio') {
@@ -79,7 +83,7 @@ export function showAppearance({ look, theme }: Pick<Appearance, 'look' | 'theme
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', color)
 }
 
-export function trackColor({ look, theme }: Appearance, color: number): string {
+export function trackColor({ look, theme }: Pick<Appearance, 'look' | 'theme'>, color: number): string {
   const colors = LOOKS[look][theme]
   return colors[color % colors.length]
 }

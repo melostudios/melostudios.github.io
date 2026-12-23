@@ -1,6 +1,5 @@
 /** The first screen. */
 export default {
-  'Language': 'Langue',
   'The studio could not start': 'Le studio n’a pas pu démarrer',
   'Use a recent version of Chrome or Edge, and check that the browser may store data for this site.':
     'Utilise une version récente de Chrome ou d’Edge, et vérifie que le navigateur peut enregistrer des données pour ce site.',
@@ -44,9 +43,11 @@ export default {
   'Made with ❤️ in Switzerland': 'Fait avec ❤️ en Suisse',
   'love': 'amour',
   'Settings': 'Réglages',
-  'Night mode': 'Mode nuit',
-  'Day': 'Jour',
-  'Night': 'Nuit',
+  'Display: {mode}': 'Affichage : {mode}',
+  '{label}. Click for: {next}': '{label}. Clique pour : {next}',
+  'Same as the computer': 'comme l’ordinateur',
+  'Day': 'jour',
+  'Night': 'nuit',
   'A music studio nobody can take away.': 'Un studio que personne ne peut te reprendre.',
   'Record your voice, mix and export, right in your browser. Free and open source.':
     'Enregistre ta voix, mixe et exporte, directement dans ton navigateur. Gratuit et open source.',
