@@ -11,8 +11,8 @@ import { ENGLISH_FILE, JAPANESE_FILES } from './src/lyrics/files.ts'
 const FEEDBACK_FORM = 'https://formspree.io/f/xeakpvwv'
 
 /**
- * The studio only talks to its own site, and the browser enforces it. The two exceptions answer to a click: that form,
- * and the lyrics search, which sends a title and an artist (src/lyrics/find.ts).
+ * The studio only talks to its own site, and the browser enforces it. The two exceptions wait for somebody
+ * to ask: the lyrics search, which sends a title and an artist (src/lyrics/find.ts), and that form.
  */
 const POLICY = [
   "default-src 'self'",
@@ -21,7 +21,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  `connect-src 'self' blob: data: https://lrclib.net ${new URL(FEEDBACK_FORM).origin}`,
+  `connect-src 'self' blob: data: https://lrclib.net ${FEEDBACK_FORM}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
