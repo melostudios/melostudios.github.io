@@ -56,6 +56,25 @@ export function applyAppearance(appearance: Appearance) {
   }
 }
 
+const THEMES: Record<Theme, string> = { light: 'Day', dark: 'Night' }
+
+/** The appearance in words, for the settings file of the working folder. */
+export const appearanceSettings = ({ look, theme, icons }: Appearance): Record<string, string> =>
+  ({ 'Day or night': THEMES[theme], Look: LOOKS[look].label, 'Track icons': ICON_STYLES[icons] })
+
+/** Reads the words back. The file may have been changed by hand: what makes no sense keeps its current value. */
+export function readAppearance(settings: Record<string, string>, current: Appearance): Appearance {
+  const find = <T extends string>(names: Record<T, string>, written: string | undefined, otherwise: T): T =>
+    (Object.keys(names) as T[]).find((k) => names[k].toLowerCase() === written?.trim().toLowerCase()) ?? otherwise
+  const looks = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.label])) as Record<LookName, string>
+  const next: Appearance = {
+    theme: find(THEMES, settings['Day or night'], current.theme),
+    look: find(looks, settings.Look, current.look),
+    icons: find(ICON_STYLES, settings['Track icons'], current.icons),
+  }
+  return next.theme === current.theme && next.look === current.look && next.icons === current.icons ? current : next
+}
+
 export function trackColor({ look, theme }: Appearance, color: number): string {
   const colors = LOOKS[look][theme]
   return colors[color % colors.length]

@@ -8,13 +8,15 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
+import { SCALES } from './tune'
+import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
 import { listenForKey, toMono } from './listen'
 
@@ -77,6 +79,10 @@ export interface UnsavedTake {
   duration: number
 }
 
+/** Average delay added by the live pitch correction: half a vibration of the voice, 1.5 to 5 ms. */
+const LIVE_TUNE_MS = 3
+const tunesLive = ({ tune }: Track) => tune.on && tune.amount > 0
+
 export interface AudioDevice {
   id: string
   name: string
@@ -117,6 +123,7 @@ export class Studio {
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
+  private liveTune: AudioWorkletNode | null = null
   private readonly transport: Transport
   private readonly tuner: Tuner
   /** What the sound of each beat or part was computed from. */
@@ -278,6 +285,8 @@ export class Studio {
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
       const changed = this.preparePatterns(project)
       this.mixer.update(project)
+      const heard = (p: Project) => p.tracks.find((t) => t.id === this.current.monitoringTrackId)?.tune
+      if (heard(project) !== heard(this.current.project)) this.connectMonitor(this.current.monitoringTrackId)
       this.tuner.prepare(project)
       this.transport.update(project)
       for (const { id, clips } of project.tracks) if (clips.some((c) => changed.has(c.assetId))) this.transport.refresh(id)
@@ -408,6 +417,7 @@ export class Studio {
     this.refuseWhileRecording()
     this.closeMicrophone()
     await this.wake()
+    await this.ctx.audioWorklet.addModule(liveTuneUrl)
     const mic = await Microphone.open(this.ctx, deviceId)
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
@@ -423,6 +433,7 @@ export class Studio {
   closeMicrophone() {
     this.mic?.close()
     this.mic = null
+    this.liveTune?.disconnect()
     this.monitor = null
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
@@ -493,16 +504,36 @@ export class Studio {
    * often noticeable (see `monitoringDelayMs`): offer it as an option, and only with headphones.
    */
   setMonitoring(trackId: string | null) {
+    this.requireMic()
+    this.connectMonitor(trackId)
+    this.set({ monitoringTrackId: trackId })
+  }
+
+  /** With pitch correction on, the singer hears a live version of it. The recording stays untouched. */
+  private connectMonitor(trackId: string | null) {
     const { source } = this.requireMic()
     if (this.monitor) source.disconnect(this.monitor)
-    this.monitor = trackId === null ? null : this.mixer.input(trackId)
-    if (this.monitor) source.connect(this.monitor)
-    this.set({ monitoringTrackId: trackId })
+    this.liveTune?.disconnect()
+    this.monitor = null
+    if (trackId === null) return
+    const track = this.project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const input = this.mixer.input(trackId)
+    if (tunesLive(track)) {
+      this.liveTune ??= new AudioWorkletNode(this.ctx, 'melo-live-tune', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] })
+      const { key, scale, amount, speedMs, cents } = track.tune
+      this.liveTune.port.postMessage({ notes: SCALES[scale].map((n) => (n + key) % 12), amount, speedMs, cents })
+      this.liveTune.connect(input)
+      this.monitor = this.liveTune
+    } else this.monitor = input
+    source.connect(this.monitor)
   }
 
   /** What singers would hear between their voice and its return in the headphones. */
   get monitoringDelayMs(): number | null {
-    return this.mic && this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate
+    if (!this.mic) return null
+    const tuned = this.monitor !== null && this.monitor === this.liveTune
+    return this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate + (tuned ? LIVE_TUNE_MS : 0)
   }
 
   private latencyMs(mic: Microphone): number {

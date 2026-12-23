@@ -124,6 +124,7 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   const current = inputs.find((d) => d.name === microphone)
   const systemOutput = outputs.find((d) => d.id === 'default')
   const delay = studio.monitoringDelayMs
+  const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
   return (
     <Dialog title="Audio" onClose={onClose}>
       <h2>Audio</h2>
@@ -184,7 +185,7 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
               <b>Hear yourself with effects</b>
               <p className="quiet">
                 Headphones only. {delay !== null && `Your voice comes back about ${Math.round(delay)} ms late. `}
-                If your microphone has a direct monitor button, prefer it.
+                {tuned ? 'It is corrected to the key as you sing. For that, turn off direct monitoring on your microphone.' : 'If your microphone has a direct monitor button, prefer it.'}
               </p>
             </div>
             <Switch

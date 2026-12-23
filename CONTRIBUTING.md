@@ -1,6 +1,6 @@
 # Contributing to Melo Studios
 
-Musicians, testers, designers, translators and developers are all welcome. Please write issues and pull requests in English.
+Musicians, testers, designers, translators and developers are all welcome. Please write issues and pull requests in English, and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Original work only
 
@@ -21,7 +21,8 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 1. Pick an issue and say that you are taking it.
 2. Create a branch from `main`.
 3. Check that `npm test` and `npm run build` pass.
-4. Open a short pull request that covers a single topic.
+4. If musicians will notice the change, add a line to `CHANGELOG.md`.
+5. Open a short pull request that covers a single topic.
 
 Code, comments, commit messages and the interface are in English.
 
