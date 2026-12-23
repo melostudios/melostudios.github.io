@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
-import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, type Note, type Part } from '../studio/notes'
+import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, snapNotes, type Note, type Part } from '../studio/notes'
 import { barCount } from './Beat'
 import { arrowSteps, drag, Field, Switch } from './controls'
 import { noteName } from './format'
@@ -226,6 +226,12 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
             </select>
           </Field>
         </div>
+        <button
+          className="button small" disabled={!part.notes.length} title={t('Move every note to the nearest line of the grid')}
+          onClick={() => change((p) => snapNotes(p, grid))}
+        >
+          {t('Snap to grid')}
+        </button>
         <h3>{t('Write what I play')}<Switch
           label={t('Write what I play')} on={writing}
           onChange={(on) => {
