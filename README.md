@@ -91,7 +91,7 @@ Melo Studios is built so that nobody stands between you and your music.
 - **Your files stay with you.** Projects and recordings live on your device, in the folder you choose. There is no copy anywhere else.
 - **Open formats.** Recordings are ordinary audio files. A `.melo` file is an ordinary ZIP or JSON file that other software can read.
 - **No account and no tracker.** There is nothing to sign up for, and nobody measures what you do.
-- **The page talks only to its own site.** A security policy makes the browser block requests to any other site.
+- **The page talks only to its own site**, and to Formspree when you send a report with "Report a problem". A security policy makes the browser block requests to any other site.
 - **It cannot be taken away.** The code is open, and the built studio is a set of plain files: anyone can host it, or keep using it without a network.
 
 ## About

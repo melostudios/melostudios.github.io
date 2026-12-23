@@ -29,10 +29,25 @@ export default {
   'Source code': 'Code source',
   'Report a problem': 'Signaler un problème',
   'Beta': 'Bêta',
+  'What happened?': 'Que s’est-il passé ?',
+  'Write a few words first.': 'Écris d’abord quelques mots.',
+  'Your email, only if you want an answer': 'Ton e-mail, seulement si tu veux une réponse',
+  'Sent with your message: version {version}, {browser}. Nothing from your songs.':
+    'Envoyé avec ton message : version {version}, {browser}. Rien de tes morceaux.',
+  'Messages go through Formspree, in the United States, which may keep them. Your address is only used to answer you.':
+    'Les messages passent par Formspree, aux États-Unis, qui peut les conserver. Ton adresse ne sert qu’à te répondre.',
+  'The message could not be sent. Your text is still here: try again, or copy it for later.':
+    'Le message n’est pas parti. Ton texte est toujours là : réessaie, ou copie-le pour plus tard.',
+  'Thank you, your message is sent.': 'Merci, ton message est envoyé.',
+  'Try again': 'Réessayer',
+  'Copy': 'Copier',
+  'Copied': 'Copié',
+  'Send': 'Envoyer',
+  'Sending…': 'Envoi…',
+  'Close': 'Fermer',
   'About this version': 'À propos de cette version',
   'This is a beta version: some things may not work yet. Keep a copy of the songs that matter to you.':
     'C’est une version bêta : des défauts sont possibles. Garde une copie des morceaux qui comptent pour toi.',
-  'Design preview': 'Aperçu du design',
   'Licenses': 'Licences',
   'Melo Studios contributors': 'Les contributeurs de Melo Studios',
   'Made with ❤️ in Switzerland': 'Fait avec ❤️ en Suisse',

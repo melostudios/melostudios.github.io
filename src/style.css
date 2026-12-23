@@ -95,7 +95,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .beta::after { content: ''; position: absolute; inset: -12px -8px; }
 .beta:hover { color: var(--ink); }
 .beta-panel { position: fixed; inset: auto; width: 280px; margin: 0; padding: 16px; border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line-strong); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 1.45; }
-.beta-panel a { display: inline-block; margin-top: 10px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.beta-panel .link { margin-top: 10px; color: var(--ink); text-underline-offset: 3px; }
 .menu-panel .item { width: 100%; display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 10px; }
 .menu-panel .item:hover:not(:disabled) { background: var(--raised); }
 .menu-panel hr { border: 0; border-top: 1px solid var(--line-strong); margin: 8px 4px; }
@@ -322,6 +322,9 @@ dialog h2 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
 dialog h3 { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .field { display: grid; gap: 6px; }
 .field select, .field input { width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--raised); }
+.field textarea { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--raised); color: inherit; font: inherit; line-height: 1.45; resize: vertical; }
+.feedback { display: grid; gap: 14px; }
+.feedback .quiet { font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .in-out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .in-out > * { min-width: 0; }
 .with-button { align-items: center; display: grid; grid-template-columns: 1fr auto; gap: 8px; }

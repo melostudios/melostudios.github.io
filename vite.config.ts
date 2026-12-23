@@ -4,7 +4,10 @@ import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-/** The studio only ever talks to its own site, and the browser enforces it. */
+/** Receives what people write in "Report a problem". Its address is public, and only accepts messages. */
+const FEEDBACK_FORM = 'https://formspree.io/f/xeakpvwv'
+
+/** The studio only ever talks to its own site and to that form, and the browser enforces it. */
 const POLICY = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -12,7 +15,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "connect-src 'self' blob: data:",
+  `connect-src 'self' blob: data: ${new URL(FEEDBACK_FORM).origin}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -49,6 +52,10 @@ export default defineConfig({
   // Relative paths let the same build run from any folder, such as GitHub Pages.
   base: './',
   plugins: [react(), securityPolicy, offline],
+  define: {
+    __FEEDBACK_FORM__: JSON.stringify(FEEDBACK_FORM),
+    __VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
+  },
   // AudioWorklet modules must stay real files: inlined data: URLs are not accepted everywhere.
   build: { assetsInlineLimit: 0 },
   worker: { format: 'es' },

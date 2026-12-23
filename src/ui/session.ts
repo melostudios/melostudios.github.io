@@ -7,7 +7,7 @@ import type { Appearance } from './look'
 import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'add' | 'tempo' | 'track'
+export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'add' | 'tempo' | 'track'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {

@@ -31,6 +31,7 @@ jobs:
       - run: npm run build
       - run: node e2e/home.mjs
       - run: node e2e/home-layout.mjs
+      - run: node e2e/feedback.mjs
       - run: node e2e/interface.mjs
       - run: node e2e/stage.mjs
       - run: node e2e/visual.mjs

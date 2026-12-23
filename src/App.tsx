@@ -12,6 +12,7 @@ import { Channel } from './ui/Channel'
 import { IconButton, InputMeter, Segments } from './ui/controls'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
+import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
@@ -386,6 +387,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
+      {dialog === 'feedback' && <Feedback onClose={close} />}
     </SessionContext>
   )
 }
@@ -474,6 +476,7 @@ function Menu() {
           {item(t('Audio input and output'), '', () => setDialog('audio'))}
           {item(t('Tempo'), `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
           {item(t('All commands'), shortcut('⌘K'), () => setDialog('commands'))}
+          {item(t('Report a problem'), '', () => setDialog('feedback'))}
           <hr />
           <LanguageSwitch className="narrow-only" full />
           <ModeSwitch className="narrow-only" full mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
