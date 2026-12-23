@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import type { Track } from '../studio/model'
+import { t, translateMessage } from '../i18n'
 import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
 
@@ -95,14 +96,14 @@ export function remembered(key: string): string | undefined {
   }
 }
 
-/** Turns browser errors into something a musician can act on. */
+/** Turns errors of the browser or the engine into something a musician can act on, in their language. */
 export function explain(error: unknown): string {
   if (error instanceof DOMException) {
-    if (error.name === 'NotAllowedError') return 'Microphone access was denied. Allow it in your browser settings.'
-    if (error.name === 'NotFoundError') return 'No microphone found. Connect one, then try again.'
-    if (error.name === 'NotReadableError') return 'Another application is using this microphone. Close it, then try again.'
+    if (error.name === 'NotAllowedError') return t('Microphone access was denied. Allow it in your browser settings.')
+    if (error.name === 'NotFoundError') return t('No microphone found. Connect one, then try again.')
+    if (error.name === 'NotReadableError') return t('Another application is using this microphone. Close it, then try again.')
   }
-  return error instanceof Error ? error.message : String(error)
+  return translateMessage(error instanceof Error ? error.message : String(error))
 }
 
 export function saveFile(file: File) {
