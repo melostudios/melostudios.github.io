@@ -84,7 +84,7 @@ function closeness(wanted, found) {
 }
 
 const server = await preview({ preview: { port: 4188, strictPort: true } })
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--accept-lang=en'] })
 let failed = false
 const check = (ok, message) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${message}`)
@@ -177,9 +177,14 @@ try {
 
   await selectSong()
   await page.setOfflineMode(true)
-  await click('Separate voice')
+  await page.evaluate(() => [...document.querySelectorAll('.languages button')].find((b) => b.textContent === 'FRA').click())
+  await click('Séparer la voix')
+  await until(() => document.querySelector('.work')?.textContent.includes('Séparation de la voix'))
+  await page.screenshot({ path: `${SHOTS}/separation-french.png` })
   await until(() => document.querySelectorAll('.track-header').length === 4)
   check(true, 'it works again without a network')
+  check((await tracks()).slice(2).join() === 'Duet (voix),Duet (instruments)', `in French: ${(await tracks()).slice(2).join(', ')}`)
+  check(await page.$$eval('button', (all) => !all.some((b) => b.textContent === 'Séparer la voix')), 'a part cannot be separated again')
   check(!outside.length, `nothing leaves the site ${outside.join()}`)
 } catch (e) {
   check(false, e.message.split('\n')[0])

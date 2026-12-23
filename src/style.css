@@ -68,6 +68,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 /* Home */
 .home { max-width: 620px; min-height: 100%; margin: 0 auto; padding: 12vh 24px 32px; display: flex; flex-direction: column; gap: 28px; }
 .home header { display: flex; align-items: center; gap: 16px; }
+.home header .languages { margin-left: auto; }
 .home header .mark { width: 56px; height: 56px; }
 .home h1, .empty h1 { font: 600 30px/1.2 var(--display); letter-spacing: -0.02em; }
 .home h2 { font-size: 14px; font-weight: 500; color: var(--quiet); margin-bottom: 8px; }
@@ -338,6 +339,13 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .toast.shown { opacity: 1; transform: translate(-50%, 0); }
 
 /* Small screens */
+/* A setting, so quieter than the choice of view. */
+.languages { flex: none; font-size: 12px; }
+.languages button { padding: 5px 9px; letter-spacing: 0.03em; }
+.menu-panel .languages { margin-top: 8px; }
+.menu-panel .languages button { padding: 5px 14px; }
+@media (min-width: 721px) { .narrow-only { display: none; } }
+@media (max-width: 720px) { .wide-only { display: none; } }
 @media (max-width: 1000px) { .saving { display: none; } }
 @media (max-width: 720px) {
   .top-bar { grid-template-columns: 1fr auto; gap: 8px; }

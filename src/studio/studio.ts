@@ -8,7 +8,7 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { separate, type Separation } from './separation/separator'
@@ -735,7 +735,7 @@ export class Studio {
    * can be played and edited meanwhile, and the work pauses during a take. Resolves to the new tracks,
    * or to null if it was cancelled.
    */
-  async separateVoice(trackId: string): Promise<{ voice: string; instruments: string } | null> {
+  async separateVoice(trackId: string, name: edits.NamePart = edits.namePart): Promise<{ voice: string; instruments: string } | null> {
     this.refuseWhileRecording()
     if (this.separating) throw new Error('Another song is being separated. Wait for it to finish.')
     const source = this.project.tracks.find((t) => t.id === trackId)
@@ -767,17 +767,17 @@ export class Studio {
         const assets: edits.SeparatedAssets = new Map()
         for (const { id, parts } of done) {
           const original = this.project.assets[id]
-          const keep = async (part: 'voice' | 'instruments') => {
+          const keep = async (part: SongPart) => {
             const { buffer, file } = parts[part]
             // Whatever is known about the song, such as its author, is also true of its parts.
-            const asset: Asset = { ...original, id: newId(), name: `${original.name.slice(0, 180)} (${part})`, type: file.type }
+            const asset: Asset = { ...original, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, part }
             await this.projects.saveAudio(this.project, asset, file)
             this.buffers.set(asset.id, buffer)
             return asset
           }
           assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
         }
-        this.edit((p) => edits.addSeparated(p, trackId, assets))
+        this.edit((p) => edits.addSeparated(p, trackId, assets, name))
         const at = this.project.tracks.findIndex((t) => t.id === trackId)
         return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
       })

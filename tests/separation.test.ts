@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as edit from '../src/studio/edit'
-import { newProject, newTrack, type Asset } from '../src/studio/model'
+import { newProject, newTrack, parseProject, type Asset } from '../src/studio/model'
 import { addBlock, block, blockCount, resample, separateBlock } from '../src/studio/separation/dsp'
 
 const tone = (hz: number, rate: number, length: number, from = 0) =>
@@ -78,6 +78,14 @@ describe('a separated song in the project', () => {
   it('keeps audio added meanwhile with the instruments', () => {
     expect(next.tracks[1].clips).toHaveLength(1)
     expect(next.tracks[2].clips[1]).toMatchObject({ assetId: 'b', start: 8 })
+  })
+
+  it('remembers which part is which', () => {
+    const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), part: 'voice' }), { ...asset('x'), part: 'drums' as 'voice' })))
+    const clips = [{ ...project.tracks[0].clips[0], id: 'v1', assetId: 'v', start: 20 }, { ...project.tracks[0].clips[0], id: 'x1', assetId: 'x', start: 30 }]
+    saved.tracks[1].clips = clips
+    const read = parseProject(saved)
+    expect([read.assets.v.part, read.assets.x.part, read.assets.a.part]).toEqual(['voice', undefined, undefined])
   })
 
   it('says so when the song is gone', () => {

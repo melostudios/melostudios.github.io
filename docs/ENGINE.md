@@ -67,7 +67,7 @@ const made = await studio.separateVoice(trackId)   // { voice, instruments }, or
 studio.cancelSeparation()
 ```
 
-It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress. The song can be played and edited meanwhile; the work pauses during a take.
+It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.part` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
 
 - **Everything happens on the device.** The first use downloads about 24 MB, kept by the browser for later, network or not.
 - **Both parts together are exactly the original**, because the instruments are the song minus the voice.

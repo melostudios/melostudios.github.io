@@ -1,27 +1,31 @@
+import { t } from '../i18n'
+import type { NamePart } from '../studio/edit'
 import type { Track } from '../studio/model'
 import { useSession } from './session'
+
+const nameOf: NamePart = (name, part) => (part === 'voice' ? t('{name} (voice)', { name }) : t('{name} (instruments)', { name }))
 
 /** Offered on imported music: a beat, a voice recorded here or a part already separated has nothing to be separated from. */
 export function SeparateButton({ track }: { track: Track }) {
   const { studio, state, attempt, notify, select } = useSession()
-  const takes = new Set(track.takes.map((t) => t.assetId))
+  const takes = new Set(track.takes.map((k) => k.assetId))
   const whole = (assetId: string) => {
-    const { name, beat } = state.project.assets[assetId]
-    return !beat && !takes.has(assetId) && !/\((voice|instruments)\)$/.test(name)
+    const { part, beat } = state.project.assets[assetId]
+    return !part && !beat && !takes.has(assetId)
   }
   if (!track.clips.some((c) => whole(c.assetId))) return null
   return (
     <button
       className="button small" disabled={state.separation !== null || state.recordingTrackId !== null}
-      title="Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere."
+      title={t('Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere.')}
       onClick={() => attempt(async () => {
-        const made = await studio.separateVoice(track.id)
+        const made = await studio.separateVoice(track.id, nameOf)
         if (!made) return
         select(made.voice)
-        notify('The voice and the instruments are on two new tracks. The original is muted.')
+        notify(t('The voice and the instruments are on two new tracks. The original is muted.'))
       })}
     >
-      Separate voice
+      {t('Separate voice')}
     </button>
   )
 }
@@ -32,15 +36,16 @@ export function SeparationStatus() {
   const { separation, project } = state
   if (!separation) return null
   const { step, progress, trackId } = separation
-  const name = project.tracks.find((t) => t.id === trackId)?.name ?? 'your song'
-  const label = state.recordingTrackId ? 'Paused while you record'
-    : step === 'loading' ? 'Getting the separation tool, only the first time'
-    : `Separating the voice of “${name}”`
+  const name = project.tracks.find((k) => k.id === trackId)?.name
+  const label = state.recordingTrackId ? t('Paused while you record')
+    : step === 'loading' ? t('Getting the separation tool, only the first time')
+    : name === undefined ? t('Separating the voice')
+    : t('Separating the voice of “{name}”', { name })
   return (
     <div className="work" role="status" aria-live="off">
       <span>{label}</span>
       <progress aria-label={label} value={progress} max={1} />
-      <button className="button small" onClick={() => studio.cancelSeparation()}>Cancel</button>
+      <button className="button small" onClick={() => studio.cancelSeparation()}>{t('Cancel')}</button>
     </div>
   )
 }

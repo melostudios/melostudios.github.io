@@ -13,12 +13,16 @@ export const MAX_BEAT_DURATION = 15 * 60
 /** All the beats of a project together: one hour takes about 700 MB of memory. */
 export const MAX_BEATS_DURATION = 60 * 60
 
+export type SongPart = 'voice' | 'instruments'
+
 export interface Asset {
   id: string
   name: string
   /** MIME type of the stored file. */
   type: string
   duration: number
+  /** What was taken out of a song, if this is not a whole one. */
+  part?: SongPart
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
 }
@@ -220,6 +224,7 @@ export function parseProject(data: unknown): Project {
       name: text(a.name, 'Audio'),
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
       duration: number(a.duration, 0, MAX_DURATION, 0),
+      ...((a.part === 'voice' || a.part === 'instruments') && { part: a.part as SongPart }),
       ...(beat && { beat }),
     }
   }

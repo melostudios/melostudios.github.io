@@ -57,7 +57,7 @@ export async function separate(song: AudioBuffer, { signal, onProgress, turn }: 
         // Silence holds no voice.
         if (channels.some((c) => c.some((v) => v !== 0))) {
           const reply = await ask(worker, { channels, sampleRate }, channels.map((c) => c.buffer), signal)
-          if (!('voice' in reply)) throw new Error('error' in reply ? reply.error : 'Unexpected answer.')
+          if (!('voice' in reply)) throw broken(reply)
           reply.voice.forEach((part, c) => addBlock(voice.getChannelData(c), part, index, count, sampleRate))
         }
         onProgress('separating', ++done / count)
@@ -76,7 +76,7 @@ export async function separate(song: AudioBuffer, { signal, onProgress, turn }: 
     const encode = async (buffer: AudioBuffer, worker: Worker): Promise<Part> => {
       const channels = Array.from({ length: numberOfChannels }, (_, c) => buffer.getChannelData(c).slice())
       const reply = await ask(worker, { encode: channels, sampleRate }, channels.map((c) => c.buffer), signal)
-      if (!('file' in reply)) throw new Error('error' in reply ? reply.error : 'Unexpected answer.')
+      if (!('file' in reply)) throw broken(reply)
       return { buffer, file: reply.file }
     }
     // One after the other, to spare the memory.
@@ -145,13 +145,19 @@ async function start(files: Files, signal: AbortSignal): Promise<Worker[]> {
   try {
     const replies = await Promise.all(workers.map((w) => ask(w, { ...files }, [], signal)))
     const failed = replies.find((r) => 'error' in r)
-    if (failed) throw new Error(failed.error)
+    if (failed) throw broken(failed)
     return workers
   } catch (e) {
     workers.forEach((w) => w.terminate())
     signal.throwIfAborted()
     throw e
   }
+}
+
+/** The network rarely fails for another reason than memory. The exact one is only useful to a developer. */
+function broken(reply: SeparateReply): Error {
+  console.warn('Separation:', reply)
+  return new Error('This song could not be separated. Close other tabs to free some memory, then try again.')
 }
 
 function ask(worker: Worker, request: SeparateRequest, transfer: Transferable[], signal: AbortSignal): Promise<SeparateReply> {

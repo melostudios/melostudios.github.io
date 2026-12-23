@@ -1,7 +1,7 @@
 import { beatSeconds, type Beat } from './beat'
 import {
   clipEnd, fitFades, limitBeats, MAX_BEAT_DURATION, MAX_BEATS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration, usedAssets,
-  type Asset, type Clip, type Project, type Take, type Track,
+  type Asset, type Clip, type Project, type SongPart, type Take, type Track,
 } from './model'
 
 /** Every function returns a new project and leaves its input untouched, which makes undo trivial. */
@@ -212,18 +212,21 @@ export function removeTake(p: Project, trackId: string, takeId: string): Project
 
 /** What a song becomes once its voice is separated: two new assets for each original one. */
 export type SeparatedAssets = Map<string, { voice: Asset; instruments: Asset }>
+/** Names the parts of a song. The interface does it in the language of the artist. */
+export type NamePart = (song: string, part: SongPart) => string
+export const namePart: NamePart = (song, part) => `${song} (${part})`
 
 /**
  * Adds a track for the voice and one for the instruments under a track, which is muted. Played
  * together, they sound like the original.
  */
-export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets): Project {
+export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets, name = namePart): Project {
   const song = p.tracks.find((t) => t.id === trackId)
   if (!song) throw new Error('The track was deleted before its voice was separated.')
   let next = p
   for (const { voice, instruments } of parts.values()) next = addAsset(addAsset(next, voice), instruments)
-  const make = (part: 'voice' | 'instruments', color: number): Track => ({
-    ...newTrack(`${song.name.slice(0, 180)} (${part})`, color),
+  const make = (part: SongPart, color: number): Track => ({
+    ...newTrack(name(song.name.slice(0, 180), part), color),
     icon: part === 'voice' ? 'voice' : 'audio',
     gain: song.gain,
     pan: song.pan,
