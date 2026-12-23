@@ -21,15 +21,20 @@ export function appendPeaks(out: number[], samples: Float32Array) {
 }
 
 export function computePeaks(buffer: AudioBuffer): Peaks {
-  const pairs: number[] = []
-  appendPeaks(pairs, buffer.getChannelData(0))
-  const data = Float32Array.from(pairs)
-  if (buffer.numberOfChannels > 1) {
-    const other: number[] = []
-    appendPeaks(other, buffer.getChannelData(1))
-    for (let i = 0; i < data.length; i += 2) {
-      data[i] = Math.min(data[i], other[i])
-      data[i + 1] = Math.max(data[i + 1], other[i + 1])
+  const data = new Float32Array(2 * Math.ceil(buffer.length / SAMPLES_PER_PEAK))
+  for (let c = 0; c < Math.min(2, buffer.numberOfChannels); c++) {
+    const samples = buffer.getChannelData(c)
+    for (let at = 0, i = 0; at < samples.length; at += SAMPLES_PER_PEAK, i += 2) {
+      let min = data[i]
+      let max = data[i + 1]
+      const end = Math.min(samples.length, at + SAMPLES_PER_PEAK)
+      for (let j = at; j < end; j++) {
+        const v = samples[j]
+        if (v < min) min = v
+        else if (v > max) max = v
+      }
+      data[i] = min
+      data[i + 1] = max
     }
   }
   return { rate: buffer.sampleRate / SAMPLES_PER_PEAK, data }

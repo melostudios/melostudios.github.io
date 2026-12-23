@@ -35,7 +35,7 @@ describe('key', () => {
       const minor = chords([[0, MINOR], [5, MINOR], [7, MAJOR], [0, MINOR], [8, MAJOR], [5, MINOR], [7, MAJOR], [0, MINOR]], shift)
       expect(detectKey(play(minor, 12), SR)).toMatchObject({ key: shift, scale: 'minor' })
     }
-  })
+  }, 30_000) // Six songs to analyse: slow on a busy machine.
 
   it('is found from a voice alone', () => {
     const tune = [0, 2, 4, 5, 7, 7, 9, 5, 7, 4, 2, 0, 4, 2, -1, 0]

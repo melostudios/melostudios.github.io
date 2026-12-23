@@ -12,6 +12,7 @@ import { Channel } from './ui/Channel'
 import { IconButton, InputMeter, Segments } from './ui/controls'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
+import { Beta } from './ui/Beta'
 import { Home } from './ui/Home'
 import { Icon } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
@@ -419,6 +420,7 @@ function TopBar() {
         <span className="quiet saving" role="status">
           {saving === 'saving' ? t('Saving…') : saving === 'failed' ? t('Not saved') : folder ? t('Saved in {folder}', { folder }) : t('Saved in this browser')}
         </span>
+        <span className="wide-only"><Beta /></span>
       </div>
       <Segments<View> label={t('View')} value={view} onChange={setView} options={[['arrange', t('Arrange')], ['mix', t('Mix')], ['stage', t('Stage')]]} />
       <div className="actions">
@@ -452,8 +454,8 @@ function TransportBar() {
       <button ref={clock} className="clock" title={inBars ? t('Bars and beats. Click for time.') : t('Time. Click for bars and beats.')} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label={t('Loop')} shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label={t('Metronome')} shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />
-      <button className="tempo" aria-label={t('Tempo: {n} BPM', { n: project.tempo })} title={t('Tempo')} disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
-        {Math.round(project.tempo)}<small>BPM</small>
+      <button className="tempo" aria-label={t('Tempo: {n} BPM', { n: Math.round(project.tempo) })} title={t('Tempo')} disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
+        {Math.round(project.tempo)} <small>BPM</small>
       </button>
     </div>
   )

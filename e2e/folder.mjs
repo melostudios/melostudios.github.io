@@ -122,6 +122,8 @@ try {
     await s.flush()
     const before = await of('Untitled')
     await put(await music.getDirectoryHandle('Untitled'), 'chords.txt', 'Am F C G')
+    await put(await music.getDirectoryHandle('Untitled'), '.DS_Store', 'mac')
+    await put(await (await music.getDirectoryHandle('Untitled')).getDirectoryHandle('audio'), '.DS_Store', 'mac')
     const { id } = s.project
     const sound = await s.render()
     for (const name of ['M', 'My', 'My hit']) s.edit((p) => ({ ...p, name }), 'name')
@@ -129,6 +131,7 @@ try {
     await sleep(2600)
     const after = await of('My hit')
     const old = await of('Untitled')
+    const oldFolder = await music.getDirectoryHandle('Untitled').then(() => true, () => false)
     s.edit((p) => edit.addTrack(p)) // Still saved, in the new place.
     await s.flush()
     const small = await (await (await music.getDirectoryHandle('My hit')).getFileHandle('My hit.melo')).getFile()
@@ -150,13 +153,66 @@ try {
     FileSystemWritableFileStream.prototype.write = write
     const failed = { kept: await of('My hit'), partial: await of('Too big'), problem: s.state.problem }
     s.dismissProblem()
-    return { before, after, old, reopened, same, added, other, stranger, failed, id }
+    return { before, after, old, oldFolder, reopened, same, added, other, stranger, failed, id }
   })
   console.log(JSON.stringify(renamed, null, 1))
-  check(renamed.after.length === 5 && renamed.after.includes('My hit/My hit.md') && renamed.after.includes('My hit/My hit.melo') && renamed.after.includes('My hit/chords.txt') && !renamed.old.length, 'renaming a project renames its folder and file, and keeps everything in it')
+  check(renamed.after.length === 5 && renamed.after.includes('My hit/My hit.md') && renamed.after.includes('My hit/My hit.melo') && renamed.after.includes('My hit/chords.txt') && !renamed.old.length && !renamed.oldFolder, 'renaming a project renames its folder and file, and keeps everything in it')
   check(renamed.reopened === 'reopened' && renamed.same, 'the .melo file of a folder reopens the project')
   check(renamed.added === 'added' && renamed.other && renamed.stranger.includes('Choose the folder'), 'a complete .melo is added as a new project, and one without its audio explains itself')
   check(renamed.failed.kept.some((f) => f.endsWith('.wav')) && renamed.failed.kept.includes('My hit/My hit.melo') && !renamed.failed.partial.length && renamed.failed.problem.includes('previous name'), 'a renaming that fails loses nothing')
+
+  // The Finder hides its own files in folders, which then look empty.
+  const gone = await page.evaluate(async () => {
+    const s = window.studio
+    const music = await root('music')
+    const put = async (folder, name, data) => { const w = await (await folder.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close() }
+    const make = async (name) => {
+      await s.createProject(name)
+      await s.importFiles([wav('Kept.wav', pattern(1))])
+      await s.flush()
+      await s.importFiles([wav('Undone.wav', pattern(1, 2))])
+      await s.flush()
+      s.undo()
+      s.edit((p) => edit.removeTrack(p, p.tracks[0].id))
+      await s.flush()
+      const folder = await music.getDirectoryHandle(name)
+      await put(folder, '.DS_Store', 'mac')
+      for (const part of ['audio', 'backup', 'exports']) await put(await folder.getDirectoryHandle(part, { create: true }), '.DS_Store', 'mac')
+      return { folder, id: s.project.id }
+    }
+    const remove = async (id) => {
+      await s.createProject()
+      await s.deleteProject(id)
+      const { problem } = s.state
+      s.dismissProblem()
+      return problem
+    }
+    const first = await make('Swept')
+    const silent = await remove(first.id)
+    const swept = await music.getDirectoryHandle('Swept').then(() => false, () => true)
+    const second = await make('With a mix')
+    await s.saveExport(new File(['x'], 'With a mix.mp3'))
+    const said = await remove(second.id)
+    const left = (await tree(second.folder)).filter((f) => !f.includes('.DS_Store'))
+    // A copy of the project file made in the Finder, in the same folder.
+    await s.createProject('Song')
+    await s.importFiles([wav('Kept.wav', pattern(1))])
+    await s.flush()
+    const kept = s.project.tracks[0].clips[0].assetId
+    const third = { id: s.project.id, folder: await music.getDirectoryHandle('Song') }
+    await put(third.folder, 'Song v2.melo', await (await third.folder.getFileHandle('Song.melo')).getFile())
+    await s.importFiles([wav('Later.wav', pattern(1, 2))])
+    await s.flush()
+    await remove(third.id)
+    const copy = (await tree(third.folder)).map((f) => f.replace(kept, 'KEPT'))
+    await s.openProject(third.id)
+    const opened = { clips: s.project.tracks.length, problem: s.state.problem }
+    return { silent, swept, said, left, copy, opened }
+  })
+  console.log(JSON.stringify(gone, null, 1))
+  check(gone.swept && gone.silent === null, 'deleting a project removes its folder, even with the hidden files of the computer in it')
+  check(gone.copy.join() === 'Song v2.melo,audio/Kept KEPT.wav' && gone.opened.clips === 1 && !gone.opened.problem, 'a copy of the project file in the same folder keeps its recordings')
+  check(gone.left.join() === 'exports/With a mix.mp3' && gone.said.includes('"With a mix"') && gone.said.includes('"exports"'), 'a folder that holds a file of the artist stays, and the artist is told')
 
   const pages = await page.evaluate(async () => {
     const s = window.studio

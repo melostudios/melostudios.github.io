@@ -4,6 +4,8 @@ import { isAudible, type Project, type Track } from './model'
 
 const SMOOTHING = 0.015
 const REVERB_SECONDS = 2.2
+/** Time constant of the passage from one path to another, in seconds. */
+const SWITCH = 0.004
 
 /** How much later the mix comes out, in frames: the limiter must see peaks coming. */
 export const mixDelay = (sampleRate: number) => Math.round(0.0015 * sampleRate)
@@ -101,7 +103,7 @@ export class Mixer {
     const send = ctx.createGain()
     const meter = this.analyser()
 
-    input.connect(lowCut).connect(low).connect(mid).connect(high).connect(split)
+    input.connect(lowCut).connect(low).connect(mid).connect(high)
     split.connect(left, 0).connect(merge, 0, 0)
     split.connect(right, 1).connect(merge, 0, 1)
     merge.connect(fader).connect(this.bus)
@@ -229,44 +231,62 @@ export class Mixer {
 
   /**
    * Puts the dynamics between two nodes, only while they are needed: even idle, they take a third of
-   * the time of a track.
+   * the time of a track. The sound passes from one path to the other without a gap: cutting one and
+   * then connecting the other could leave a moment of silence between the two.
    */
   private insert(from: AudioNode, to: AudioNode) {
+    const { ctx } = this
+    const live = !(ctx instanceof OfflineAudioContext)
+    const direct = ctx.createGain()
+    const treated = ctx.createGain()
+    treated.gain.value = 0
+    from.connect(direct).connect(to)
+    treated.connect(to)
     let node: AudioWorkletNode | null = null
-    let ready = false
+    let ready = !live
     let wanted = false
     let through = false
+    let resting: ReturnType<typeof setTimeout> | undefined
     const route = () => {
       if (through === (wanted && ready)) return
       through = !through
-      from.disconnect()
-      if (through) from.connect(node!).connect(to)
-      else {
-        node!.disconnect()
-        from.connect(to)
+      clearTimeout(resting)
+      if (through) from.connect(node!)
+      if (!live) {
+        treated.gain.value = +through
+        direct.gain.value = +!through
+        return
       }
+      // Both gains always add up to one. A little ahead, so that they start together.
+      const at = ctx.currentTime + (ctx as AudioContext).baseLatency + 0.02
+      for (const [gain, value] of [[treated.gain, +through], [direct.gain, +!through]] as const) {
+        gain.cancelScheduledValues(at)
+        gain.setTargetAtTime(value, at, SWITCH)
+      }
+      if (!through) resting = setTimeout(() => from.disconnect(node!), 300)
     }
     return {
       set: (needed: boolean, values: Record<string, number>) => {
         wanted = needed
         if (needed && !node) {
           node = this.dynamics()
+          node.connect(treated)
           // Until its code runs, a new node is silent: live, keep the direct path for that moment.
-          if (this.ctx instanceof OfflineAudioContext) ready = true
-          else {
+          if (live) {
             node.port.onmessage = () => {
               ready = true
               route()
             }
           }
         }
-        if (node) for (const [name, value] of Object.entries(values)) node.parameters.get(name)!.value = value
+        // On its way out, it keeps its settings: the sound fades to the direct path.
+        if (node && needed) for (const [name, value] of Object.entries(values)) node.parameters.get(name)!.value = value
         route()
       },
       dispose: () => {
-        wanted = false
-        route()
+        clearTimeout(resting)
         if (node) node.port.onmessage = null
+        for (const n of [direct, treated, node]) n?.disconnect()
       },
     }
   }
