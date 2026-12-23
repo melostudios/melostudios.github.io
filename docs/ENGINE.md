@@ -124,7 +124,7 @@ Everything is an open format, works without a network, and can be copied, synchr
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
-- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat, or 3 when it has notes. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
+- `toStored(project)` writes the oldest format version able to read the project: 1, 2 when it has a beat, 3 when it has notes, or 5 when it has lyrics (4 is kept for credits, and refused until the code reads them). An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
 - `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
@@ -171,6 +171,27 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 - **The recorded latency is hidden, not deleted:** it sits before the clip `offset`.
 
 - **The microphone delay can grow by itself.** When audio arrives late, the browser inserts a short gap of pure zeros and stays late. The recorder recognises these gaps, removes them and updates the latency (`mic.slipped`).
+
+## Lyrics
+
+`project.lyrics` holds the words, the start of each line and the corrected pronunciations. `src/lyrics` does the work, without any interface:
+
+| File | Role |
+| --- | --- |
+| `lyrics.ts` | Data, validation, pasted text and LRC files, times |
+| `korean.ts` | Korean as it is really pronounced: linking, assimilation, hardening |
+| `japanese.ts` | Japanese, from the words and readings of the dictionary |
+| `english.ts` | English, from the CMU dictionary |
+| `european.ts`, `french.ts` | Spanish, Italian, German and French, by rules |
+| `sounds.ts` | How sounds and syllables are written for each reader |
+| `phonetics.ts`, `phonetics.worker.ts`, `pronounce.ts` | The whole song, in the background |
+| `find.ts` | Search for the lyrics of a released song |
+
+- **The reader matters.** 우 is written "u" for an English reader and "ou" for a French one. It is the language of the interface. To add a reader, extend `READERS`, the tables in `sounds.ts` and `korean.ts`, and `japanese.ts`.
+- **Automatic pronunciations are not saved**, only corrections are, for each reader. An improved rule therefore reaches existing projects.
+- **Dictionaries** (17 MB for Japanese, 1 MB for English) are published by the build, downloaded only for songs that need them, then kept on the device.
+- **Known limits:** the sung reading of a kanji may differ from the usual one, German compounds and French verbs in *-ent* are guessed, and other languages are written by hand.
+- **Never put the lyrics of an existing song in this repository**, tests included.
 
 ## Formats
 

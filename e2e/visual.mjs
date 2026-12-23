@@ -117,7 +117,7 @@ const close = async () => {
   await page.waitForFunction(() => !document.querySelector('dialog[open], .menu-panel'), { timeout: 5000 })
 }
 
-/** A song with a recording, a beat and an instrument. */
+/** A song with a recording, a beat, an instrument and lyrics. */
 async function compose() {
   await page.goto(`http://localhost:${PORT}/`)
   await click('New project')
@@ -144,6 +144,11 @@ async function compose() {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
   await page.waitForFunction(() => document.querySelectorAll('.clip canvas').length === 3)
+  await click('Lyrics')
+  await page.type('.lyrics textarea', '바다가 불러요\n같이 걸어요 along a road that is long enough to go to the next line')
+  await (await page.waitForSelector('.lyric-editor > .button')).click() // A real click: leaving the text saves it.
+  await page.waitForSelector('.lyric small')
+  await click('Close the lyrics')
   await page.waitForFunction(() => document.querySelector('.saving').textContent.startsWith('Saved'))
 }
 
@@ -204,6 +209,11 @@ try {
             await see('voice-tune')
           }
           await click('Close')
+        }
+        await click('Lyrics')
+        for (const tab of ['Sing', 'Words', 'Sounds', 'Timing']) {
+          await click(tab)
+          await see(`lyrics-${tab.toLowerCase()}`)
         }
         const unique = [...new Set(problems)]
         check(unique.length === 0, `${look}, ${time.toLowerCase()}, ${size}, ${language}${unique.map((p) => `\n       ${p}`).join('')}`)

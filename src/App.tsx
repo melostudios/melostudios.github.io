@@ -16,6 +16,7 @@ import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
+import { LyricsPanel } from './ui/Lyrics'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
@@ -115,6 +116,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
+  const [lyrics, showLyrics] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
@@ -378,7 +380,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           session.importFiles([...e.dataTransfer.files])
         }}
       >
-        <TopBar />
+        <TopBar lyrics={lyrics} showLyrics={showLyrics} />
         <SeparationStatus />
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
@@ -395,6 +397,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         )}
         <main className="workspace">
           {project.tracks.length === 0 ? <EmptyProject /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
+          {lyrics && <LyricsPanel onClose={() => showLyrics(false)} />}
           <TransportBar />
         </main>
         <Channel />
@@ -434,7 +437,7 @@ function EmptyProject() {
   )
 }
 
-function TopBar() {
+function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: boolean) => void }) {
   const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance, setAppearance } = useSession()
   const { project } = state
   const busy = state.recordingTrackId !== null
@@ -462,6 +465,7 @@ function TopBar() {
       <div className="actions">
         <IconButton icon="undo" label={t('Undo')} shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
         <IconButton icon="redo" label={t('Redo')} shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
+        <IconButton icon="lyrics" label={t('Lyrics')} pressed={lyrics} onClick={() => showLyrics(!lyrics)} />
         <IconButton icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
