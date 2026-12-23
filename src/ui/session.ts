@@ -40,7 +40,6 @@ export interface Session {
   notify: (message: string) => void
   /** Runs an action and shows its error, if any, instead of failing silently. */
   attempt: (work: () => unknown) => void
-  openMicrophone: (deviceId?: string) => Promise<void>
   record: () => void
   togglePlay: () => void
   addTrack: () => void
@@ -83,23 +82,6 @@ export function useFrame(callback: () => void) {
     }
     return () => void frameCallbacks.delete(run)
   }, [])
-}
-
-export const MICROPHONE_KEY = 'melo:microphone'
-export const OUTPUT_KEY = 'melo:output'
-
-/** Audio devices last until the next visit. The browser may refuse to store anything. */
-export function remember(key: string, id: string) {
-  try {
-    localStorage.setItem(key, id)
-  } catch { /* Asked again next time. */ }
-}
-export function remembered(key: string): string | undefined {
-  try {
-    return localStorage.getItem(key) || undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** Turns browser errors into something a musician can act on. */

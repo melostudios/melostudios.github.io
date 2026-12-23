@@ -112,11 +112,14 @@ try {
   await shot('beat-long')
 
   await page.waitForFunction(() => document.querySelector('.saving').textContent.startsWith('Saved'))
+  await page.evaluate(() => localStorage.setItem('melo:settings', JSON.stringify({ Look: 'wave', 'Day or night': 'Night', 'Track icons': 'nonsense' })))
   await page.reload()
   await (await page.waitForSelector('button.project')).click()
   await page.waitForSelector('.clip canvas')
   check((await count('.problem')) === 0, 'the project reopens without missing audio')
   check((await exported()).length === 8, 'and the beat still plays')
+  const { look, theme } = await page.evaluate(() => ({ ...document.documentElement.dataset }))
+  check(look === 'wave' && theme === 'dark', 'the settings written by hand are followed')
 } catch (e) {
   check(false, e.message)
 } finally {

@@ -7,7 +7,7 @@ import { clamp, dbToTravel, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
-import { explain, OUTPUT_KEY, remember, saveFile, useFrame, useSession } from './session'
+import { explain, saveFile, useFrame, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -48,8 +48,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setError('')
     try {
       const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
-      saveFile(file)
-      notify(`Exported ${file.name}`)
+      // A copy of the project is meant to go elsewhere. The rest belongs next to the song, when there is a folder.
+      const path = content === 'project' ? null : await studio.saveExport(file).catch(() => null)
+      if (!path) saveFile(file)
+      notify(path ? `Saved in ${path}` : `Exported ${file.name}`)
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -93,7 +95,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 const ms = (v: number) => `${v.toFixed(1)} ms`
 
 export function AudioDialog({ onClose }: { onClose: () => void }) {
-  const { studio, state, track, armedId, openMicrophone } = useSession()
+  const { studio, state, track, armedId } = useSession()
   const [working, setWorking] = useState('')
   const [message, setMessage] = useState('')
   const [verification, setVerification] = useState<Verification | null>(null)
@@ -116,8 +118,8 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
     }
     setWorking('')
   }
-  const open = (id?: string) => run('opening', async () => { setVerification(null); await openMicrophone(id) })
-  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id); remember(OUTPUT_KEY, id) })
+  const open = (id?: string) => run('opening', async () => { setVerification(null); await studio.openMicrophone(id) })
+  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id) })
   const findChannel = () =>
     run('listening', async () => {
       if (!(await studio.detectInputChannel())) setMessage('No input stood out. Check the gain on your interface, then sing a little louder.')

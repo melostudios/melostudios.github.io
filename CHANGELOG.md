@@ -29,5 +29,6 @@ First public version.
 
 - Volume, pan, mute, solo, and a stage where tracks are placed by hand.
 - Export of the mix, of a short excerpt, of every track, or of the whole project.
-- Projects saved in a folder of the computer, each with its `.melo` file, or in the browser.
+- Projects saved in a folder of the computer, each with its `.melo` file, recordings, exports and a readable summary, or in the browser.
+- Settings kept in the same folder, in a text file that anyone can read and change.
 - Works without a network after the first visit.

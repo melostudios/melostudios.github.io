@@ -13,10 +13,10 @@ import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, Track
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
-import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
+import { appearanceSettings, applyAppearance, loadAppearance, LOOKS, Mark, readAppearance, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
-import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
+import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
   const [studio, setStudio] = useState<Studio | null>(null)
@@ -26,6 +26,22 @@ export function App() {
   const [message, setMessage] = useState('')
 
   useEffect(() => applyAppearance(appearance), [appearance])
+  // The settings file of the folder has the last word: it may have been changed by hand, or on another computer.
+  useEffect(() => {
+    if (!studio) return
+    let last: object | null = null
+    const read = () => {
+      const { settings } = studio.state
+      if (settings !== last) setAppearance((current) => readAppearance(settings, current))
+      last = settings
+    }
+    read()
+    return studio.subscribe(read)
+  }, [studio])
+  const changeAppearance = useCallback((next: Appearance) => {
+    setAppearance(next)
+    studio?.saveSettings(appearanceSettings(next))
+  }, [studio])
   useEffect(() => {
     let opened: Studio | undefined
     let gone = false
@@ -63,7 +79,7 @@ export function App() {
       )}
       {studio && home && <Home studio={studio} appearance={appearance} onOpen={() => setHome(false)} notify={setMessage} />}
       {studio && !home && (
-        <Workspace studio={studio} appearance={appearance} setAppearance={setAppearance} notify={setMessage} goHome={goHome} />
+        <Workspace studio={studio} appearance={appearance} setAppearance={changeAppearance} notify={setMessage} goHome={goHome} />
       )}
       <div className={message ? 'toast shown' : 'toast'} role="status">{message}</div>
     </>
@@ -106,17 +122,6 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     const unlessRecording = <A extends unknown[]>(work: (...args: A) => void) => (...args: A) => {
       if (studio.state.recordingTrackId) notify('Stop recording first.')
       else work(...args)
-    }
-    const openMicrophone = async (deviceId?: string) => {
-      const wanted = deviceId ?? remembered(MICROPHONE_KEY)
-      try {
-        await studio.openMicrophone(wanted)
-      } catch (e) {
-        // The microphone used last time may be unplugged: fall back to the default one.
-        if (deviceId || !wanted || !(e instanceof DOMException) || e.name === 'NotAllowedError') throw e
-        await studio.openMicrophone()
-      }
-      if (deviceId) remember(MICROPHONE_KEY, deviceId)
     }
     const findKey = (trackId: string) => {
       const { tracks, assets } = studio.project
@@ -164,7 +169,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
 
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
-      importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
+      importing: importing > 0, setView, setAppearance, select, notify, attempt,
       setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error('Wait for the import to finish.')
@@ -187,7 +192,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           const target = armedId ?? voice ?? createTrack('Voice')
           setArmed(target)
           select(target)
-          if (!studio.state.microphone) await openMicrophone()
+          if (!studio.state.microphone) await studio.openMicrophone()
           // The singer hears the track being recorded, whichever was open when they turned this on.
           if (studio.state.monitoringTrackId) studio.setMonitoring(target)
           await studio.record(target, { countInBars: 1 })
@@ -282,15 +287,6 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }
     }
   }, [studio, recordingTrackId, notify])
-
-  // Go back to the output chosen last time, once the browser lists it.
-  const outputRestored = useRef(false)
-  useEffect(() => {
-    const id = remembered(OUTPUT_KEY)
-    if (outputRestored.current || !studio.state.outputs.some((d) => d.id === id)) return
-    outputRestored.current = true
-    if (id && !studio.state.outputId && !studio.state.playing) studio.setOutput(id).catch((e: unknown) => notify(explain(e)))
-  }, [studio, state.outputs, notify])
 
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {})
   shortcuts.current = (e) => {
