@@ -63,6 +63,11 @@
   .tour section > .shot:not(.wide) { width: 160%; align-self: flex-start; max-width: none; }
   .tour section { overflow-x: clip; }
 }
+@media (max-width: 360px) {
+  .home-bar { padding: 10px 14px; }
+  .home-bar nav { gap: 4px; }
+  .home-bar .brand { gap: 7px; font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .scene, .scene-view { height: auto; position: static; }
   .scene-view { display: flex; flex-direction: column-reverse; align-items: center; }

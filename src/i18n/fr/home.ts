@@ -13,7 +13,6 @@ export default {
   'Where do you want to keep your music?': 'Où veux-tu garder ta musique ?',
   'Choose a folder on your computer. Every project is saved there as you work, with its recordings.':
     'Choisis un dossier sur ton ordinateur. Chaque projet y est sauvegardé pendant que tu travailles, avec ses prises.',
-  'Choose a folder': 'Choisir un dossier',
   'New project': 'Nouveau projet',
   'Untitled': 'Sans titre',
   'Open a .melo file': 'Ouvrir un fichier .melo',
