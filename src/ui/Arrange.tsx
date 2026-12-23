@@ -148,7 +148,7 @@ export function Arrange() {
                 drag(e, (at) => studio.seek(timeAt(at.clientX, el)))
               }}
             >
-              <Ruler bar={bar} scale={scale} visible={visible} width={width} appearance={`${appearance.look}${appearance.theme}`} />
+              <Ruler bar={bar} scale={scale} visible={visible} width={width} theme={appearance.theme} />
             </div>
           </div>
         </div>
@@ -194,7 +194,7 @@ export function Arrange() {
 }
 
 function TrackHeader({ track }: { track: Track }) {
-  const { studio, select, setDialog, appearance, track: selected } = useSession()
+  const { studio, select, setDialog, track: selected } = useSession()
   const [renaming, setRenaming] = useState(false)
   return (
     <div className="track-header">
@@ -202,7 +202,7 @@ function TrackHeader({ track }: { track: Track }) {
         className="track-icon" aria-label={t('Name, icon and color of {name}', { name: track.name })} title={t('Change the name, icon and color')}
         onClick={() => { select(track.id); setDialog('track') }}
       >
-        <TrackIcon name={trackIcon(track)} style={appearance.icons} />
+        <TrackIcon name={trackIcon(track)} />
       </button>
       {renaming ? (
         <input
@@ -233,8 +233,8 @@ function TrackHeader({ track }: { track: Track }) {
   )
 }
 
-const Ruler = memo(function Ruler(props: { bar: number; scale: number; visible: Window; width: number; appearance: string }) {
-  const { bar, scale, visible, width, appearance } = props
+const Ruler = memo(function Ruler(props: { bar: number; scale: number; visible: Window; width: number; theme: string }) {
+  const { bar, scale, visible, width, theme } = props
   const canvas = useRef<HTMLCanvasElement>(null)
   const from = visible.from
   const to = Math.min(visible.to, width)
@@ -252,7 +252,7 @@ const Ruler = memo(function Ruler(props: { bar: number; scale: number; visible: 
       if (labelled) g.fillText(String(n + 1), x + 5, 16)
       if (labelled || barWidth > 6) g.fillRect(x, labelled ? 8 : 20, 1, labelled ? 18 : 6)
     }
-  }, [bar, scale, from, to, appearance])
+  }, [bar, scale, from, to, theme])
   return <canvas ref={canvas} style={{ left: from }} />
 })
 

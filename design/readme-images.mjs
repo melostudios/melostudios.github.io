@@ -13,7 +13,7 @@ const logo = (theme) => readFileSync('design/logo/minimal.svg', 'utf8')
   .replaceAll('#f4f4f6', theme === 'light' ? '#1c1c1e' : '#f4f4f6')
 
 // The same wave as src/ui/Wave.tsx: the tracks of "Night Bus", stacked.
-const PALETTE = ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'] // Minimal, day: src/ui/look.tsx
+const PALETTE = ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'] // Day: src/ui/look.tsx
 const COLORS = [...PALETTE, PALETTE[0], PALETTE[1]] // the tracks of the song, in order
 const all = song.flatMap((lane) => lane.bars.map(([x]) => x))
 const left = Math.min(...all)

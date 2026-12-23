@@ -18,7 +18,7 @@ export function Mix() {
           style={withColor(trackColor(appearance, track.color))}
         >
           <button className="track-icon" aria-label={t('Select {name}', { name: track.name })} onClick={() => select(track.id)}>
-            <TrackIcon name={trackIcon(track)} style={appearance.icons} />
+            <TrackIcon name={trackIcon(track)} />
           </button>
           <button className="track-name" onClick={() => select(track.id)}>{track.name}</button>
           <PanSlider track={track} />
@@ -33,7 +33,7 @@ export function Mix() {
 }
 
 function Master() {
-  const { studio, state, appearance } = useSession()
+  const { studio, state } = useSession()
   const label = useRef<HTMLElement>(null)
   const peak = useRef(0)
   useFrame(() => {
@@ -43,7 +43,7 @@ function Master() {
   })
   return (
     <div className="strip master">
-      <span className="track-icon"><TrackIcon name="audio" style={appearance.icons} /></span>
+      <span className="track-icon"><TrackIcon name="audio" /></span>
       <span className="track-name">{t('Master')}</span>
       <span className="value" title={t('Highest recent level')}>{t('Peak')} <b ref={label}>−∞</b></span>
       <Fader vertical />
