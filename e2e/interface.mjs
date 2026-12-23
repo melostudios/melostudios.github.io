@@ -1,7 +1,7 @@
 // Uses the app like a person would, in a real Chrome whose output is wired to its microphone
 // through a PulseAudio loopback: import a song, record over it, style, export, reopen.
 // Requires: pulseaudio, pactl, Chrome (CHROME_PATH) and a prior `npm run build`.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
@@ -44,6 +44,11 @@ const modules = [
 ]
 pactl('set-default-sink', 'melo_loop')
 pactl('set-default-source', 'melo_mic')
+// Every real microphone has a little noise. The engine relies on it to notice gaps in the signal.
+const noise = spawn('pacat', ['--device=melo_loop', '--rate=48000', '--channels=2', '--format=s16le'])
+noise.stdin.on('error', () => {}) // Closing it at the end is not a failure.
+const hiss = Buffer.from(Int16Array.from({ length: 96000 }, () => (Math.random() < 0.5 ? -4 : 4)).buffer)
+const hissTimer = setInterval(() => noise.stdin.writableLength < hiss.length && noise.stdin.write(hiss), 200)
 const server = await preview({ preview: { port: 4179, strictPort: true } })
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -335,6 +340,8 @@ try {
   await page.screenshot({ path: `${SHOTS}/failure.png` })
   check(false, e.message.split('\n')[0])
 } finally {
+  clearInterval(hissTimer)
+  noise.kill()
   await browser.close()
   await server.close()
   for (const id of modules.reverse()) pactl('unload-module', id)

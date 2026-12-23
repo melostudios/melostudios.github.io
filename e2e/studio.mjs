@@ -170,6 +170,39 @@ try {
   check(locked.refused.includes('another tab') && locked.tracks === 2, 'a project cannot be open in two tabs')
   await second.close()
 
+  // Stop must work even when the browser refuses some of the audio settings.
+  const broken = await page.evaluate(async () => {
+    const s = window.studio
+    const ramp = AudioParam.prototype.linearRampToValueAtTime
+    let calls = 0
+    AudioParam.prototype.linearRampToValueAtTime = function (...args) {
+      if (++calls === 4) throw new TypeError('refused')
+      return ramp.apply(this, args)
+    }
+    s.seek(0)
+    await s.play()
+    const playing = s.state.playing
+    const { problem } = s.state
+    let loud = 0
+    for (let i = 0; i < 60; i++) { await sleep(20); loud = Math.max(loud, s.level()) }
+    await s.stop()
+    AudioParam.prototype.linearRampToValueAtTime = ramp
+    await sleep(300)
+    s.dismissProblem()
+    // And when playback cannot start at all.
+    const oscillator = AudioContext.prototype.createOscillator
+    s.setMetronome(true)
+    AudioContext.prototype.createOscillator = () => { throw new TypeError('refused') }
+    const failed = await s.play().then(() => false, () => true)
+    AudioContext.prototype.createOscillator = oscillator
+    s.setMetronome(false)
+    await sleep(600)
+    return { playing, problem, loud, quiet: s.level(), stopped: !s.state.playing, failed }
+  })
+  console.log(JSON.stringify(broken))
+  check(broken.playing && broken.problem === 'refused' && broken.loud > 0.01, 'one clip that cannot play does not stop the others')
+  check(broken.stopped && broken.failed && broken.quiet < 0.001, 'Stop always works, even after a failed start')
+
   // Playback, edits while playing, then a take recorded through the loopback.
   const take = await page.evaluate(async () => {
     const s = window.studio
