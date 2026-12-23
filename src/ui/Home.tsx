@@ -16,7 +16,7 @@ export function Home({ studio, appearance, onOpen, notify }: {
   notify: (message: string) => void
 }) {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true) // Until the projects are listed.
   const [removing, setRemoving] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
 
