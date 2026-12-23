@@ -253,7 +253,7 @@ export class FolderStore implements ProjectStore {
         this.places.set(project.id, next)
       } catch (e) {
         // Everything in the new folder is a copy we have just made.
-        await this.root.removeEntry(folder.name, { recursive: true }).catch(() => {})
+        await removeSoon(this.root, folder.name)
         this.places.set(project.id, place)
         throw e
       }
@@ -344,6 +344,15 @@ export class FolderStore implements ProjectStore {
     if (!data) return
     await write(await folder.getDirectoryHandle(BACKUP_FOLDER, { create: true }), BACKUP_FILE, new Blob([JSON.stringify(data)]))
     this.backedUp.set(id, Date.now())
+  }
+}
+
+/** Removes a folder we have just written to. A file can stay locked for a moment after a failed writing. */
+async function removeSoon(parent: FileSystemDirectoryHandle, name: string) {
+  for (const wait of [0, 50, 200, 800]) {
+    await new Promise((done) => setTimeout(done, wait))
+    const removed = await parent.removeEntry(name, { recursive: true }).then(() => true, (e) => e?.name === 'NotFoundError')
+    if (removed) return
   }
 }
 
