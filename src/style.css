@@ -1,17 +1,17 @@
 /* Colors: night by default, then day, then the optional looks. */
 :root {
   color-scheme: dark;
-  --bg: #0c0c0d; --lane: #0c0c0d; --panel: #0c0c0d; --well: #18181a; --raised: #29292d;
-  --ink: #f4f4f6; --quiet: #a0a0a8; --line: #ffffff10; --line-strong: #ffffff20;
-  --accent: #bda9ff; --record: #ff7140; --glass: #232327e0; --tint: 16%; --card: #1c1c1f;
-  --shadow: inset 0 0.5px 0 #ffffff2e, 0 2px 8px #0006, 0 20px 60px #000c; --lift: inset 0 0.5px 0 #ffffff24, 0 2px 10px #0008; --edge: 0 0 40px #000c; --thumb: #f4f4f6; --thumb-shadow: 0 1px 4px #0009; --soft: color-mix(in srgb, var(--ink) 9%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 15%, #0000);
+  --bg: #0c0c0c; --lane: #0c0c0c; --panel: #0c0c0c; --well: #181818; --raised: #292929;
+  --ink: #f5f5f5; --quiet: #a3a3a3; --line: #ffffff10; --line-strong: #ffffff20;
+  --accent: #bda9ff; --record: #ff7140; --glass: #242424e0; --tint: 16%; --card: #1c1c1c;
+  --shadow: inset 0 0.5px 0 #ffffff2e, 0 2px 8px #0006, 0 20px 60px #000c; --lift: inset 0 0.5px 0 #ffffff24, 0 2px 10px #0008; --edge: 0 0 40px #000c; --thumb: #f5f5f5; --thumb-shadow: 0 1px 4px #0009; --soft: color-mix(in srgb, var(--ink) 9%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 15%, #0000);
   --font: Geist, -apple-system, system-ui, sans-serif; --display: var(--font);
   --radius: 12px; --on-color: #17151c;
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #fff; --lane: #fff; --panel: #fff; --raised: #ededf0; --well: #f5f5f7;
-  --ink: #1c1c1f; --quiet: #5f5f68; --line: #0000000f; --line-strong: #0000001f;
+  --bg: #fff; --lane: #fff; --panel: #fff; --raised: #eeeeee; --well: #f6f6f6;
+  --ink: #1c1c1c; --quiet: #606060; --line: #0000000f; --line-strong: #0000001f;
   --accent: #5b3fd0; --record: #d9470f; --glass: #ffffffe6; --tint: 9%; --card: #fff;
   --shadow: 0 2px 8px #0000000a, 0 18px 56px #00000024; --lift: 0 1px 2px #0000000d, 0 4px 16px #00000014; --edge: 0 0 40px #00000012; --thumb: #fff; --thumb-shadow: 0 0 0 0.5px #0003, 0 2px 6px #0004; --soft: color-mix(in srgb, var(--ink) 6%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 11%, #0000);
 }
@@ -267,7 +267,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .beat-settings h3 { height: 20px; }
 .notes { flex: 1 1 420px; min-width: 320px; margin: 0 12px; padding: 0; overflow: auto; overscroll-behavior: contain; border-radius: 14px; background: var(--well); box-shadow: inset 0 1px 6px #0000000d; }
 .notes-content { flex: none; display: flex; }
-.piano { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; background: #f4f4f6; }
+.piano { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; background: #f5f5f5; }
 .piano button { display: block; width: 100%; height: 14px; padding: 0 5px; border-radius: 0; box-shadow: inset 0 -1px #0002; color: #333; font-size: 10px; line-height: 14px; text-align: right; touch-action: none; }
 .piano .black { width: 62%; border-radius: 0 3px 3px 0; background: #2a2a2f; }
 .piano button:active { background: var(--c); }
