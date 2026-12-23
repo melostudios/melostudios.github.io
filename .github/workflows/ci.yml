@@ -16,8 +16,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-  # The real engine in a real Chrome, with a virtual sound card.
-  browser:
+  # The real app and engine in a real Chrome, with a virtual sound card. In parts, so that nobody waits for long.
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - visual
+          - interface home home-layout stage beat
+          - separation journey melody lyrics library notes
+          - studio safety folder
+          - sound voice language feedback offline update
+    name: ${{ matrix.tests }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,23 +39,16 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y pulseaudio pulseaudio-utils
       - run: pulseaudio --start --exit-idle-time=-1
       - run: npm run build
-      - run: node e2e/home.mjs
-      - run: node e2e/home-layout.mjs
-      - run: node e2e/feedback.mjs
-      - run: node e2e/interface.mjs
-      - run: node e2e/stage.mjs
-      - run: node e2e/visual.mjs
-      - run: node e2e/language.mjs
-      - run: node e2e/beat.mjs
-      - run: node e2e/notes.mjs
-      - run: node e2e/melody.mjs
-      - run: node e2e/offline.mjs
-      - run: node e2e/update.mjs
-      - run: node e2e/lyrics.mjs
-      - run: node e2e/library.mjs
-      - run: node e2e/separation.mjs
-      - run: node e2e/folder.mjs
-      - run: node e2e/studio.mjs
-      - run: node e2e/safety.mjs
-      - run: node e2e/sound.mjs
-      - run: node e2e/voice.mjs
+      - run: |
+          for test in $TESTS; do node "e2e/$test.mjs" || failed="$failed $test"; done
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi
+        env:
+          TESTS: ${{ matrix.tests }}
+  browser:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.part.result }}
