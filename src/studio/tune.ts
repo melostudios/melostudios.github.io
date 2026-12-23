@@ -193,7 +193,7 @@ export const isActive = ({ on, amount, harmony }: Tune) => on && (amount > 0 || 
 const GLIDE_MS = 25
 
 /** How far to move the pitch every 5 ms, in semitones. */
-export function plan(pitch: Float32Array, { key, scale, amount, speedMs, harmony }: Tune): Float32Array {
+export function plan(pitch: Float32Array, { key, scale, amount, speedMs, harmony, cents }: Tune): Float32Array {
   const allowed = SCALES[scale].map((s) => (s + key) % 12)
   const nearest = (p: number) => {
     let best = Infinity
@@ -219,7 +219,7 @@ export function plan(pitch: Float32Array, { key, scale, amount, speedMs, harmony
   let moved = 0
   let apart = 0
   for (let i = 0; i < pitch.length; i++) {
-    const p = pitch[i]
+    const p = pitch[i] && pitch[i] - cents / 100
     if (!p) {
       note = 0
       moved = 0

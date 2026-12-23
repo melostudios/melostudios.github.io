@@ -8,12 +8,17 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type Track } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
+import { SCALES } from './tune'
+import type { Settings } from './notes'
+import liveTuneUrl from './live-tune.worklet.js?url'
+import type { KeyResult } from './key'
+import { listenForKey, toMono } from './listen'
 
 const SAVE_DELAY_MS = 400
 const FOLDER_SETTING = 'folder'
@@ -41,6 +46,11 @@ export interface StudioState {
   folder: string | null
   /** The folder is known but not available, usually because the browser wants a click first: `reconnectFolder`. */
   folderNeedsPermission: boolean
+  /**
+   * Preferences, by name, such as { Theme: 'Dark' }. With a folder, they come from its
+   * "Melo Studios.md", which anybody can edit: check every value before using it.
+   */
+  settings: Settings
   /** Audio devices. Browsers hide their names until the microphone has been allowed once. */
   inputs: AudioDevice[]
   outputs: AudioDevice[]
@@ -65,12 +75,38 @@ export interface StudioState {
   recovered: number
 }
 
+const SETTINGS_KEY = 'melo:settings'
+// Names of our own settings, as people read them in the file.
+const MICROPHONE = 'Microphone'
+const CHANNEL = 'Microphone input'
+const OUTPUT = 'Output'
+
+function rememberedSettings(): Settings {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    return Object.fromEntries(Object.entries(saved as object).filter(([, value]) => typeof value === 'string'))
+  } catch {
+    return {}
+  }
+}
+
+/** The name of a device without what browsers add to it, which differs from one to the next. */
+export const deviceName = (label: string) => label.replace(/^(Default|Communications) - /, '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '').trim()
+
+/** Identifiers change with the browser and the site: devices are remembered by name. */
+const byName = (devices: AudioDevice[], name: string | undefined) =>
+  name ? devices.find((d) => !['default', 'communications'].includes(d.id) && deviceName(d.name).toLowerCase() === deviceName(name).toLowerCase()) : undefined
+
 export interface UnsavedTake {
   assetId: string
   /** Name of its track. */
   name: string
   duration: number
 }
+
+/** Average delay added by the live pitch correction: half a vibration of the voice, 1.5 to 5 ms. */
+const LIVE_TUNE_MS = 3
+const tunesLive = ({ tune }: Track) => tune.on && tune.amount > 0
 
 export interface AudioDevice {
   id: string
@@ -98,6 +134,9 @@ export class Studio {
   private releaseLock: () => void = () => {}
   private renameTimer: ReturnType<typeof setTimeout> | undefined
   private failingSince = 0
+  private settingsTimer: ReturnType<typeof setTimeout> | undefined
+  /** Settings that are not in the folder yet. */
+  private newSettings: Settings = {}
   /** Sessions whose take is written, to end once the project that uses it is written too. */
   private written = new Set<string>()
   /** Recordings that exist only in memory, because they could not be written yet. */
@@ -112,6 +151,8 @@ export class Studio {
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
+  private liveTune: AudioWorkletNode | null = null
+  private canTuneLive = false
   private readonly transport: Transport
   private readonly tuner: Tuner
   /** What the audio of each beat was computed from. */
@@ -148,6 +189,7 @@ export class Studio {
       problem: null,
       folder: null,
       folderNeedsPermission: false,
+      settings: rememberedSettings(),
       inputs: [],
       outputs: [],
       microphone: null,
@@ -190,6 +232,8 @@ export class Studio {
     removeEventListener('beforeunload', this.onUnload)
     clearTimeout(this.saveTimer)
     clearTimeout(this.renameTimer)
+    clearTimeout(this.settingsTimer)
+    await this.writeSettings()
     navigator.mediaDevices?.removeEventListener('devicechange', this.listDevices)
     this.mic?.close()
     this.tuner.reset()
@@ -273,6 +317,8 @@ export class Studio {
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
       const changed = this.prepareBeats(project)
       this.mixer.update(project)
+      const heard = (p: Project) => p.tracks.find((t) => t.id === this.current.monitoringTrackId)?.tune
+      if (heard(project) !== heard(this.current.project)) this.connectMonitor(this.current.monitoringTrackId)
       this.tuner.prepare(project)
       this.transport.update(project)
       for (const { id, clips } of project.tracks) if (clips.some((c) => changed.has(c.assetId))) this.transport.refresh(id)
@@ -379,11 +425,26 @@ export class Studio {
 
   // --- Microphone ------------------------------------------------------------------------------
 
+  /** Without `deviceId`, opens the microphone used last time, or the default one. */
   async openMicrophone(deviceId?: string) {
     this.refuseWhileRecording()
     this.closeMicrophone()
     await this.wake()
-    const mic = await Microphone.open(this.ctx, deviceId)
+    // Only a comfort: without it, singers hear their voice as it is.
+    this.canTuneLive ||= await this.ctx.audioWorklet.addModule(liveTuneUrl).then(() => true, () => false)
+    const { settings } = this.current
+    const usual = () => deviceId === undefined ? byName(this.current.inputs, settings[MICROPHONE])?.id : undefined
+    let mic = await Microphone.open(this.ctx, deviceId ?? usual())
+    // The names of the devices are only known once the browser has been allowed to use one.
+    await this.listDevices()
+    const wanted = usual()
+    if (wanted && wanted !== mic.track.getSettings().deviceId) {
+      const other = await Microphone.open(this.ctx, wanted).catch(() => null)
+      if (other) {
+        mic.close()
+        mic = other
+      }
+    }
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
     mic.onLost = () => {
@@ -393,11 +454,26 @@ export class Studio {
     }
     this.set({ microphone: mic.track.label || 'Microphone', inputChannels: mic.channels, inputChannel: null })
     await this.listDevices()
+    const same = deviceName(mic.track.label) === deviceName(settings[MICROPHONE] ?? '')
+    const channel = Number(settings[CHANNEL]) - 1
+    if (same && Number.isInteger(channel) && channel >= 0 && channel < mic.channels) this.setInputChannel(channel)
+    // Only a choice is remembered: being without the usual microphone for a day is no reason to forget it.
+    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'All' })
+    await this.restoreDevices()
+  }
+
+  /** Goes back to the output used last time, if it is there. */
+  private async restoreDevices() {
+    const { settings, outputs, outputId, recordingTrackId } = this.current
+    const wanted = byName(outputs, settings[OUTPUT])
+    if (!wanted || wanted.id === outputId || recordingTrackId || !this.canChooseOutput) return
+    await this.setOutput(wanted.id).catch(() => {})
   }
 
   closeMicrophone() {
     this.mic?.close()
     this.mic = null
+    this.liveTune?.disconnect()
     this.monitor = null
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
@@ -407,6 +483,7 @@ export class Studio {
     this.refuseWhileRecording()
     this.requireMic().selectChannel(inputChannel)
     this.set({ inputChannel })
+    this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
   }
 
   /** Peak level of the microphone, or of one of its channels to help find the right one. */
@@ -451,6 +528,8 @@ export class Studio {
     await (this.ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId)
     this.set({ outputId, calibration: null })
     await this.listDevices()
+    const chosen = this.current.outputs.find((d) => d.id === outputId)
+    this.saveSettings({ [OUTPUT]: outputId && chosen ? deviceName(chosen.name) : 'Default' })
   }
 
   private listDevices = async () => {
@@ -468,16 +547,36 @@ export class Studio {
    * often noticeable (see `monitoringDelayMs`): offer it as an option, and only with headphones.
    */
   setMonitoring(trackId: string | null) {
+    this.requireMic()
+    this.connectMonitor(trackId)
+    this.set({ monitoringTrackId: trackId })
+  }
+
+  /** With pitch correction on, the singer hears a live version of it. The recording stays untouched. */
+  private connectMonitor(trackId: string | null) {
     const { source } = this.requireMic()
     if (this.monitor) source.disconnect(this.monitor)
-    this.monitor = trackId === null ? null : this.mixer.input(trackId)
-    if (this.monitor) source.connect(this.monitor)
-    this.set({ monitoringTrackId: trackId })
+    this.liveTune?.disconnect()
+    this.monitor = null
+    if (trackId === null) return
+    const track = this.project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const input = this.mixer.input(trackId)
+    if (this.canTuneLive && tunesLive(track)) {
+      this.liveTune ??= new AudioWorkletNode(this.ctx, 'melo-live-tune', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] })
+      const { key, scale, amount, speedMs, cents } = track.tune
+      this.liveTune.port.postMessage({ notes: SCALES[scale].map((n) => (n + key) % 12), amount, speedMs, cents })
+      this.liveTune.connect(input)
+      this.monitor = this.liveTune
+    } else this.monitor = input
+    source.connect(this.monitor)
   }
 
   /** What singers would hear between their voice and its return in the headphones. */
   get monitoringDelayMs(): number | null {
-    return this.mic && this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate
+    if (!this.mic) return null
+    const tuned = this.monitor !== null && this.monitor === this.liveTune
+    return this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate + (tuned ? LIVE_TUNE_MS : 0)
   }
 
   private latencyMs(mic: Microphone): number {
@@ -650,6 +749,27 @@ export class Studio {
 
   private refuseWhileRecording() {
     if (this.current.recordingTrackId) throw new Error('Stop the recording first.')
+  }
+
+  /**
+   * Finds the key of a track, or of the whole song without `trackId`. The song gives the best answer
+   * when there is music under the voice. Null when there are not enough notes. Changes nothing by
+   * itself: `edit.setKey` applies the result.
+   */
+  async findKey(trackId?: string): Promise<KeyResult | null> {
+    const { project } = this
+    const sr = this.ctx.sampleRate
+    if (trackId === undefined) {
+      const plain = project.tracks.map((t) => ({ ...t, tune: { ...t.tune, on: false } }))
+      return listenForKey(toMono(await this.render({ ...project, tracks: plain })), sr)
+    }
+    const track = project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const parts = track.clips.flatMap((c) => {
+      const buffer = this.buffers.get(c.assetId)
+      return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
+    })
+    return parts.length ? listenForKey(concat(parts), sr) : null
   }
 
   // --- Audio files -----------------------------------------------------------------------------
@@ -881,6 +1001,41 @@ export class Studio {
     return true
   }
 
+  // --- Settings --------------------------------------------------------------------------------
+
+  /** Keeps preferences for the next visit: in the browser, and in the folder if there is one. */
+  saveSettings(change: Settings) {
+    const changed = Object.entries(change).filter(([name, value]) => this.current.settings[name] !== value)
+    if (!changed.length) return
+    this.keepSettings({ ...this.current.settings, ...Object.fromEntries(changed) })
+    Object.assign(this.newSettings, Object.fromEntries(changed))
+    clearTimeout(this.settingsTimer)
+    this.settingsTimer = setTimeout(() => void this.writeSettings(), SAVE_DELAY_MS)
+  }
+
+  private keepSettings(settings: Settings) {
+    this.set({ settings })
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    } catch { /* Private browsing: they last until the page closes. */ }
+  }
+
+  private async writeSettings() {
+    if (!(this.projects instanceof FolderStore)) return
+    const change = this.newSettings
+    this.newSettings = {}
+    // Not worth a message: they are also in the browser, and tried again with the next change.
+    await this.projects.saveSettings(change).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
+  }
+
+  /**
+   * Saves an export in the folder of the project, next to its recordings, and returns its path.
+   * Returns null without a folder: offer it as a download.
+   */
+  async saveExport(file: File): Promise<string | null> {
+    return this.projects instanceof FolderStore ? this.projects.saveExport(this.project, file) : null
+  }
+
   /** Goes back to the storage of the browser. The folder and its projects stay as they are. */
   forgetFolder(): Promise<void> {
     return this.change(() => this.forgetNow())
@@ -915,6 +1070,12 @@ export class Studio {
     else await this.moveProjects(store)
     this.projects = store
     this.set({ folder: handle.name, folderNeedsPermission: false })
+    // What was changed before the folder was available is more recent than the file.
+    const fromFile = (await store.readSettings().catch(() => undefined)) ?? {}
+    this.newSettings = { ...Object.fromEntries(Object.entries(this.current.settings).filter(([name]) => !(name in fromFile))), ...this.newSettings }
+    this.keepSettings({ ...fromFile, ...this.newSettings })
+    await this.writeSettings()
+    await this.restoreDevices()
   }
 
   /** Moves projects from the browser to a folder. Each is removed only once its copy is complete. */

@@ -86,7 +86,7 @@ export class Transport {
     // Even if we believe nothing plays: a start that failed halfway may have left sounds behind.
     clearInterval(this.timer)
     this.segments = []
-    for (const id of [...this.voices.keys()]) this.silence(id, this.ctx.currentTime, true)
+    for (const id of [...this.voices.keys()]) this.silence(id, this.soon(), true)
     for (const osc of this.clicks) osc.stop()
     this.clicks.clear()
     return this.parked
@@ -129,9 +129,10 @@ export class Transport {
     if (this.playing && this.project.tracks.some((t) => t.id === trackId)) this.restartTrack(trackId, this.soon())
   }
 
+  /** Sound is made in blocks: a change asked for right now could arrive after its moment, and click. */
   private soon() {
     const sr = this.ctx.sampleRate
-    return Math.ceil((this.ctx.currentTime + 0.02) * sr) / sr
+    return Math.ceil((this.ctx.currentTime + this.ctx.baseLatency + 0.02) * sr) / sr
   }
 
   private restartTrack(trackId: string, at: number) {
