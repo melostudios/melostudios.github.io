@@ -1,6 +1,6 @@
 import type { Mixer } from './mixer'
 import { projectDuration, type Project, type Track } from './model'
-import { scheduleTrack, type Segment, type Voice } from './schedule'
+import { scheduleClip, type Segment, type Voice } from './schedule'
 
 export const MIN_LOOP = 0.25
 /** Background tabs only get about one timer per second, so plan well ahead of it. */
@@ -21,6 +21,8 @@ export interface PlayOptions {
 /** Plays the project and follows edits made while it runs. */
 export class Transport {
   onEnd: () => void = () => {}
+  /** A clip could not be played. The others go on. */
+  onError: (e: unknown) => void = () => {}
   private segments: Segment[] = []
   private voices = new Map<string, Set<Voice>>()
   private clicks = new Set<OscillatorNode>()
@@ -78,8 +80,8 @@ export class Transport {
 
   /** Stops and returns the position reached. */
   stop(): number {
-    if (!this.playing) return this.parked
-    this.parked = this.positionAt(this.ctx.currentTime)
+    if (this.playing) this.parked = this.positionAt(this.ctx.currentTime)
+    // Even if we believe nothing plays: a start that failed halfway may have left sounds behind.
     clearInterval(this.timer)
     this.segments = []
     for (const id of [...this.voices.keys()]) this.silence(id, this.ctx.currentTime)
@@ -145,17 +147,31 @@ export class Transport {
     const track = this.project.tracks.find((t) => t.id === trackId)!
     const active = this.voices.get(trackId) ?? new Set<Voice>()
     this.voices.set(trackId, active)
-    for (const voice of scheduleTrack(this.ctx, this.mixer.input(trackId), track, this.buffers, segment, notBefore)) {
-      active.add(voice)
-      voice.source.addEventListener('ended', () => {
-        voice.envelope.disconnect()
-        active.delete(voice)
+    for (const clip of track.clips) {
+      let voice: Voice | null = null
+      try {
+        voice = scheduleClip(this.ctx, this.mixer.input(trackId), clip, this.buffers(clip.assetId, track), segment, notBefore)
+      } catch (e) {
+        this.onError(e)
+      }
+      if (!voice) continue
+      const playing = voice
+      active.add(playing)
+      playing.source.addEventListener('ended', () => {
+        playing.envelope.disconnect()
+        active.delete(playing)
       })
     }
   }
 
   private silence(trackId: string, at: number) {
-    for (const { source } of this.voices.get(trackId) ?? []) source.stop(at)
+    for (const { source, envelope } of this.voices.get(trackId) ?? []) {
+      try {
+        source.stop(at)
+      } catch {
+        envelope.disconnect() // Whatever happens, silence means silence.
+      }
+    }
     this.voices.delete(trackId)
   }
 

@@ -9,7 +9,7 @@ import { History } from './history'
 import { Mixer, effectsTail } from './mixer'
 import { MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
-import { scheduleTrack } from './schedule'
+import { scheduleClip } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
@@ -105,6 +105,7 @@ export class Studio {
     }
     this.tuner.onError = (e) => this.fail(e)
     this.transport = new Transport(ctx, mixer, (id, track) => this.tuner.buffer(track, id))
+    this.transport.onError = (e) => this.fail(e)
     this.transport.onEnd = () => this.set({ playing: false })
     this.current = {
       project: history.present,
@@ -190,7 +191,7 @@ export class Studio {
    * `endGesture()`. The whole drag is then a single undo step.
    */
   edit(change: (p: Project) => Project, group?: string) {
-    this.history.apply(change, group ?? null)
+    this.history.apply((p) => checked(change(p)), group ?? null)
     this.projectChanged()
   }
 
@@ -233,8 +234,13 @@ export class Studio {
     await this.ctx.resume()
     let from = this.transport.position
     if (!this.project.loop.on && from >= projectDuration(this.project)) from = 0
-    this.transport.play(this.project, from, { metronome: this.current.metronome, loop: this.project.loop.on })
-    this.set({ playing: true })
+    try {
+      this.transport.play(this.project, from, { metronome: this.current.metronome, loop: this.project.loop.on })
+      this.set({ playing: true })
+    } catch (e) {
+      this.transport.stop()
+      throw e
+    }
   }
 
   /** Stops playback, and closes the take if one is being recorded. */
@@ -436,13 +442,21 @@ export class Studio {
       throw e
     }
 
-    const at = this.transport.play(this.project, from, {
-      metronome: this.current.metronome,
-      loop: looping,
-      silentTrackId: trackId,
-      countIn: Math.round((options.countInBars ?? 0) * this.project.beatsPerBar),
-      openEnded: true,
-    })
+    let at: number
+    try {
+      at = this.transport.play(this.project, from, {
+        metronome: this.current.metronome,
+        loop: looping,
+        silentTrackId: trackId,
+        countIn: Math.round((options.countInBars ?? 0) * this.project.beatsPerBar),
+        openEnded: true,
+      })
+    } catch (e) {
+      this.transport.stop()
+      this.set({ recordingTrackId: null, playing: false })
+      await this.storage.endSession(session.id)
+      throw e
+    }
 
     // Written about once per second, so a crash loses a second at most.
     let waiting: Float32Array[] = []
@@ -571,7 +585,9 @@ export class Studio {
     const mixer = await Mixer.create(offline)
     mixer.update(project, false)
     const segment = { at: 0, from: 0, to: duration }
-    for (const track of project.tracks) scheduleTrack(offline, mixer.input(track.id), track, buffers, segment)
+    for (const track of project.tracks) {
+      for (const clip of track.clips) scheduleClip(offline, mixer.input(track.id), clip, buffers(clip.assetId, track), segment)
+    }
     return offline.startRendering()
   }
 
@@ -836,6 +852,14 @@ export class Studio {
   private fail(e: unknown) {
     this.set({ problem: e instanceof Error ? e.message : String(e) })
   }
+}
+
+/** Refuses an edit that would put an impossible number in the project, before it is heard or saved. */
+export function checked(p: Project): Project {
+  const sound = (value: unknown): boolean =>
+    typeof value === 'number' ? Number.isFinite(value) : typeof value !== 'object' || value === null || Object.values(value).every(sound)
+  if (!sound(p)) throw new Error('This change was ignored: it contains an invalid value.')
+  return p
 }
 
 export function suggestOutput(microphone: AudioDevice | undefined, outputs: AudioDevice[], outputId: string) {

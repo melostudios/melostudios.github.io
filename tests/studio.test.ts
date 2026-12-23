@@ -5,7 +5,8 @@ import * as edit from '../src/studio/edit'
 import { fileSafe } from '../src/studio/folder'
 import { History } from '../src/studio/history'
 import { VOICE_PRESETS } from '../src/studio/presets'
-import { loudestChannel, splitPasses, suggestOutput } from '../src/studio/studio'
+import { levelAt } from '../src/studio/schedule'
+import { checked, loudestChannel, splitPasses, suggestOutput } from '../src/studio/studio'
 import { clipEnd, isAudible, newProject, parseProject, snapTime, type Project } from '../src/studio/model'
 
 const asset = { id: 'a', name: 'Guitar', type: 'audio/wav', duration: 10 }
@@ -134,6 +135,30 @@ describe('project files', () => {
     expect(clean.tempo).toBe(300)
     expect(clean.tracks[0].gain).toBe(1)
     expect(layout(clean)).toEqual([[4, 2, 1], [5, 2, 4]])
+  })
+})
+
+describe('invalid numbers', () => {
+  it('never come from the end of a clip, wherever it lies', () => {
+    const [clip] = song().tracks[0].clips
+    for (let i = 1; i < 5000; i++) {
+      const c = { ...clip, start: i * 0.123457, duration: 0.5 + i * 0.0371 }
+      for (const corner of [c.start + c.fadeIn, clipEnd(c) - c.fadeOut, clipEnd(c)]) expect(levelAt(c, corner - c.start)).toBe(1)
+      const faded = { ...c, fadeIn: 0.1, fadeOut: 0.2 }
+      expect(levelAt(faded, clipEnd(faded) - faded.start)).toBeCloseTo(0)
+    }
+  })
+
+  it('are refused in an edit, and repaired when a project opens', () => {
+    const p = song()
+    const broken = edit.updateClip(p, 'c1', { gain: NaN, fadeIn: NaN })
+    expect(() => checked(broken)).toThrow('invalid value')
+    expect(checked(p)).toBe(p)
+    // JSON has no NaN: it is saved as null.
+    const [clip] = parseProject(JSON.parse(JSON.stringify(broken))).tracks[0].clips
+    expect(clip).toMatchObject({ assetId: 'a', start: 4, duration: 4, gain: 1, fadeIn: 0 })
+    // The browser's own database does keep it.
+    expect(() => checked(parseProject(broken))).not.toThrow()
   })
 })
 
