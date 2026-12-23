@@ -30,5 +30,6 @@ jobs:
       - run: pulseaudio --start --exit-idle-time=-1
       - run: npm run build
       - run: node e2e/stage.mjs
+      - run: node e2e/offline.mjs
       - run: node e2e/folder.mjs
       - run: node e2e/studio.mjs
