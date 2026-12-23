@@ -86,6 +86,8 @@ export default {
   'The browser no longer has access to the project folder.': 'Le navigateur n’a plus accès au dossier du projet.',
   'The recordings of this project are in the folder next to it. Choose the folder that contains your projects, then open it from the list.':
     'Les prises de ce projet sont dans le dossier à côté de lui. Choisis le dossier qui contient tes projets, puis ouvre-le depuis la liste.',
+  'The project is deleted. Its folder "{folder}" stays, because it holds files of yours, such as "{file}".':
+    'Le projet est supprimé. Son dossier « {folder} » reste, car il contient des fichiers à toi, par exemple « {file} ».',
   'This project is no longer in the folder.': 'Ce projet n’est plus dans le dossier.',
   'This project is still in the browser. Close it in the other tabs, then choose the folder again.':
     'Ce projet est encore dans le navigateur. Ferme-le dans les autres onglets, puis choisis à nouveau le dossier.',

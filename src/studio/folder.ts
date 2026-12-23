@@ -1,7 +1,7 @@
 import type { Asset, Project } from './model'
 import { isIdentifier, mentionedAudio, newId, toStored } from './model'
 import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './markdown'
-import type { ProjectStore, ProjectSummary } from './storage'
+import type { LeftBehind, ProjectStore, ProjectSummary } from './storage'
 
 /**
  * Projects kept in a folder the artist chose on their computer (Chrome and Edge only):
@@ -186,29 +186,34 @@ export class FolderStore implements ProjectStore {
     })
   }
 
-  deleteProject(id: string): Promise<void> {
+  deleteProject(id: string): Promise<LeftBehind | null> {
     return this.alone(async () => {
       const place = await this.find(id)
-      if (!place) return
+      if (!place) return null
       const { folder } = place
       const data = (await readProject(folder, place.file)) ?? (await readBackup(folder))
       if (!data) throw new Error(`This project cannot be read. Delete the folder "${folder.name}" yourself if you no longer need its recordings.`)
       const ours = Object.keys((data.assets as object | undefined) ?? {})
       const audio = await optional(folder.getDirectoryHandle(AUDIO_FOLDER))
       if (audio) {
-        for (const name of await names(audio)) if (ours.some((asset) => belongsTo(name, asset))) await audio.removeEntry(name)
+        // Those of takes that were undone are no longer in the project, but bear a name of ours too.
+        for (const name of await names(audio)) if (OUR_AUDIO.test(name) || ours.some((asset) => belongsTo(name, asset))) await audio.removeEntry(name)
         await removeIfEmpty(folder, audio)
       }
       const backup = await optional(folder.getDirectoryHandle(BACKUP_FOLDER))
       if (backup) {
         await optional(backup.removeEntry(BACKUP_FILE))
-        for (const name of await names(backup)) if (DELETION.test(name)) await backup.removeEntry(name)
+        for (const name of await names(backup)) if (DELETION.test(name) || DAMAGED_FILE.test(name)) await backup.removeEntry(name)
         await removeIfEmpty(folder, backup)
       }
       for (const name of (await summaries(folder, place.file)).keys()) await optional(folder.removeEntry(name))
       await optional(folder.removeEntry(place.file))
+      const exports = await optional(folder.getDirectoryHandle(EXPORTS_FOLDER))
+      if (exports) await removeIfEmpty(folder, exports)
       this.places.delete(id)
-      await removeIfEmpty(this.root, folder)
+      if (await removeIfEmpty(this.root, folder)) return null
+      const [file] = (await names(folder)).filter((name) => !HIDDEN.test(name)).sort()
+      return { folder: folder.name, file: file ?? '' }
     })
   }
 
@@ -439,7 +444,7 @@ async function readBackup(folder: FileSystemDirectoryHandle) {
 /** Copies everything, the artist's own files included, and compares each copy with its original. */
 async function copyFolder(from: FileSystemDirectoryHandle, to: FileSystemDirectoryHandle, skip: (path: string) => boolean, path = '') {
   for (const name of await names(from)) {
-    if (skip(path + name)) continue
+    if (skip(path + name) || HIDDEN.test(name)) continue
     const folder = await optional(from.getDirectoryHandle(name))
     if (folder) {
       await copyFolder(folder, await to.getDirectoryHandle(name, { create: true }), skip, `${path}${name}/`)
@@ -465,8 +470,19 @@ async function removeCopied(old: FileSystemDirectoryHandle, copy: FileSystemDire
   }
 }
 
-async function removeIfEmpty(parent: FileSystemDirectoryHandle, folder: FileSystemDirectoryHandle) {
-  if (!(await names(folder)).length) await parent.removeEntry(folder.name)
+/** Left in folders by macOS and Windows, and hidden from the person: for them, such a folder is empty. */
+const HIDDEN = /^(\.DS_Store|\._.*|\.localized|Thumbs\.db|desktop\.ini)$/i
+
+/** Removes a folder that looks empty. Returns whether it is gone. */
+async function removeIfEmpty(parent: FileSystemDirectoryHandle, folder: FileSystemDirectoryHandle): Promise<boolean> {
+  // The Finder may write its file again at any moment, when the folder is open on the screen.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const left = await names(folder)
+    if (!left.every((name) => HIDDEN.test(name))) return false
+    for (const name of left) await folder.removeEntry(name).catch(() => {})
+    if (await parent.removeEntry(folder.name).then(() => true, (e) => e?.name === 'NotFoundError')) return true
+  }
+  return false
 }
 
 async function same(a: Blob, b: Blob): Promise<boolean> {
@@ -479,6 +495,8 @@ async function same(a: Blob, b: Blob): Promise<boolean> {
   return true
 }
 
+const OUR_AUDIO = / [0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]+$/
+const DAMAGED_FILE = /^damaged \d+\.json$/
 const belongsTo = (fileName: string, assetId: string) => fileName.replace(/\.[^.]*$/, '').endsWith(` ${assetId}`)
 const title = (data: Record<string, unknown>, fallback: string) => (typeof data.name === 'string' && data.name.slice(0, 200)) || fallback
 

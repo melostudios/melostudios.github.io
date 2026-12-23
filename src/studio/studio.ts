@@ -983,7 +983,8 @@ export class Studio {
     const release = await lock(id)
     if (!release) throw new Error('This project is open in another tab.')
     try {
-      await this.projects.deleteProject(id)
+      const left = await this.projects.deleteProject(id)
+      if (left) this.set({ problem: `The project is deleted. Its folder "${left.folder}" stays, because it holds files of yours, such as "${left.file}".` })
     } finally {
       release()
     }
