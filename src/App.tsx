@@ -20,6 +20,7 @@ import { Menu } from './ui/Menu'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { UpdateNotice } from './ui/UpdateNotice'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -89,6 +90,7 @@ export function App() {
       {studio && !home && (
         <Workspace studio={studio} appearance={appearance} setAppearance={changeAppearance} notify={setMessage} goHome={goHome} />
       )}
+      <UpdateNotice />
       <div className={message ? 'toast shown' : 'toast'} role="status">{message}</div>
     </>
   )
