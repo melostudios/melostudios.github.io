@@ -2,7 +2,6 @@
 export default {
   'Play it on an instrument': 'Le jouer avec un instrument',
   'Turn into notes': 'Transformer en notes',
-  'Listening…': 'Écoute en cours…',
   'Turn {name} into notes': 'Transformer {name} en notes',
   'Sing or hum a melody: an instrument plays it on a new track, and you can change every note.':
     'Chante ou fredonne un air : un instrument le joue sur une nouvelle piste, et tu peux changer chaque note.',

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { t } from '../i18n'
 import { DRUMS, resizeBeat, setStep, STEPS_PER_BEAT, stepSeconds, type Beat, type Drum, type Kit } from '../studio/beat'
+import { t } from '../i18n'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
 import { arrowSteps, drag, Knob, Segments } from './controls'

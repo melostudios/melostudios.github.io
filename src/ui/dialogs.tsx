@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TARGET_MS, type Verification } from '../audio/calibration'
-import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import { t } from '../i18n'
+import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
 import { hasRecording, projectDuration } from '../studio/model'
 import { Field, Segments, Switch } from './controls'
@@ -45,7 +45,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     const all = Object.keys(EXPORT_FORMATS) as ExportFormat[]
     Promise.all(all.map((f) => canExport(f))).then(
       (ok) => open && setAvailable(all.filter((_, i) => ok[i])),
-      () => open && setError('MP3, FLAC and the other compressed formats could not be loaded. Check your connection, then reload the page. WAV still works.'),
+      () => open && setError(t('MP3, FLAC and the other compressed formats could not be loaded. Check your connection, then reload the page. WAV still works.')),
     )
     return () => void (open = false)
   }, [])
@@ -58,7 +58,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       // A copy of the project is meant to go elsewhere. The rest belongs next to the song, when there is a folder.
       const path = content === 'project' ? null : await studio.saveExport(file).catch(() => null)
       if (!path) saveFile(file)
-      notify(path ? `Saved in ${path}` : `Exported ${file.name}`)
+      notify(path ? t('Saved in {folder}', { folder: path }) : t('Exported {name}', { name: file.name }))
       onClose()
     } catch (e) {
       setError(explain(e))
@@ -67,38 +67,38 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title="Export" onClose={onClose}>
-      <h2>Export</h2>
-      <Field label="What">
+    <Dialog title={t('Export')} onClose={onClose}>
+      <h2>{t('Export')}</h2>
+      <Field label={t('What')}>
         <select value={content} disabled={working} onChange={(e) => setContent(e.target.value as Content)}>
-          <option value="mix">Full mix</option>
-          <option value="excerpt">Excerpt, for a short post</option>
-          <option value="stems">Every track, as separate files</option>
-          <option value="project">Complete project, to keep or continue elsewhere</option>
+          <option value="mix">{t('Full mix')}</option>
+          <option value="excerpt">{t('Excerpt, for a short post')}</option>
+          <option value="stems">{t('Every track, as separate files')}</option>
+          <option value="project">{t('Complete project, to keep or continue elsewhere')}</option>
         </select>
       </Field>
       {content === 'excerpt' && (
         <>
           <Segments
-            label="Length of the excerpt" value={seconds} onChange={setSeconds}
-            options={[...(loop.on ? [['loop', 'The loop'] as [string, string]] : []), ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]}
+            label={t('Length of the excerpt')} value={seconds} onChange={setSeconds}
+            options={[...(loop.on ? [['loop', t('The loop')] as [string, string]] : []), ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]}
           />
           <p className="quiet">
-            From {formatTime(from)} to {formatTime(to)}, with a soft ending. To choose the section, drag along the top of the timeline.
+            {t('From {start} to {end}, with a soft ending. To choose the section, drag along the top of the timeline.', { start: formatTime(from), end: formatTime(to) })}
           </p>
         </>
       )}
       {content !== 'project' && (
-        <Field label="Format">
+        <Field label={t('Format')}>
           <select value={format} disabled={working} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
-            {available.map((f) => <option key={f} value={f}>{EXPORT_FORMATS[f].label}</option>)}
+            {available.map((f) => <option key={f} value={f}>{t(EXPORT_FORMATS[f].label)}</option>)}
           </select>
         </Field>
       )}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button className="button" onClick={onClose}>Cancel</button>
-        <button className="button main" disabled={working} onClick={run}>{working ? 'Exporting…' : 'Export'}</button>
+        <button className="button" onClick={onClose}>{t('Cancel')}</button>
+        <button className="button main" disabled={working} onClick={run}>{working ? t('Exporting…') : t('Export')}</button>
       </div>
     </Dialog>
   )
@@ -134,7 +134,7 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id) })
   const findChannel = () =>
     run('listening', async () => {
-      if (!(await studio.detectInputChannel())) setMessage('No input stood out. Check the gain on your interface, then sing a little louder.')
+      if (!(await studio.detectInputChannel())) setMessage(t('No input stood out. Check the gain on your interface, then sing a little louder.'))
     })
 
   const report = () =>
@@ -148,105 +148,104 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   const delay = studio.monitoringDelayMs
   const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
   return (
-    <Dialog title="Audio" onClose={onClose}>
-      <h2>Audio</h2>
+    <Dialog title={t('Audio')} onClose={onClose}>
+      <h2>{t('Audio')}</h2>
       <div className="in-out">
-        <Field label="Input">
+        <Field label={t('Input')}>
           <select value={current?.id ?? ''} disabled={locked || !inputs.length} onChange={(e) => open(e.target.value)}>
-            {!current && <option value="">{microphone ?? 'No microphone yet'}</option>}
+            {!current && <option value="">{microphone ?? t('No microphone yet')}</option>}
             {inputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </Field>
-        <Field label="Output">
+        <Field label={t('Output')}>
           <select
             value={outputId || systemOutput?.id || ''} disabled={locked || !studio.canChooseOutput || !outputs.length}
             onChange={(e) => setOutput(e.target.value === 'default' ? '' : e.target.value)}
           >
-            {!systemOutput && <option value="">Computer default</option>}
+            {!systemOutput && <option value="">{t('Computer default')}</option>}
             {outputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </Field>
       </div>
-      {!studio.canChooseOutput && <p className="quiet">This browser plays through the output chosen in the sound settings of your computer.</p>}
+      {!studio.canChooseOutput && <p className="quiet">{t('This browser plays through the output chosen in the sound settings of your computer.')}</p>}
       {!microphone && (
         <>
           <p className="quiet">
-            {inputs.length ? '' : 'Your browser lists your devices once you allow the microphone. '}
-            Use wired headphones: Bluetooth adds a long, variable delay.
+            {!inputs.length && `${t('Your browser lists your devices once you allow the microphone.')} `}
+            {t('Use wired headphones: Bluetooth adds a long, variable delay.')}
           </p>
-          <button className="button main" disabled={locked} onClick={() => open()}>{working === 'opening' ? 'Opening…' : 'Allow microphone'}</button>
+          <button className="button main" disabled={locked} onClick={() => open()}>{working === 'opening' ? t('Opening…') : t('Allow microphone')}</button>
         </>
       )}
       {microphone && (
         <>
           <div className="with-button">
-            <div className="level" title="Input level"><i ref={meter} /></div>
-            <button className="button small" disabled={locked} onClick={() => studio.closeMicrophone()}>Turn off</button>
+            <div className="level" title={t('Input level')}><i ref={meter} /></div>
+            <button className="button small" disabled={locked} onClick={() => studio.closeMicrophone()}>{t('Turn off')}</button>
           </div>
           {inputChannels > 1 && (
-            <Field label="Which input of the interface?">
+            <Field label={t('Which input of the interface?')}>
               <span className="with-button">
                 <select value={inputChannel ?? ''} disabled={locked} onChange={(e) => run('channel', () => studio.setInputChannel(e.target.value === '' ? null : (+e.target.value as 0 | 1)))}>
-                  <option value="">All inputs</option>
-                  {Array.from({ length: inputChannels }, (_, i) => <option key={i} value={i}>Input {i + 1}</option>)}
+                  <option value="">{t('All inputs')}</option>
+                  {Array.from({ length: inputChannels }, (_, i) => <option key={i} value={i}>{t('Input {n}', { n: i + 1 })}</option>)}
                 </select>
                 <button className="button" disabled={locked} onClick={(e) => { e.preventDefault(); void findChannel() }}>
-                  {working === 'listening' ? 'Sing now…' : 'Find it for me'}
+                  {working === 'listening' ? t('Sing now…') : t('Find it for me')}
                 </button>
               </span>
             </Field>
           )}
           {suggestedOutput && (
             <div className="advice">
-              <p>Your microphone has its own headphone output. Plug your headphones into it: your voice and the music then stay in time.</p>
-              <button className="button small" disabled={locked} onClick={() => setOutput(suggestedOutput.id)}>Use it</button>
+              <p>{t('Your microphone has its own headphone output. Plug your headphones into it: your voice and the music then stay in time.')}</p>
+              <button className="button small" disabled={locked} onClick={() => setOutput(suggestedOutput.id)}>{t('Use it')}</button>
             </div>
           )}
           <div className="option">
             <div>
-              <b>Hear yourself with effects</b>
+              <b>{t('Hear yourself with effects')}</b>
               <p className="quiet">
-                Headphones only. {delay !== null && `Your voice comes back about ${Math.round(delay)} ms late. `}
-                {tuned ? 'It is corrected to the key as you sing. For that, turn off direct monitoring on your microphone.' : 'If your microphone has a direct monitor button, prefer it.'}
+                {t('Headphones only.')} {delay !== null && `${t('Your voice comes back about {n} ms late.', { n: Math.round(delay) })} `}
+                {tuned ? t('It is corrected to the key as you sing. For that, turn off direct monitoring on your microphone.') : t('If your microphone has a direct monitor button, prefer it.')}
               </p>
             </div>
             <Switch
-              label="Hear yourself with effects" on={monitoringTrackId !== null} disabled={locked || !target}
+              label={t('Hear yourself with effects')} on={monitoringTrackId !== null} disabled={locked || !target}
               onChange={(on) => run('monitoring', () => studio.setMonitoring(on && target ? target : null))}
             />
           </div>
 
-          <h3>Timing</h3>
+          <h3>{t('Timing')}</h3>
           <p className="quiet">
-            Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures
-            the delay with a few short sounds. Do it again each time you open the studio.
+            {t('Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures the delay with a few short sounds. Do it again each time you open the studio.')}
           </p>
           <dl>
-            <div><dt>Measured delay</dt><dd data-testid="latency">{calibration ? ms(calibration.latencyMs) : 'Not measured'}</dd></div>
+            <div><dt>{t('Measured delay')}</dt><dd data-testid="latency">{calibration ? ms(calibration.latencyMs) : t('Not measured')}</dd></div>
             <div>
-              <dt>Largest error left</dt>
+              <dt>{t('Largest error left')}</dt>
               <dd data-testid="verification">
-                {verification ? `${ms(verification.maxErrorMs)}, ${verification.passed ? 'on target' : `target: under ${TARGET_MS} ms`}` : 'Not checked'}
+                {verification ? `${ms(verification.maxErrorMs)}, ${verification.passed ? t('on target') : t('target: under {n} ms', { n: TARGET_MS })}` : t('Not checked')}
               </dd>
             </div>
           </dl>
           <div className="buttons">
             <button className={calibration ? 'button' : 'button main'} disabled={locked} onClick={() => run('calibrating', async () => { setVerification(null); await studio.calibrate() })}>
-              {working === 'calibrating' ? 'Measuring…' : calibration ? 'Measure again' : 'Measure delay'}
+              {working === 'calibrating' ? t('Measuring…') : calibration ? t('Measure again') : t('Measure delay')}
             </button>
             <button className="button" disabled={locked || !calibration} onClick={() => run('checking', async () => {
               const result = await studio.verifyCalibration()
               setVerification(result)
-              if (!result.passed) setMessage('The delay moved. Click Measure again, then Check.')
+              if (!result.passed) setMessage(t('The delay moved. Click Measure again, then Check.'))
             })}>
-              {working === 'checking' ? 'Checking (15 s)…' : 'Check'}
+              {working === 'checking' ? t('Checking (15 s)…') : t('Check')}
             </button>
-            <button className="button" disabled={!calibration} onClick={report}>Download report</button>
+            <button className="button" disabled={!calibration} onClick={report}>{t('Download report')}</button>
           </div>
         </>
       )}
       {message && <p className="error" role="alert">{message}</p>}
-      <div className="dialog-actions"><button className="button" onClick={onClose}>Done</button></div>
+      <div className="dialog-actions"><button className="button" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
 }
@@ -255,14 +254,14 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
 export function AddDialog({ onClose }: { onClose: () => void }) {
   const { addTrack, addBeat, addInstrument, pickFiles, appearance } = useSession()
   const choices: [icon: TrackIconName, name: string, hint: string, run: () => void][] = [
-    ['voice', 'Voice', 'Record with your microphone', addTrack],
-    ['beat', 'Beat machine', 'Tap a rhythm on a grid', addBeat],
-    ['synth', 'Instrument', 'Draw a melody, or play it on a MIDI keyboard', addInstrument],
-    ['audio', 'Audio or MIDI files', 'Import a song, or its separate tracks', pickFiles],
+    ['voice', t('Voice'), t('Record with your microphone'), addTrack],
+    ['beat', t('Beat machine'), t('Tap a rhythm on a grid'), addBeat],
+    ['synth', t('Instrument'), t('Draw a melody, or play it on a MIDI keyboard'), addInstrument],
+    ['audio', t('Audio or MIDI files'), t('Import a song, or its separate tracks'), pickFiles],
   ]
   return (
-    <Dialog title="Add a track" onClose={onClose}>
-      <h2>Add a track</h2>
+    <Dialog title={t('Add a track')} onClose={onClose}>
+      <h2>{t('Add a track')}</h2>
       <div className="choices">
         {choices.map(([icon, name, hint, run], i) => (
           <button key={name} style={withColor(trackColor(appearance, i))} onClick={() => { onClose(); run() }}>
@@ -292,24 +291,24 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
   }
   useEffect(() => () => studio.endGesture(), [studio])
   return (
-    <Dialog title="Tempo" onClose={onClose}>
-      <h2>Tempo</h2>
-      <Field label="Beats per minute (BPM)">
+    <Dialog title={t('Tempo')} onClose={onClose}>
+      <h2>{t('Tempo')}</h2>
+      <Field label={t('Beats per minute (BPM)')}>
         <span className="with-button">
           <input
             ref={input} type="number" min="20" max="300" step="0.1" defaultValue={tempo}
             onChange={(e) => { if (e.target.validity.valid && e.target.value) setTempo(+e.target.value) }}
           />
-          <button className="button" title="Click in time with the song, at least four times" onClick={(e) => { e.preventDefault(); tap(e.timeStamp) }}>Tap</button>
+          <button className="button" title={t('Click in time with the song, at least four times')} onClick={(e) => { e.preventDefault(); tap(e.timeStamp) }}>{t('Tap')}</button>
         </span>
       </Field>
-      <Field label="Beats per bar">
+      <Field label={t('Beats per bar')}>
         <select value={beatsPerBar} onChange={(e) => { const beats = +e.target.value; studio.edit((p) => ({ ...p, beatsPerBar: beats })) }}>
           {[2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => <option key={n}>{n}</option>)}
         </select>
       </Field>
-      <p className="quiet">Not sure? Click Tap in time with the song. The grid, the metronome and the echo follow. Audio already on the timeline keeps its speed.</p>
-      <div className="dialog-actions"><button className="button main" onClick={onClose}>Done</button></div>
+      <p className="quiet">{t('Not sure? Click Tap in time with the song. The grid, the metronome and the echo follow. Audio already on the timeline keeps its speed.')}</p>
+      <div className="dialog-actions"><button className="button main" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
 }
@@ -321,9 +320,9 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
   const colors = LOOKS[appearance.look][appearance.theme]
   const current = trackIcon(track)
   return (
-    <Dialog title="Track" onClose={onClose}>
-      <h2>Track</h2>
-      <Field label="Name">
+    <Dialog title={t('Track')} onClose={onClose}>
+      <h2>{t('Track')}</h2>
+      <Field label={t('Name')}>
         <input
           key={track.name} defaultValue={track.name} maxLength={200} spellCheck={false}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
@@ -334,19 +333,19 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
           }}
         />
       </Field>
-      <div className="icon-grid" role="group" aria-label="Icon" style={withColor(trackColor(appearance, track.color))}>
+      <div className="icon-grid" role="group" aria-label={t('Icon')} style={withColor(trackColor(appearance, track.color))}>
         {(Object.keys(TRACK_ICONS) as TrackIconName[]).map((icon) => (
           <button key={icon} aria-pressed={current === icon} onClick={() => set({ icon })}>
-            <TrackIcon name={icon} style={appearance.icons} />{TRACK_ICONS[icon].label}
+            <TrackIcon name={icon} style={appearance.icons} />{t(TRACK_ICONS[icon].label)}
           </button>
         ))}
       </div>
-      <div className="color-row" role="group" aria-label="Color">
+      <div className="color-row" role="group" aria-label={t('Color')}>
         {colors.map((color, i) => (
-          <button key={i} aria-label={`Color ${i + 1}`} aria-pressed={track.color % colors.length === i} style={withColor(color)} onClick={() => set({ color: i })} />
+          <button key={i} aria-label={t('Color {n}', { n: i + 1 })} aria-pressed={track.color % colors.length === i} style={withColor(color)} onClick={() => set({ color: i })} />
         ))}
       </div>
-      <div className="dialog-actions"><button className="button main" onClick={onClose}>Done</button></div>
+      <div className="dialog-actions"><button className="button main" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
 }
@@ -366,32 +365,32 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
   const commands = useMemo<Command[]>(() => {
     const { studio, state, setView, setDialog, appearance, setAppearance, track } = session
     return [
-      { name: 'Play or pause', shortcut: 'Space', run: session.togglePlay },
-      { name: 'Record', shortcut: 'R', run: session.record },
-      { name: 'Loop', shortcut: 'L', run: session.toggleLoop },
-      { name: 'Metronome', shortcut: 'K', run: () => studio.setMetronome(!state.metronome) },
-      { name: 'Split clip at the playhead', shortcut: 'T', run: session.splitClips },
-      { name: 'Duplicate clip', shortcut: '⌘D', run: session.duplicateClips },
-      { name: 'Delete clip', shortcut: '⌫', run: session.removeClips },
-      { name: 'Add a voice track', run: session.addTrack },
-      { name: 'Add a beat', run: session.addBeat },
-      { name: 'Add an instrument', run: session.addInstrument },
-      ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
+      { name: t('Play or pause'), shortcut: 'Space', run: session.togglePlay },
+      { name: t('Record'), shortcut: 'R', run: session.record },
+      { name: t('Loop'), shortcut: 'L', run: session.toggleLoop },
+      { name: t('Metronome'), shortcut: 'K', run: () => studio.setMetronome(!state.metronome) },
+      { name: t('Split clip at the playhead'), shortcut: 'T', run: session.splitClips },
+      { name: t('Duplicate clip'), shortcut: '⌘D', run: session.duplicateClips },
+      { name: t('Delete clip'), shortcut: '⌫', run: session.removeClips },
+      { name: t('Add a voice track'), run: session.addTrack },
+      { name: t('Add a beat'), run: session.addBeat },
+      { name: t('Add an instrument'), run: session.addInstrument },
+      ...(track ? [{ name: t('Rename track, change its icon or color'), run: () => setDialog('track') }] : []),
       ...(track && hasRecording(state.project, track) ? [{ name: t('Turn {name} into notes', { name: track.name }), run: () => session.attempt(() => session.writeNotes(track.id)) }] : []),
-      { name: 'Import audio', run: session.pickFiles },
-      { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
-      { name: 'Audio input and output', run: () => setDialog('audio') },
-      { name: 'Tempo', run: () => setDialog('tempo') },
-      { name: 'Projects', run: session.goHome },
-      { name: 'Show the arrangement', shortcut: '1', run: () => setView('arrange') },
-      { name: 'Show the mixer', shortcut: '2', run: () => setView('mix') },
-      { name: 'Show the stage', shortcut: '3', run: () => setView('stage') },
-      { name: 'Day or night', run: () => setAppearance({ ...appearance, mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
-      ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: `Look: ${LOOKS[look].label}`, run: () => setAppearance({ ...appearance, look }) })),
-      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => session.setStyle(track.id, s) })) : []),
-      ...state.project.tracks.flatMap((t) => [
-        { name: `${t.solo ? 'Unsolo' : 'Solo'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { solo: !t.solo })) },
-        { name: `${t.muted ? 'Unmute' : 'Mute'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { muted: !t.muted })) },
+      { name: t('Import audio'), run: session.pickFiles },
+      { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
+      { name: t('Audio input and output'), run: () => setDialog('audio') },
+      { name: t('Tempo'), run: () => setDialog('tempo') },
+      { name: t('Projects'), run: session.goHome },
+      { name: t('Show the arrangement'), shortcut: '1', run: () => setView('arrange') },
+      { name: t('Show the mixer'), shortcut: '2', run: () => setView('mix') },
+      { name: t('Show the stage'), shortcut: '3', run: () => setView('stage') },
+      { name: t('Day or night'), run: () => setAppearance({ ...appearance, mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
+      ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: t('Look: {name}', { name: LOOKS[look].label }), run: () => setAppearance({ ...appearance, look }) })),
+      ...(track ? STYLES.map((s) => ({ name: t('Voice style: {name}', { name: t(s.name) }), run: () => session.setStyle(track.id, s) })) : []),
+      ...state.project.tracks.flatMap((track) => [
+        { name: track.solo ? t('Unsolo {name}', { name: track.name }) : t('Solo {name}', { name: track.name }), run: () => studio.edit((p) => edit.updateTrack(p, track.id, { solo: !track.solo })) },
+        { name: track.muted ? t('Unmute {name}', { name: track.name }) : t('Mute {name}', { name: track.name }), run: () => studio.edit((p) => edit.updateTrack(p, track.id, { muted: !track.muted })) },
       ]),
     ]
   }, [session])
@@ -408,9 +407,9 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
   }, [index])
 
   return (
-    <Dialog title="Commands" onClose={onClose}>
+    <Dialog title={t('Commands')} onClose={onClose}>
       <input
-        className="search" autoFocus aria-label="Command" placeholder="Type a command" value={query}
+        className="search" autoFocus aria-label={t('Command')} placeholder={t('Type a command')} value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0) }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') setActive(index + 1)
@@ -426,7 +425,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
             <span>{c.name}</span><span className="quiet">{c.shortcut && shortcut(c.shortcut)}</span>
           </button>
         ))}
-        {!found.length && <p className="quiet">No command found.</p>}
+        {!found.length && <p className="quiet">{t('No command found.')}</p>}
       </div>
     </Dialog>
   )
