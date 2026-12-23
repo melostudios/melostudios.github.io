@@ -177,7 +177,7 @@ try {
 
   await selectSong()
   await page.setOfflineMode(true)
-  await page.evaluate(() => [...document.querySelectorAll('.languages button')].find((b) => b.textContent === 'FRA').click())
+  await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
   await click('Séparer la voix')
   await until(() => document.querySelector('.work')?.textContent.includes('Séparation de la voix'))
   await page.screenshot({ path: `${SHOTS}/separation-french.png` })
