@@ -1,9 +1,8 @@
 import { unzip, zip, type Zippable } from 'fflate'
-import { isPattern, newId, parseProject, type Project } from './model'
+import { isPattern, newId, parseProject, toStored, usedAssets, type Project } from './model'
 
 /** A `.melo` file is an ordinary ZIP: `project.json` plus the original audio files. */
 export const PROJECT_EXTENSION = 'melo'
-export const usedAssets = (p: Project) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
 
 /** Those that have a file. Beats and notes are computed. */
 export const recordedAssets = (p: Project) => new Set([...usedAssets(p)].filter((id) => !isPattern(p.assets[id])))
@@ -25,7 +24,7 @@ export async function packProject(
   const missing: string[] = []
   const used = usedAssets(project)
   const assets = Object.fromEntries(Object.entries(project.assets).filter(([id]) => used.has(id)))
-  const files = [{ path: 'project.json', data: new Blob([JSON.stringify({ ...project, assets }, null, 2)]) }]
+  const files = [{ path: 'project.json', data: new Blob([JSON.stringify(toStored({ ...project, assets }), null, 2)]) }]
   for (const asset of Object.values(assets)) {
     if (isPattern(asset)) continue
     const data = await load(asset.id).catch(() => undefined)
