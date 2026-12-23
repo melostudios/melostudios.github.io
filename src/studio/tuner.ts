@@ -88,7 +88,7 @@ export class Tuner {
       .filter((t) => isActive(t.tune))
       .flatMap((t) =>
         [...new Set(t.clips.map((c) => c.assetId))]
-          .filter((assetId) => this.original(assetId))
+          .filter((assetId) => this.original(assetId) && !project.assets[assetId].beat) // A drum has no note to correct.
           .map((assetId) => ({ key: keyOf(t.tune, assetId), slot: slotOf(t.id, assetId), trackId: t.id, assetId, tune: t.tune })),
       )
   }

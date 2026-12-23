@@ -1,3 +1,4 @@
+import { parseBeat, type Beat } from './beat'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
@@ -7,6 +8,8 @@ export const MIN_CLIP = 0.01
 export const MAX_TRACKS = 32
 /** Only there to reject absurd files: a project may last a whole day. */
 export const MAX_DURATION = 24 * 60 * 60
+/** A beat lives in memory: it can last as long as a song, not a whole day. */
+export const MAX_BEAT_DURATION = 15 * 60
 
 export interface Asset {
   id: string
@@ -14,6 +17,8 @@ export interface Asset {
   /** MIME type of the stored file. */
   type: string
   duration: number
+  /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
+  beat?: Beat
 }
 
 export interface Clip {
@@ -149,6 +154,9 @@ export function newProject(name = 'Untitled'): Project {
   }
 }
 
+/** The beat of a track, if it comes from the beat machine. */
+export const beatAsset = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find((a) => a.beat)
+
 export const clipEnd = (c: Clip) => c.start + c.duration
 
 export function projectDuration(p: Project): number {
@@ -182,11 +190,13 @@ export function parseProject(data: unknown): Project {
   for (const raw of Object.values(object(p.assets, 'assets'))) {
     const a = object(raw, 'asset')
     const id = identifier(a.id)
+    const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
     assets[id] = {
       id,
       name: text(a.name, 'Audio'),
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
-      duration: number(a.duration, 0, MAX_DURATION, 0),
+      duration: number(a.duration, 0, beat ? MAX_BEAT_DURATION : MAX_DURATION, 0),
+      ...(beat && { beat }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)

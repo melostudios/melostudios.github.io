@@ -5,6 +5,9 @@ import { newId, parseProject, type Project } from './model'
 export const PROJECT_EXTENSION = 'melo'
 export const usedAssets = (p: Project) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
 
+/** Those that have a file. A beat is computed from its pattern. */
+export const recordedAssets = (p: Project) => new Set([...usedAssets(p)].filter((id) => !p.assets[id].beat))
+
 export async function zipFiles(files: { path: string; data: Blob }[]): Promise<Blob> {
   const entries: Zippable = {}
   // Audio barely compresses: storing it as is keeps saving fast.
@@ -24,6 +27,7 @@ export async function packProject(
   const assets = Object.fromEntries(Object.entries(project.assets).filter(([id]) => used.has(id)))
   const files = [{ path: 'project.json', data: new Blob([JSON.stringify({ ...project, assets }, null, 2)]) }]
   for (const asset of Object.values(assets)) {
+    if (asset.beat) continue
     const data = await load(asset.id).catch(() => undefined)
     if (data) files.push({ path: `audio/${asset.id}`, data })
     else missing.push(asset.name)
@@ -49,7 +53,7 @@ export async function unpackProject(file: Blob): Promise<{ project: Project; aud
   }
   const project = { ...parseProject(data), id: newId() }
   const audio = new Map<string, Blob>()
-  for (const id of usedAssets(project)) {
+  for (const id of recordedAssets(project)) {
     const bytes = entries[`audio/${id}`]
     if (!bytes) continue // The project still opens, and says what is missing.
     audio.set(id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: project.assets[id].type }))

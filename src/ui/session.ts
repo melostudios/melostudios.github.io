@@ -23,6 +23,9 @@ export interface Session {
   showTakes: (trackId: string | null) => void
   /** Files are being read: the project must stay open until they are in. */
   importing: boolean
+  /** The settings of the selected track are open. */
+  adjusting: boolean
+  setAdjusting: (adjusting: boolean) => void
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
   setAppearance: (appearance: Appearance) => void
@@ -35,6 +38,7 @@ export interface Session {
   record: () => void
   togglePlay: () => void
   addTrack: () => void
+  addBeat: () => void
   removeTrack: (trackId: string) => void
   importFiles: (files: File[]) => void
   pickFiles: () => void
