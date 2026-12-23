@@ -15,7 +15,8 @@
   --accent: #5b3fd0; --record: #d9470f; --glass: #ffffffe6; --tint: 9%; --card: #fff;
   --shadow: 0 2px 8px #0000000a, 0 18px 56px #00000024; --lift: 0 1px 2px #0000000d, 0 4px 16px #00000014; --edge: 0 0 40px #00000012; --thumb: #fff; --thumb-shadow: 0 0 0 0.5px #0003, 0 2px 6px #0004; --soft: color-mix(in srgb, var(--ink) 6%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 11%, #0000);
 }
-:root:not([data-look='minimal']) { --well: var(--bg); --card: var(--panel); --tint: 22%; }
+:root:not([data-look='minimal']) { --well: var(--bg); --card: color-mix(in srgb, var(--ink) 9%, var(--panel)); --tint: 22%; }
+:root[data-theme='light']:not([data-look='minimal']) { --card: #fff; }
 [data-look='clips'] { --font: Figtree, system-ui, sans-serif; --display: Gabarito, var(--font); --radius: 10px; }
 [data-look='wave'] { --font: Sora, system-ui, sans-serif; --display: var(--font); --radius: 4px; }
 [data-look='reel'] { --font: 'Instrument Sans', system-ui, sans-serif; --display: Unbounded, var(--font); --radius: 18px; }

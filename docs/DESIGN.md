@@ -32,7 +32,7 @@ Four looks share the same layout, each with a day and a night mode. One icon in 
 | Wave | Blue with a coral accent | Sora |
 | Reel | Plum and yellow, rounded | Unbounded, Instrument Sans |
 
-The studio keeps what the home page promises: the same track colors, and the same rounded bars for the sound. Only what is chosen or under the pointer has a background. Menus and lists float, with rounded corners and a check mark.
+The studio keeps what the home page promises: the same track colors, and the same rounded bars for the sound. Only what is chosen or under the pointer has a background. Menus and lists float, with rounded corners and a check mark. Areas are told apart by wide, light shadows rather than lines: `--lift` for cards and clips, `--shadow` for what floats, `--edge` for the side of a large area. At night, a thin highlight at the top does the same work.
 
 Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/look.tsx`. Logos are in `design/logo/`. The fonts are served by the app, so nothing is loaded from another site.
 
