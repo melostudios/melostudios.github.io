@@ -53,6 +53,7 @@ export function Menu() {
           {item(t('All commands'), shortcut('⌘K'), () => setDialog('commands'))}
           <hr />
           <button className="item" aria-label={t('Look')} onClick={() => setPage('look')}>{t('Look')}<span className="quiet">{LOOKS[appearance.look].label}<Icon name="next" /></span></button>
+          {item(t('Report a problem'), '', () => setDialog('feedback'))}
           <LanguageSwitch className="item narrow-only" full />
           <ModeSwitch className="narrow-only" full mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
         </div>

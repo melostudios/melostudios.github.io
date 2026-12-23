@@ -1,6 +1,6 @@
 import type { Asset, Project } from './model'
 import { isIdentifier, mentionedAudio, newId, toStored } from './model'
-import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './markdown'
+import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Setting, type Settings } from './markdown'
 import type { LeftBehind, ProjectStore, ProjectSummary } from './storage'
 
 /**
@@ -117,11 +117,12 @@ export class FolderStore implements ProjectStore {
     })
   }
 
-  saveSettings(change: Settings): Promise<void> {
+  /** `all` are the settings the file must hold: those that are missing are added with their value. */
+  saveSettings(change: Settings, all: Setting[]): Promise<void> {
     return this.alone(async () => {
       const file = await this.settingsFile()
       if (!file) return // Both names are taken by files of the artist.
-      const next = writeSettings(file.text, change)
+      const next = writeSettings(file.text, change, all)
       if (next !== file.text) await write(this.root, file.name, new Blob([next]))
     })
   }

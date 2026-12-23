@@ -59,7 +59,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 
 - **French or English**, day or night, four looks and four icon sets. Tell us which ones you prefer.
 
-What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try the design preview](https://melostudios.github.io/mockup/).
+What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Browser support
 
@@ -73,7 +73,7 @@ The studio keeps your music in a folder of your computer. Only Chrome and Edge a
 
 ## Where your work is saved
 
-**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. Your settings are in `Melo Studios.md`, in the same folder. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. All your settings, language included, are in `Melo Studios.md`, in the same folder: you can read and change them there. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
 **In Safari and Firefox**, projects stay in the browser, on your device, and clearing the browser data erases them. Use **Export**, then **Complete project**, to keep a `.melo` copy or to continue on another computer.
 
@@ -88,7 +88,7 @@ Melo Studios is built so that nobody stands between you and your music.
 - **Your files stay with you.** Projects and recordings live on your device, in the folder you choose. There is no copy anywhere else.
 - **Open formats.** Recordings are ordinary audio files. A `.melo` file is an ordinary ZIP or JSON file that other software can read.
 - **No account and no tracker.** There is nothing to sign up for, and nobody measures what you do.
-- **The page talks only to its own site.** A security policy makes the browser block requests to any other site.
+- **The page talks only to its own site**, with two exceptions that wait for you to press a button: the lyrics search sends a title and an artist to LRCLIB, and "Report a problem" sends your message to Formspree. A security policy makes the browser block requests to any other site.
 - **It cannot be taken away.** The code is open, and the built studio is a set of plain files: anyone can host it, or keep using it without a network.
 
 ## About
@@ -158,7 +158,7 @@ The target is an error under 10 ms after correction. The report contains your br
 | `src/audio/wav.ts` | 24-bit WAV export |
 | `src/App.tsx`, `src/ui/` | User interface ([design guide](docs/DESIGN.md)) |
 | `src/i18n/` | French and English ([how to translate](docs/DESIGN.md#languages)) |
-| `public/mockup/` | Interactive design preview, separate from the studio |
+| `public/mockup/` | The demo song of the pictures, and a redirect from the address of the first design |
 
 The app plays short sounds, finds them again in the microphone signal and works out the total delay. Each take is then moved earlier by that amount. The delay can change every time audio starts, so measure it again in each session.
 

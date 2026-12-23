@@ -48,7 +48,8 @@ const subscribe = (listener: () => void) => {
 
 type Settings = Omit<Appearance, 'theme'>
 
-function loadSettings(): Settings {
+/** What this browser remembers, until the folder of the artist is open. */
+export function savedAppearance(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     // Before modes existed, the theme was saved without having been chosen.
@@ -67,6 +68,10 @@ const MODE_NAMES: Record<Mode, string> = { light: 'Day', dark: 'Night', system: 
 export const appearanceSettings = ({ look, mode, icons }: Settings): Record<string, string> =>
   ({ 'Day or night': MODE_NAMES[mode], Look: LOOKS[look].label, 'Track icons': ICON_STYLES[icons] })
 
+/** What can be written for each of them. */
+export const appearanceChoices = (): Record<string, string[]> =>
+  ({ 'Day or night': Object.values(MODE_NAMES), Look: Object.values(LOOKS).map(({ label }) => label), 'Track icons': Object.values(ICON_STYLES) })
+
 /** Reads the words back. The file may have been changed by hand: what makes no sense keeps its current value. */
 export function readAppearance(settings: Record<string, string>, current: Settings): Settings {
   const find = <T extends string>(names: Record<T, string>, written: string | undefined, otherwise: T): T =>
@@ -82,7 +87,7 @@ export function readAppearance(settings: Record<string, string>, current: Settin
 
 /** The look and the mode, shared by the first screen and the studio, and kept for the next visit. */
 export function useAppearance(): [Appearance, Dispatch<SetStateAction<Settings>>] {
-  const [settings, setSettings] = useState(loadSettings)
+  const [settings, setSettings] = useState(savedAppearance)
   const { look, icons, mode } = settings
   const system: Theme = useSyncExternalStore(subscribe, () => night?.matches ?? false) ? 'dark' : 'light'
   const theme = mode === 'system' ? system : mode

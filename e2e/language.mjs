@@ -16,8 +16,8 @@ const check = (ok, message) => {
   if (!ok) failed = true
 }
 const TOUR = {
-  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste'] },
-  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track'] },
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Qu’est-ce qui utilise l’IA'] },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'What uses AI?'] },
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [
@@ -156,6 +156,33 @@ try {
   check(await page.$eval('.menu-panel .language', (n) => n.offsetWidth > 0 && n.textContent === 'English'), 'and stays easy to find')
   await shot('phone-fr')
   await page.keyboard.press('Escape')
+
+  // The settings file of the folder holds everything, and has the last word over the browser.
+  const settingsFile = (change) => page.evaluate(async (pairs) => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('My music')
+    const file = await folder.getFileHandle('Melo Studios.md')
+    let text = await (await file.getFile()).text()
+    for (const [from, to] of pairs) text = text.replace(from, to)
+    if (pairs.length) {
+      const writer = await file.createWritable()
+      await writer.write(text)
+      await writer.close()
+    }
+    return text
+  }, change)
+  await new Promise((r) => setTimeout(r, 1000))
+  const written = await settingsFile([])
+  check(['Language: Français', 'Day or night: Day', 'Look: Minimal', 'Track icons: Solid', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
+  check(written.includes('| Language | Français, English |'), 'and says what can be written')
+  await settingsFile([['- Language: Français', '- Language: english'], ['- Day or night: Day', 'My own line.\n- Day or night: Night']])
+  await visit()
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', { timeout: 5000 }).catch(() => {})
+  check(await sees('New project') && (await page.$eval('html', (n) => n.dataset.theme)) === 'dark', 'changed by hand, it decides when the studio opens')
+  await page.evaluate(() => localStorage.clear())
+  await visit()
+  check(await sees('New project') && (await page.$eval('html', (n) => n.dataset.theme)) === 'dark', 'even in a browser that remembers nothing')
+  const kept = await settingsFile([['- Day or night: Night', '- Day or night: Day']])
+  check(kept.includes('- Language: english\nMy own line.\n'), 'and stays as the artist wrote it')
 
   for (const [code, words] of Object.entries(TOUR)) {
     await page.setViewport({ width: 1280, height: 800 })

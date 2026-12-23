@@ -127,7 +127,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .beta::after { content: ''; position: absolute; inset: -12px -8px; }
 .beta:hover { color: var(--ink); }
 .beta-panel { position: fixed; inset: auto; width: 280px; margin: 0; padding: 16px; border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 1.45; }
-.beta-panel a { display: inline-block; margin-top: 10px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.beta-panel .link { margin-top: 10px; color: var(--ink); text-underline-offset: 3px; }
 
 .workspace { flex: 1; min-height: 0; position: relative; display: flex; background: var(--lane); }
 .workspace > section { flex: 1; }
@@ -360,6 +360,9 @@ dialog h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 dialog h3 { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .field { display: grid; gap: 6px; }
 .field select, .field input { width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--raised); }
+.field textarea { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--raised); color: inherit; font: inherit; line-height: 1.45; resize: vertical; }
+.feedback { display: grid; gap: 14px; }
+.feedback .quiet { font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .in-out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .in-out > * { min-width: 0; }
 .with-button { align-items: center; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
@@ -493,6 +496,12 @@ dialog details .credit-form { margin: 12px 0; }
 .licenses dd { margin: 0; text-align: left; }
 .conditions { display: grid; justify-items: start; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--well); }
 .conditions h3, .conditions ul { margin: 0; }
+.separate { display: inline-flex; align-items: center; gap: 6px; }
+.ai-badge { flex: none; min-width: 30px; min-height: 30px; padding: 0 8px; border-radius: 15px; color: var(--quiet); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ai-badge:hover, .ai-badge:focus-visible { color: var(--ink); }
+.ai-part { display: grid; gap: 4px; }
+.ai-part ul { margin: 0; padding-left: 18px; }
+.ai-part b { font-weight: 500; }
 .conditions ul { padding-left: 18px; }
 .conditions .button { background: var(--card); box-shadow: var(--lift); }
 .licenses { margin: 0 0 12px; }

@@ -93,6 +93,14 @@ It adds a track for the voice and one for the instruments under the song, and mu
 
 The network is the "2stems" model of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); it was trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original file. Do not replace it without checking the license of the **weights**, not only of the code.
 
+## Saying where AI is used
+
+`ai.ts` lists the tools that rely on a neural network and how to recognise the sounds they made. The badge in the interface, the summary of the project and the exported files all read it, and [AI.md](AI.md) explains it to musicians. A tool that is not listed there must not ship.
+
+- `aiIn(project, heard, range)` gives the tools behind what is heard. A mix leaves out muted tracks, an excerpt what is outside it, and each separate track speaks for itself.
+- `aiStatement(tools)` is the sentence written in the comment of the file (WAV, FLAC, MP3, Opus, M4A). It never contains the name of a song or a track.
+- An exported file that is imported again is an ordinary sound: its comment is not read back.
+
 ## Where projects live
 
 By default in the browser's own storage. In Chrome and Edge (`folderSupported`), the artist can choose a folder of the computer instead:
@@ -118,7 +126,7 @@ My song/
 
 Everything is an open format, works without a network, and can be copied, synchronised or backed up like any folder.
 
-- **`Melo Studios.md`** holds lines such as `- Look: Wave`. `studio.saveSettings({ Look: 'Wave' })` changes them, and `state.settings` holds what was read. People can edit the file: check every value before using it. Lines we do not know are kept. Without a folder, settings stay in the browser. The microphone, its input and the output are remembered here by name, because identifiers change from one browser to the next: `openMicrophone()` without an argument finds them again.
+- **`Melo Studios.md`** holds lines such as `- Look: Wave`. `studio.saveSettings({ Look: 'Wave' })` changes them, and `state.settings` holds what was read. People can edit the file: check every value before using it. Lines we do not know are kept. Every setting is in the file, with its current value and a table of what can be written: `Studio.create({ settings })` takes the name, value and choices of those of the interface (`src/ui/preferences.ts`), and those missing from the file are added when the folder opens. The file has the last word over the browser, except for what the artist changed on the screen before the folder was open. Without a folder, settings stay in the browser. The microphone, its input and the output are remembered here by name, because identifiers change from one browser to the next: `openMicrophone()` without an argument finds them again.
 - **`My song.md`** is written at each save and never read. Once somebody changes it, it is theirs, and the summary goes to `My song - summary.md`.
 - **`exports`**: `studio.saveExport(file)` puts an export there without overwriting anything, and returns its path, or null without a folder.
 
