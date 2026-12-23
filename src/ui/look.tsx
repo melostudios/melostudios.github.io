@@ -13,13 +13,13 @@ export interface Appearance {
 export const LOOKS: Record<LookName, { label: string; dark: string[]; light: string[] }> = {
   minimal: {
     label: 'Minimal',
-    dark: ['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#86d9b8', '#f0d36b'],
-    light: ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#35ac7f', '#c9a21c'],
+    dark: ['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#ff9fd0', '#f5d565'],
+    light: ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'],
   },
   clips: {
     label: 'Clips',
-    dark: ['#ff8f4a', '#cdbbff', '#a9dcc8', '#f7dc7a', '#b7c9ff', '#ffb889'],
-    light: ['#ee6a1c', '#9a7df0', '#3da583', '#d1a92a', '#6d86e8', '#f08a45'],
+    dark: ['#ff8f4a', '#cdbbff', '#f5a9c8', '#f7dc7a', '#b7c9ff', '#ffb889'],
+    light: ['#ee6a1c', '#9a7df0', '#d9578f', '#d1a92a', '#6d86e8', '#f08a45'],
   },
   wave: {
     label: 'Wave',
@@ -46,14 +46,37 @@ export function loadAppearance(): Appearance {
   return { look: 'minimal', theme, icons: 'solid' }
 }
 
-export function applyAppearance(appearance: Appearance) {
-  document.documentElement.dataset.look = appearance.look
-  document.documentElement.dataset.theme = appearance.theme
+export function saveAppearance(appearance: Appearance) {
   try {
     localStorage.setItem(KEY, JSON.stringify(appearance))
   } catch {
     // Private browsing: the choice lasts until the page closes.
   }
+}
+
+const HOME_KEY = 'melo:home-theme'
+
+/** The home page is white until somebody turns the night on there. The studio keeps its own look. */
+export function loadHomeTheme(): Theme {
+  try {
+    return localStorage.getItem(HOME_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+export function saveHomeTheme(theme: Theme) {
+  try {
+    localStorage.setItem(HOME_KEY, theme)
+  } catch {
+    // Same as above.
+  }
+}
+
+export function showAppearance({ look, theme }: Pick<Appearance, 'look' | 'theme'>, screen: 'home' | 'studio') {
+  Object.assign(document.documentElement.dataset, { look, theme, screen })
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', color)
 }
 
 export function trackColor({ look, theme }: Appearance, color: number): string {

@@ -4,6 +4,8 @@ import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
 export const FORMAT_VERSION = 5
+/** Only the versions whose whole content is read here: 3 and 4 are for notes and credits, which are not yet. */
+const READABLE = [1, 2, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -75,6 +77,8 @@ export interface Tune {
   speedMs: number
   /** Sings another note of the scale: 2 is a third above, -3 a fourth below, 7 an octave up in a scale of 7 notes. */
   harmony: number
+  /** Tuning of the song compared with A at 440 Hz, in hundredths of a semitone. */
+  cents: number
 }
 
 export interface Track {
@@ -109,7 +113,7 @@ export interface Project {
   lyrics?: Lyrics
 }
 
-export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
+export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0, cents: 0 })
 
 /** Every recording a stored project mentions, even in a part that `parseProject` would drop. */
 export function mentionedAudio(raw: unknown): Set<string> {
@@ -206,9 +210,9 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (!Number.isInteger(p.version) || (p.version as number) < 1 || (p.version as number) > FORMAT_VERSION) {
+  if (!READABLE.includes(p.version as number)) {
     throw new Error(
-      typeof p.version === 'number' && p.version > FORMAT_VERSION
+      Number.isInteger(p.version) && (p.version as number) > 1
         ? 'This project was made with a newer version of Melo Studios.'
         : 'This is not a Melo Studios project.',
     )
@@ -324,6 +328,7 @@ function parseTune(raw: unknown): Tune {
     amount: number(t.amount, 0, 1, d.amount),
     speedMs: number(t.speedMs, 0, 500, d.speedMs),
     harmony: Math.round(number(t.harmony, -7, 7, d.harmony)),
+    cents: number(t.cents, -50, 50, d.cents),
   }
 }
 
