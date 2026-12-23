@@ -33,3 +33,6 @@ jobs:
       - run: node e2e/offline.mjs
       - run: node e2e/folder.mjs
       - run: node e2e/studio.mjs
+      - run: node e2e/safety.mjs
+      - run: node e2e/sound.mjs
+      - run: node e2e/voice.mjs
