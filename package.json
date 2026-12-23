@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "npm run build && node e2e/home.mjs && node e2e/interface.mjs && node e2e/studio.mjs && node e2e/stage.mjs && node e2e/visual.mjs && node e2e/language.mjs && node e2e/beat.mjs && node e2e/notes.mjs && node e2e/lyrics.mjs && node e2e/melody.mjs && node e2e/offline.mjs && node e2e/separation.mjs && node e2e/voice.mjs && node e2e/folder.mjs && node e2e/safety.mjs && node e2e/sound.mjs",
+    "test:e2e": "npm run build && node e2e/home.mjs && node e2e/interface.mjs && node e2e/studio.mjs && node e2e/stage.mjs && node e2e/visual.mjs && node e2e/language.mjs && node e2e/beat.mjs && node e2e/notes.mjs && node e2e/lyrics.mjs && node e2e/melody.mjs && node e2e/offline.mjs && node e2e/library.mjs && node e2e/separation.mjs && node e2e/voice.mjs && node e2e/folder.mjs && node e2e/safety.mjs && node e2e/sound.mjs",
     "bench": "node e2e/capacity.mjs"
   },
   "dependencies": {

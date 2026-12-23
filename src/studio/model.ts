@@ -1,12 +1,13 @@
 import { parseLyrics, type Lyrics } from '../lyrics/lyrics'
 import { beatSeconds, parseBeat, type Beat } from './beat'
+import { parseCredit, type Credit } from './credit'
 import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 5
-/** Only the versions whose whole content is read here: 4 is for credits, which are not yet. */
-const READABLE = [1, 2, 3, FORMAT_VERSION]
+export const FORMAT_VERSION = 6
+/** Only the versions whose whole content is read here. 4 was never used. */
+const READABLE = [1, 2, 3, 5, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -31,6 +32,8 @@ export interface Asset {
   beat?: Beat
   /** For instruments: the notes to play. Works like `beat`. */
   part?: Part
+  /** For music by somebody else: its author and license. */
+  credit?: Credit
 }
 
 export interface Clip {
@@ -141,11 +144,11 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3) or lyrics (5) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5) or licenses (6) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -241,6 +244,7 @@ export function parseProject(data: unknown): Project {
     const id = identifier(a.id)
     const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
     const part = beat || a.part === undefined ? undefined : parsePart(a.part)
+    const credit = parseCredit(a.credit)
     all[id] = {
       id,
       name: text(a.name, 'Audio'),
@@ -249,6 +253,7 @@ export function parseProject(data: unknown): Project {
       ...((a.stem === 'voice' || a.stem === 'instruments') && { stem: a.stem as SongPart }),
       ...(beat && { beat }),
       ...(part && { part }),
+      ...(credit && { credit }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)

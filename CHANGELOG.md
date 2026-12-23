@@ -19,6 +19,7 @@ First public version.
 - Seven instruments, a note editor, MIDI keyboards and MIDI files.
 - Hum or play a melody, and turn it into notes that an instrument plays.
 - Import of WAV, FLAC, MP3, Opus and M4A files.
+- Free music to sing over, with its license and what it lets you publish.
 
 ### Voice
 

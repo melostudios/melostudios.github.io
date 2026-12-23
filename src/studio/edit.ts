@@ -1,4 +1,5 @@
 import type { Beat } from './beat'
+import type { Credit } from './credit'
 import type { Scale } from './tune'
 import {
   clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack,
@@ -74,6 +75,12 @@ export function updateTrack(
   change: Partial<Pick<Track, 'name' | 'color' | 'icon' | 'gain' | 'pan' | 'muted' | 'solo' | 'effects' | 'tune'>>,
 ): Project {
   return mapTrack(p, trackId, (t) => ({ ...t, ...change }))
+}
+
+/** Says who made an imported piece of music, or that it is the artist's own (`undefined`). */
+export function setCredit(p: Project, assetId: string, credit: Credit | undefined): Project {
+  const { credit: _, ...asset } = p.assets[assetId]
+  return addAsset(p, credit ? { ...asset, credit } : asset)
 }
 
 export function addAsset(p: Project, asset: Asset): Project {
@@ -314,7 +321,10 @@ export function addMelody(p: Project, trackId: string, notes: SungNote[], instru
   if (length > MAX_PART) throw new Error('This melody is too long for one part. Select some of its clips first.')
   if ((length * 60) / p.tempo > roomForPatterns(p)) throw new Error(FULL)
   const part = addNotes(newPart(length), toBeats(notes, p.tempo, start))
-  const next = addPattern(p, instrument, { part }, { times: 1, start })
+  let next = addPattern(p, instrument, { part }, { times: 1, start })
+  // A melody taken from the music of somebody else is still theirs.
+  const credit = p.tracks.find((t) => t.id === trackId)?.clips.map((c) => p.assets[c.assetId]?.credit).find(Boolean)
+  if (credit) next = setCredit(next, next.tracks.at(-1)!.clips[0].assetId, credit)
   return reorderTrack(next, instrument.id, p.tracks.findIndex((t) => t.id === trackId) + 1)
 }
 

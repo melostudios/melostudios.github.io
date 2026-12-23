@@ -7,6 +7,7 @@ import { hasRecording, projectDuration } from '../studio/model'
 import { Field, Segments, Switch } from './controls'
 import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
+import { PublishingConditions, TrackCredits } from './Library'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
 import { explain, saveFile, useFrame, useSession } from './session'
@@ -95,6 +96,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </select>
         </Field>
       )}
+      <PublishingConditions project={state.project} mix={content === 'mix'} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button className="button" onClick={onClose}>{t('Cancel')}</button>
@@ -252,11 +254,12 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
 
 /** What a new track can be. */
 export function AddDialog({ onClose }: { onClose: () => void }) {
-  const { addTrack, addBeat, addInstrument, pickFiles, appearance } = useSession()
+  const { addTrack, addBeat, addInstrument, pickFiles, setDialog, appearance } = useSession()
   const choices: [icon: TrackIconName, name: string, hint: string, run: () => void][] = [
     ['voice', t('Voice'), t('Record with your microphone'), addTrack],
     ['beat', t('Beat machine'), t('Tap a rhythm on a grid'), addBeat],
     ['synth', t('Instrument'), t('Draw a melody, or play it on a MIDI keyboard'), addInstrument],
+    ['strings', t('Free music'), t('Pick a song or a loop you can use freely'), () => setDialog('library')],
     ['audio', t('Audio or MIDI files'), t('Import a song, or its separate tracks'), pickFiles],
   ]
   return (
@@ -345,6 +348,7 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
           <button key={i} aria-label={t('Color {n}', { n: i + 1 })} aria-pressed={track.color % colors.length === i} style={withColor(color)} onClick={() => set({ color: i })} />
         ))}
       </div>
+      <TrackCredits track={track} />
       <div className="dialog-actions"><button className="button main" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
@@ -378,6 +382,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       ...(track ? [{ name: t('Rename track, change its icon or color'), run: () => setDialog('track') }] : []),
       ...(track && hasRecording(state.project, track) ? [{ name: t('Turn {name} into notes', { name: track.name }), run: () => session.attempt(() => session.writeNotes(track.id)) }] : []),
       { name: t('Import audio'), run: session.pickFiles },
+      { name: t('Free music'), run: () => setDialog('library') },
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
       { name: t('Audio input and output'), run: () => setDialog('audio') },
       { name: t('Tempo'), run: () => setDialog('tempo') },

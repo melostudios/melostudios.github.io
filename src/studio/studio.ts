@@ -5,6 +5,7 @@ import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from '.
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
+import { creditsFile, creditsOf, type Credit } from './credit'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
@@ -892,12 +893,12 @@ export class Studio {
     return asset
   }
 
-  /** Imports files, each on its own new track, all starting at the same point. One undo step. */
-  importFiles(files: File[], start = 0): Promise<ImportResult> {
-    return this.inTurn(() => this.importNow(files, start))
+  /** Imports files, each on its own new track, all starting at the same point. One undo step. `credit` is for music by somebody else. */
+  importFiles(files: File[], start = 0, credit?: Credit): Promise<ImportResult> {
+    return this.inTurn(() => this.importNow(files, start, credit))
   }
 
-  private async importNow(files: File[], start: number): Promise<ImportResult> {
+  private async importNow(files: File[], start: number, credit?: Credit): Promise<ImportResult> {
     const failed: ImportResult['failed'] = []
     const assets: Asset[] = []
     // One at a time: decoding a dozen songs together would exhaust a phone's memory.
@@ -905,7 +906,7 @@ export class Studio {
       try {
         if (this.project.tracks.length + assets.length >= MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
         const asset = await this.storeAsset(file, file.name.replace(/\.[^.]+$/, '') || file.name, start)
-        assets.push(asset)
+        assets.push(credit ? { ...asset, credit: { ...credit, title: credit.title || asset.name } } : asset)
       } catch (e) {
         failed.push({ name: file.name, reason: (e as Error).message })
       }
@@ -913,7 +914,7 @@ export class Studio {
     if (assets.length) {
       this.edit((p) =>
         assets.reduce((next, asset) => {
-          const track = newTrack(asset.name.slice(0, 200), next.tracks.length)
+          const track = newTrack((asset.credit?.title ?? asset.name).slice(0, 200), next.tracks.length)
           return edits.addClip(edits.addTrack(edits.addAsset(next, asset), track), track.id, { assetId: asset.id, start })
         }, p),
       )
@@ -1076,6 +1077,8 @@ export class Studio {
       files.push({ path, data: await encodeAudio(buffer, format) })
     }
     if (!duration) throw new Error('There is nothing to export yet.')
+    const credits = creditsOf(this.project)
+    if (credits.length) files.push({ path: 'CREDITS.txt', data: creditsFile(credits) })
     return new File([await zipFiles(files)], `${this.fileName} - stems.zip`, { type: 'application/zip' })
   }
 

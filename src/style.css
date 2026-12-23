@@ -430,3 +430,23 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Free music */
+.sites { list-style: none; margin: 0; padding: 0; }
+.sites li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line-strong); }
+.sites a { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 10px; margin-left: -10px; border-radius: 10px; color: inherit; text-decoration: none; }
+.sites a:hover { background: var(--raised); }
+.sites b { font-weight: 500; }
+.sites .quiet, .licenses, .conditions { font-size: 13px; }
+.site-form, .credit-form { display: grid; gap: 14px; }
+dialog summary { cursor: pointer; }
+dialog details .credit-form { margin: 12px 0; }
+.licenses > div { display: grid; grid-template-columns: 80px 1fr; gap: 12px; margin-top: 8px; }
+.licenses dd { margin: 0; text-align: left; }
+.conditions { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--raised); }
+.conditions h3, .conditions ul { margin: 0; }
+.conditions ul { padding-left: 18px; }
+.conditions .button { background: var(--panel); }
+.licenses { margin: 0 0 12px; }
+.music { max-height: 212px; overflow: auto; }
+.piece { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 0; }

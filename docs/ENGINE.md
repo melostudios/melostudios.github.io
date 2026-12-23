@@ -124,7 +124,7 @@ Everything is an open format, works without a network, and can be copied, synchr
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
-- `toStored(project)` writes the oldest format version able to read the project: 1, 2 when it has a beat, 3 when it has notes, or 5 when it has lyrics (4 is kept for credits, and refused until the code reads them). An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
+- `toStored(project)` writes the oldest format version able to read the project: 1, 2 when it has a beat, 3 when it has notes, 5 when it has lyrics, or 6 when it has music with a license. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
 - `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
@@ -135,6 +135,16 @@ Everything is an open format, works without a network, and can be copied, synchr
 - A take in progress is protected in the browser's storage, then written to the folder when it ends.
 
 Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
+
+## Music by other authors
+
+`studio.importFiles(files, 0, credit)` keeps the author, license and source page of downloaded music in `asset.credit`, and `edit.setCredit` corrects them later.
+
+- `conditions(creditsOf(project))` says what the licenses ask for before publishing, and `creditsText` gives the credits to paste. Separate tracks are exported with a `CREDITS.txt`.
+- A license that is missing or unknown is never taken for a permission.
+- Links are typed by people or read from files: pass them through `webAddress`, which only accepts web pages.
+- The music served with the studio is in `public/music`, with its sources. It is loaded on demand and needs a network.
+- The studio does not contact any of the music sites. They open in their own tab.
 
 ## Files
 
@@ -147,6 +157,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `limiter.worklet.js` | Master limiter |
 | `schedule.ts`, `transport.ts` | Clip scheduling, playback, loop, metronome, count-in |
 | `codecs.ts` | Import and export formats |
+| `credit.ts` | Licenses, credits and conditions to publish |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |

@@ -158,6 +158,13 @@ const SCREENS = {
   stage: () => click('Stage'),
   export: async () => { await click('Arrange'); await click('Export') },
   audio: () => click('Audio input and output'),
+  library: async () => {
+    await click('Add track')
+    await page.waitForSelector('dialog .choices')
+    await page.$$eval('dialog .choices button', (all, names) => all.find((b) => names.some((n) => b.textContent.includes(n))).click(), ['Free music', shown('Free music')])
+    await page.waitForSelector('dialog .music')
+    await click('Add a site')
+  },
   tempo: () => page.$eval('.tempo', (b) => b.click()),
   add: () => click('Add track'),
   menu: () => click('Menu'),

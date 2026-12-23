@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { t, translateMessage, useLanguage } from './i18n'
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
+import type { Credit } from './studio/credit'
 import * as edit from './studio/edit'
 import { readMidi } from './studio/midi'
 import { newTrack, patternOf } from './studio/model'
@@ -14,6 +15,7 @@ import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, Track
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
+import { LibraryDialog } from './ui/Library'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
 import { LyricsPanel } from './ui/Lyrics'
@@ -156,7 +158,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       setView('arrange')
       setAdjusting(true)
     })
-    const importMidi = async (file: File) => {
+    const importMidi = async (file: File, credit?: Credit) => {
       const { tempo, tracks } = readMidi(await file.arrayBuffer())
       const played = tracks.filter((t) => t.notes.length)
       if (!played.length) throw new Error(`${file.name}: there are no notes in this file.`)
@@ -169,6 +171,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           const track = { ...newTrack((name || (drums ? t('Beat') : t('Keys'))).slice(0, 200), next.tracks.length), ...(drums && { icon: 'drums' }) }
           const pattern = drums ? { beat: drumBeat(notes, beats) } : { part: addNotes(newPart(beats), notes) }
           next = edit.addPattern(next, track, pattern, { times: 1 })
+          if (credit) next = edit.setCredit(next, next.tracks.at(-1)!.clips[0].assetId, credit)
         }
         return next
       })
@@ -186,7 +189,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
-      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error(t('Wait for the import to finish.'))
         await studio.stop()
@@ -263,14 +266,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       addInstrument: unlessRecording(() => addPattern(t('Keys'), { part: newPart(4 * studio.project.beatsPerBar) }, 2)),
       removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
       pickFiles: unlessRecording(() => picker.current!.click()),
-      importFiles: unlessRecording((files) => attempt(async () => {
+      importFiles: unlessRecording((files, credit) => attempt(async () => {
         const midi = files.filter((f) => /\.midi?$/i.test(f.name))
-        for (const file of midi) await importMidi(file)
+        for (const file of midi) await importMidi(file, credit)
         files = files.filter((f) => !midi.includes(f))
         if (!files.length) return
         const empty = studio.project.tracks.length === 0
         setImporting((n) => n + files.length)
-        const { imported, failed } = await studio.importFiles(files).finally(() => setImporting((n) => n - files.length))
+        const { imported, failed } = await studio.importFiles(files, 0, credit).finally(() => setImporting((n) => n - files.length))
         if (empty && imported === 1) {
           // One song in an empty project: get ready to sing over it.
           const id = createTrack(t('Voice'))
@@ -416,13 +419,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
+      {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
     </SessionContext>
   )
 }
 
 function EmptyProject() {
-  const { record, pickFiles, addBeat, addInstrument, appearance } = useSession()
+  const { record, pickFiles, addBeat, addInstrument, setDialog, appearance } = useSession()
   return (
     <div className="empty">
       <h1>{t('How do you want to start?')}</h1>
@@ -432,7 +436,7 @@ function EmptyProject() {
         <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />{t('Make a beat')}</button>
         <button className="button" onClick={addInstrument}><TrackIcon name="keys" style={appearance.icons} />{t('Play an instrument')}</button>
       </div>
-      <p className="quiet">{t('You can also drop audio or MIDI files here.')}</p>
+      <p className="quiet">{t('You can also drop audio or MIDI files here.')} <button className="link" onClick={() => setDialog('library')}>{t('Find free music')}</button></p>
     </div>
   )
 }

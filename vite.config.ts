@@ -57,7 +57,7 @@ const dictionaries: Plugin = {
   },
 }
 
-/** Lists every file of the studio for the service worker, once the build is complete. */
+/** Lists every file of the studio for the service worker, except the music, which is large, once the build is complete. */
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
@@ -66,7 +66,7 @@ const offline: Plugin = {
       .filter((f) => f.isFile())
       .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replace(/^dist\//, ''))
       // Separating a voice needs heavy files: they are kept the first time somebody uses them.
-      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !DICTIONARY.test(f) && !/\.(onnx|wasm)$|^onnxruntime-/.test(f))
+      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !f.startsWith('music/') && !DICTIONARY.test(f) && !/\.(onnx|wasm)$|^onnxruntime-/.test(f))
       .sort()
     const hash = createHash('sha256')
     for (const f of files) hash.update(f).update(readFileSync(`dist/${f}`))
