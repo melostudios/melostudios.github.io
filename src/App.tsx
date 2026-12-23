@@ -5,9 +5,9 @@ import { newTrack } from './studio/model'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, Segments } from './ui/controls'
+import { IconButton, InputMeter, Segments } from './ui/controls'
 import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
-import { formatBar, formatTime } from './ui/format'
+import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
@@ -82,6 +82,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [selection, setSelection] = useState<{ trackId?: string; clipIds: string[] }>({ clipIds: [] })
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
+  const [importing, setImporting] = useState(0)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
 
@@ -95,6 +96,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     const select = (trackId: string | undefined, ids: string[] = []) => setSelection({ trackId, clipIds: ids })
     const attempt = (work: () => unknown) => {
       Promise.resolve().then(work).catch((e: unknown) => notify(explain(e)))
+    }
+    /** For what would change the song under a take in progress. */
+    const unlessRecording = <A extends unknown[]>(work: (...args: A) => void) => (...args: A) => {
+      if (studio.state.recordingTrackId) notify('Stop recording first.')
+      else work(...args)
     }
     const openMicrophone = async (deviceId?: string) => {
       const wanted = deviceId ?? remembered(MICROPHONE_KEY)
@@ -117,7 +123,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
 
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes,
-      setView, setDialog, setAppearance, select, notify, attempt, openMicrophone, goHome,
+      importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
+      setDialog: (next) => (next === 'tempo' || next === 'export' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      goHome: unlessRecording(() => attempt(async () => {
+        if (importing) throw new Error('Wait for the import to finish.')
+        await studio.stop()
+        studio.closeMicrophone() // Nobody expects to be listened to on the first screen.
+        goHome()
+      })),
       arm: (id) => {
         setArmed(armedId === id ? undefined : id)
         select(id)
@@ -142,12 +155,13 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }
       }),
       addTrack: () => attempt(() => createTrack(studio.project.tracks.length ? `Track ${studio.project.tracks.length + 1}` : 'Voice')),
-      removeTrack: (id) => studio.edit((p) => edit.removeTrack(p, id)),
-      pickFiles: () => picker.current!.click(),
-      importFiles: (files) => attempt(async () => {
+      removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
+      pickFiles: unlessRecording(() => picker.current!.click()),
+      importFiles: unlessRecording((files) => attempt(async () => {
         if (!files.length) return
         const empty = studio.project.tracks.length === 0
-        const { imported, failed } = await studio.importFiles(files)
+        setImporting((n) => n + files.length)
+        const { imported, failed } = await studio.importFiles(files).finally(() => setImporting((n) => n - files.length))
         if (empty && imported === 1) {
           // One song in an empty project: get ready to sing over it.
           const id = createTrack('Voice')
@@ -157,17 +171,19 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           notify(imported === 1 ? '1 file imported.' : `${imported} files imported.`)
         }
         if (failed.length) notify(`${failed[0].name}: ${failed[0].reason}${failed.length > 1 ? ` (${failed.length - 1} more failed)` : ''}`)
-      }),
-      splitClips: () => {
+      })),
+      splitClips: unlessRecording(() => {
         const at = studio.position
         const ids = clipIds.length ? clipIds : (track?.clips.map((c) => c.id) ?? [])
         studio.edit((p) => edit.splitClips(p, ids, at))
-      },
-      duplicateClips: () => attempt(() => studio.edit((p) => edit.duplicateClips(p, clipIds))),
-      removeClips: () => studio.edit((p) => (clipIds.length ? edit.removeClips(p, clipIds) : p)),
-      toggleLoop: () => studio.edit((p) => ({ ...p, loop: { ...p.loop, on: !p.loop.on } })),
+      }),
+      duplicateClips: unlessRecording(() => attempt(() => studio.edit((p) => edit.duplicateClips(p, clipIds)))),
+      removeClips: unlessRecording(() => studio.edit((p) => (clipIds.length ? edit.removeClips(p, clipIds) : p))),
+      toggleLoop: unlessRecording(() => studio.edit((p) => ({ ...p, loop: { ...p.loop, on: !p.loop.on } }))),
+      undo: unlessRecording(() => studio.undo()),
+      redo: unlessRecording(() => studio.redo()),
     }
-  }, [studio, state, project, appearance, view, selection, armed, takesId, setAppearance, notify, goHome])
+  }, [studio, state, project, appearance, view, selection, armed, takesId, importing, setAppearance, notify, goHome])
 
   useEffect(() => {
     if (state.recovered) notify('A take from an interrupted session was recovered.')
@@ -206,7 +222,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     const toggle = (field: 'muted' | 'solo') => () =>
       track && studio.edit((p) => edit.updateTrack(p, track.id, { [field]: !track[field] }))
     const action = e.metaKey || e.ctrlKey
-      ? ({ z: () => (e.shiftKey ? studio.redo() : studio.undo()), y: () => studio.redo(), d: session.duplicateClips, e: () => setDialog('export'), k: () => setDialog('commands') } as Record<string, () => void>)[key]
+      ? ({ z: () => (e.shiftKey ? session.redo() : session.undo()), y: session.redo, d: session.duplicateClips, e: () => session.setDialog('export'), k: () => setDialog('commands') } as Record<string, () => void>)[key]
       : e.altKey ? undefined : ({
           ' ': session.togglePlay, r: session.record, l: session.toggleLoop, t: session.splitClips,
           k: () => studio.setMetronome(!state.metronome), m: toggle('muted'), s: toggle('solo'),
@@ -231,12 +247,12 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     }
   }, [])
   useEffect(() => {
-    // Closing the page would cut the take short.
-    if (!recordingTrackId) return
+    // Closing the page now would lose something.
+    if (!recordingTrackId && !importing && state.saving === 'saved') return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [recordingTrackId])
+  }, [recordingTrackId, importing, state.saving])
 
   const close = () => setDialog(null)
   return (
@@ -271,6 +287,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           session.importFiles(files)
         }}
       />
+      {importing > 0 && <div className="toast shown" role="status">Importing {importing === 1 ? 'your file' : `${importing} files`}…</div>}
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'audio' && <AudioDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
@@ -295,17 +312,17 @@ function EmptyProject() {
 }
 
 function TopBar() {
-  const { studio, state, view, setView, setDialog, goHome, attempt, appearance } = useSession()
+  const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance } = useSession()
   const { project } = state
   const busy = state.recordingTrackId !== null
   return (
     <header className="top-bar">
       <div className="identity">
         <button
-          className="home-button" aria-label="Projects" title="Projects" disabled={busy}
-          onClick={() => attempt(async () => { await studio.stop(); goHome() })}
+          className="home-button" aria-label="Projects" title="Open another project" disabled={busy || importing}
+          onClick={goHome}
         >
-          <Mark look={appearance.look} />
+          <Mark look={appearance.look} /><span>Projects</span>
         </button>
         <input
           key={project.id + project.name} className="project-name" defaultValue={project.name} aria-label="Project name" maxLength={200} spellCheck={false}
@@ -320,8 +337,8 @@ function TopBar() {
       </div>
       <Segments<View> label="View" value={view} onChange={setView} options={[['arrange', 'Arrange'], ['mix', 'Mix'], ['stage', 'Stage']]} />
       <div className="actions">
-        <IconButton icon="undo" label="Undo" shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={() => studio.undo()} />
-        <IconButton icon="redo" label="Redo" shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={() => studio.redo()} />
+        <IconButton icon="undo" label="Undo" shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
+        <IconButton icon="redo" label="Redo" shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
         <IconButton icon="headphones" label="Audio input and output" onClick={() => setDialog('audio')} />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>Export</button>
@@ -359,7 +376,7 @@ function Menu() {
           {item('Import audio', '', pickFiles, state.recordingTrackId !== null)}
           {item('Audio input and output', '', () => setDialog('audio'))}
           {item('Tempo', `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
-          {item('All commands', '⌘K', () => setDialog('commands'))}
+          {item('All commands', shortcut('⌘K'), () => setDialog('commands'))}
           <hr />
           <Segments<Theme>
             label="Day or night" value={appearance.theme} options={[['light', 'Day'], ['dark', 'Night']]}
@@ -403,8 +420,9 @@ function TransportBar() {
       <IconButton icon="start" label="Back to start" shortcut="Home" disabled={recordingTrackId !== null} onClick={() => studio.seek(0)} />
       <IconButton className="play" icon={playing ? 'pause' : 'play'} label={playing ? 'Pause' : 'Play'} shortcut="Space" onClick={togglePlay} />
       <IconButton className="record" icon="record" label={recordingTrackId ? 'Stop recording' : 'Record'} shortcut="R" pressed={recordingTrackId !== null} onClick={record} />
+      <InputMeter />
       <button ref={clock} className="clock" title={inBars ? 'Bars and beats. Click for time.' : 'Time. Click for bars and beats.'} onClick={() => setInBars(!inBars)}>0:00.0</button>
-      <IconButton icon="loop" label="Loop" shortcut="L" pressed={project.loop.on} onClick={toggleLoop} />
+      <IconButton icon="loop" label="Loop" shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label="Metronome" shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />
       <button className="tempo" aria-label={`Tempo: ${project.tempo} BPM`} title="Tempo" disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
         {Math.round(project.tempo)}<small>BPM</small>

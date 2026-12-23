@@ -104,6 +104,11 @@ try {
   await click('Record')
   await page.waitForSelector('.clip.live')
   await sleep(5500)
+  await page.keyboard.down('Control')
+  await page.keyboard.press('z')
+  await page.keyboard.up('Control')
+  check((await text('.toast.shown')) === 'Stop recording first.' && (await count('.row')) === 2, 'the song is protected during a take')
+  check((await page.$eval('.input-meter i', (i) => i.style.transform)) !== '', 'the microphone level shows')
   await shot('recording')
   await click('Stop recording')
   await page.waitForFunction(() => !document.querySelector('.clip.live') && document.querySelectorAll('.clip').length === 2)
@@ -140,6 +145,17 @@ try {
     return at / 48
   })
   check(Math.abs(lagMs) < 10, `the take lines up with the song (${lagMs.toFixed(2)} ms)`)
+
+  // Compressed formats load extra code, which the security policy must allow.
+  for (const format of ['mp3', 'flac']) {
+    const before = await page.evaluate(() => window.saved.length)
+    await click('Export')
+    await page.waitForFunction((f) => document.querySelector(`dialog option[value=${f}]`), {}, format)
+    await page.select('dialog label:nth-of-type(2) select', format)
+    await page.click('dialog .button.main')
+    await page.waitForFunction((n) => window.saved.length > n && !document.querySelector('dialog'), { timeout: 60000 }, before)
+    check(await page.evaluate((f) => window.saved.at(-1).name.endsWith(f) && window.saved.at(-1).size > 10000, format), `the mix exports to ${format}`)
+  }
 
   await click('Name, icon and color of Song')
   await click('Guitar')
@@ -238,6 +254,12 @@ try {
   await page.keyboard.type('First song')
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.querySelector('.saving').textContent === 'Saved in this browser')
+  // An edit that is still being written: leaving must ask first.
+  const asks = await page.evaluate(() => {
+    const leave = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    return leave()
+  })
+  check(!asks, 'a saved project can be closed without a question')
   await page.reload()
   await page.waitForSelector('.project')
   await shot('home')
@@ -287,6 +309,7 @@ try {
   })
   await click('Projects')
   await button('Choose a folder')
+  check(!(await page.$('.input-meter')), 'the microphone is off outside a project')
   await shot('folder')
   await click('Choose a folder')
   await button('Change folder')

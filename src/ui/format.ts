@@ -1,4 +1,10 @@
 /** Conversions between what the engine stores (seconds, linear gain) and what people read. */
+
+const APPLE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
+/** Shortcuts are written for a Mac in the code, and shown for the computer in use. */
+export const shortcut = (keys: string, apple = APPLE) =>
+  apple ? keys : keys.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+').replace('⌫', 'Delete')
+
 export const MIN_DB = -48
 export const MAX_DB = 6
 

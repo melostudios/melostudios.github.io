@@ -22,6 +22,15 @@ export function Home({ studio, appearance, onOpen, notify }: {
 
   const { folder, folderNeedsPermission, problem } = useSyncExternalStore(studio.subscribe, () => studio.state)
 
+  const [storage, setStorage] = useState('')
+  useEffect(() => {
+    if (folder || !navigator.storage?.estimate) return
+    Promise.all([navigator.storage.estimate(), navigator.storage.persisted()]).then(([{ quota = 0, usage = 0 }, kept]) => {
+      const free = (quota - usage) / 1e9
+      setStorage(`About ${free < 10 ? free.toFixed(1) : Math.round(free)} GB left.${kept ? '' : ' The browser may erase projects by itself when the disk is nearly full.'}`)
+    }, () => {}) // Only a hint: some browsers refuse to tell.
+  }, [folder])
+
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>, open: boolean) {
     setBusy(true)
@@ -84,7 +93,7 @@ export function Home({ studio, appearance, onOpen, notify }: {
 
       {projects && projects.length > 0 && (
         <section aria-label="Projects">
-          <h2>{folder ? `Your projects in “${folder}”` : 'Your projects'}</h2>
+          <h2>{folder ? `Your projects in “${folder}”` : 'Your projects'}. Click one to carry on.</h2>
           <ul>
             {projects.map((p) => (
               <li key={p.id}>
@@ -117,14 +126,14 @@ export function Home({ studio, appearance, onOpen, notify }: {
       )}
       {folder ? (
         <p className="quiet">
-          Projects save themselves in the folder “{folder}”. Copy it to back up your work.{' '}
+          Projects save themselves in the folder “{folder}” and are always listed here, so there is no file to look for. Copy the folder to back up your work.{' '}
           <button className="link" disabled={busy} onClick={() => run(() => studio.chooseFolder(), false)}>Change folder</button>{' · '}
           <button className="link" disabled={busy} onClick={() => run(() => studio.forgetFolder(), false)}>Stop using it</button>
         </p>
       ) : (
         <p className="quiet">
           Without a folder, projects save themselves in this browser, on this device. Clearing the browser data erases
-          them, so export a .melo file to keep a copy or continue on another computer.
+          them, so export a .melo file to keep a copy or continue on another computer. {storage}
         </p>
       )}
       <footer className="quiet">

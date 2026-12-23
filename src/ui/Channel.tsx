@@ -3,7 +3,7 @@ import * as edit from '../studio/edit'
 import type { Effects, Track, Tune } from '../studio/model'
 import { SCALES, type Scale } from '../studio/tune'
 import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
-import { clamp, formatPan } from './format'
+import { clamp, formatPan, shortcut } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
@@ -61,8 +61,8 @@ export function Channel() {
         {clipIds.length ? (
           <div className="buttons">
             <button className="button small" onClick={splitClips} title="Split at the playhead (T)">Split</button>
-            <button className="button small" onClick={duplicateClips} title="Duplicate (⌘D)">Duplicate</button>
-            <button className="button small" onClick={removeClips} title="Delete (⌫)">Delete</button>
+            <button className="button small" onClick={duplicateClips} title={`Duplicate (${shortcut('⌘D')})`}>Duplicate</button>
+            <button className="button small" onClick={removeClips} title={`Delete (${shortcut('⌫')})`}>Delete</button>
           </div>
         ) : (
           <div className="styles" role="group" aria-label="Voice style">

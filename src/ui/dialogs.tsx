@@ -3,7 +3,7 @@ import { TARGET_MS, type Verification } from '../audio/calibration'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
 import { Field, Switch } from './controls'
-import { clamp, dbToTravel, gainToDb } from './format'
+import { clamp, dbToTravel, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
 import { STYLES, styleEffects, tappedTempo, withTempo } from './presets'
@@ -35,7 +35,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     let open = true
     const all = Object.keys(EXPORT_FORMATS) as ExportFormat[]
-    Promise.all(all.map((f) => canExport(f).catch(() => false))).then((ok) => open && setAvailable(all.filter((_, i) => ok[i])))
+    Promise.all(all.map((f) => canExport(f))).then(
+      (ok) => open && setAvailable(all.filter((_, i) => ok[i])),
+      () => open && setError('MP3, FLAC and the other compressed formats could not be loaded. Check your connection, then reload the page. WAV still works.'),
+    )
     return () => void (open = false)
   }, [])
 
@@ -153,7 +156,10 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
       )}
       {microphone && (
         <>
-          <div className="level" title="Input level"><i ref={meter} /></div>
+          <div className="with-button">
+            <div className="level" title="Input level"><i ref={meter} /></div>
+            <button className="button small" disabled={locked} onClick={() => studio.closeMicrophone()}>Turn off</button>
+          </div>
           {inputChannels > 1 && (
             <Field label="Which input of the interface?">
               <span className="with-button">
@@ -367,7 +373,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       <div className="results" ref={list}>
         {found.map((c, i) => (
           <button key={c.name + i} className={i === index ? 'active' : ''} onClick={() => run(c)}>
-            <span>{c.name}</span><span className="quiet">{c.shortcut}</span>
+            <span>{c.name}</span><span className="quiet">{c.shortcut && shortcut(c.shortcut)}</span>
           </button>
         ))}
         {!found.length && <p className="quiet">No command found.</p>}
