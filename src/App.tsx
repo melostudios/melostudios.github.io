@@ -8,8 +8,8 @@ import { addNotes, MAX_PART, newPart } from './studio/notes'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, InputMeter, Segments, usePopover } from './ui/controls'
-import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
+import { IconButton, InputMeter, Segments } from './ui/controls'
+import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
@@ -118,10 +118,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }
       if (deviceId) remember(MICROPHONE_KEY, deviceId)
     }
+    /** "Voice", then "Voice 2" and so on. */
+    const numbered = (name: string) => {
+      const taken = new Set(studio.project.tracks.map((t) => t.name))
+      for (let n = 1; ; n++) if (!taken.has(n > 1 ? `${name} ${n}` : name)) return n > 1 ? `${name} ${n}` : name
+    }
     const addPattern = (name: string, pattern: Parameters<typeof edit.addPattern>[2], alone: number) => attempt(() => {
       const { tracks } = studio.project
-      const others = tracks.filter((t) => t.name === name || t.name.startsWith(`${name} `)).length
-      const added = { ...newTrack(others ? `${name} ${others + 1}` : name, tracks.length), icon: 'beat' in pattern ? 'drums' : 'keys' }
+      const added = { ...newTrack(numbered(name), tracks.length), icon: 'beat' in pattern ? 'beat' : 'keys' }
       studio.edit((p) => edit.addPattern(p, added, pattern, { alone }))
       select(added.id)
       setView('arrange')
@@ -156,7 +160,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
-      setDialog: (next) => (next === 'tempo' || next === 'export' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error('Wait for the import to finish.')
         await studio.stop()
@@ -187,7 +191,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           starting.current = false
         }
       }),
-      addTrack: () => attempt(() => createTrack(studio.project.tracks.length ? `Track ${studio.project.tracks.length + 1}` : 'Voice')),
+      addTrack: () => attempt(() => createTrack(numbered('Voice'))),
       addBeat: unlessRecording(() => {
         const perBar = studio.project.beatsPerBar * STEPS_PER_BEAT
         addPattern('Beat', { beat: withGroove(newBeat(perBar), GROOVES[0], perBar) }, 8)
@@ -352,6 +356,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {importing > 0 && <div className="toast shown" role="status">Importing {importing === 1 ? 'your file' : `${importing} files`}…</div>}
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'audio' && <AudioDialog onClose={close} />}
+      {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
@@ -414,7 +419,19 @@ function TopBar() {
 /** Everything that is not needed all the time. */
 function Menu() {
   const { state, appearance, setAppearance, setDialog, pickFiles } = useSession()
-  const { open, setOpen, box } = usePopover()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', outside)
+    addEventListener('keydown', escape)
+    return () => {
+      removeEventListener('pointerdown', outside)
+      removeEventListener('keydown', escape)
+    }
+  }, [open])
   const item = (label: string, hint: string, run: () => void, disabled = false) => (
     <button className="item" disabled={disabled} onClick={() => { setOpen(false); run() }}>
       <span>{label}</span><span className="quiet">{hint}</span>

@@ -4,7 +4,7 @@ import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'tempo' | 'track'
+export type DialogName = 'export' | 'audio' | 'commands' | 'add' | 'tempo' | 'track'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
