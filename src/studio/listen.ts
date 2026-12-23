@@ -1,15 +1,26 @@
 import { CANNOT_LOAD } from './codecs'
 import type { KeyResult } from './key'
 import type { ListenReply, ListenRequest } from './listen.worker'
+import type { Melody } from './melody'
 
 /** Finds the key of a sound, in the background. */
-export function listenForKey(samples: Float32Array<ArrayBuffer>, sampleRate: number): Promise<KeyResult | null> {
+export async function listenForKey(samples: Float32Array<ArrayBuffer>, sampleRate: number): Promise<KeyResult | null> {
+  const reply = await listen({ what: 'key', samples, sampleRate })
+  return 'key' in reply ? reply.key : null
+}
+
+/** Finds the notes of a melody, in the background. */
+export async function listenForMelody(samples: Float32Array<ArrayBuffer>, sampleRate: number): Promise<Melody> {
+  const reply = await listen({ what: 'melody', samples, sampleRate })
+  return 'melody' in reply ? reply.melody : { notes: [], clarity: 0 }
+}
+
+function listen(request: ListenRequest): Promise<ListenReply> {
   const worker = new Worker(new URL('./listen.worker.ts', import.meta.url), { type: 'module' })
-  return new Promise<KeyResult | null>((resolve, reject) => {
-    worker.onmessage = ({ data }: MessageEvent<ListenReply>) => ('error' in data ? reject(new Error(data.error)) : resolve(data.key))
+  return new Promise<ListenReply>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<ListenReply>) => ('error' in data ? reject(new Error(data.error)) : resolve(data))
     worker.onerror = (e) => reject(new Error(e.message || CANNOT_LOAD))
-    const request: ListenRequest = { samples, sampleRate }
-    worker.postMessage(request, [samples.buffer])
+    worker.postMessage(request, [request.samples.buffer])
   }).finally(() => worker.terminate())
 }
 

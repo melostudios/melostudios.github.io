@@ -31,7 +31,7 @@ function Bars({ bars }: { bars: Bar[] }) {
 
 /** A project without tracks: four ways to begin, the voice first. */
 export function Start() {
-  const { record, pickFiles, addBeat, addInstrument, appearance } = useSession()
+  const { record, pickFiles, addBeat, addInstrument, setDialog, appearance } = useSession()
   const card = (color: number, title: string, words: string, picture: ReactNode, run: () => void) => (
     <button className="start-card" aria-label={title} style={withColor(trackColor(appearance, color))} onClick={run}>
       <svg viewBox="0 0 132 72" aria-hidden="true">{picture}</svg>
@@ -55,7 +55,10 @@ export function Start() {
           <rect key={i} x={x} y={y} width={width} height="8" rx="4" style={{ transitionDelay: `${x * 2}ms` }} />
         )), addInstrument)}
       </div>
-      <button className="drop" onClick={pickFiles}><Icon name="file" />{t('You can also drop audio or MIDI files here.')}</button>
+      <div className="start-more">
+        <button className="drop" onClick={() => setDialog('library')}><Icon name="search" />{t('Find free music')}</button>
+        <button className="drop" onClick={pickFiles}><Icon name="file" />{t('You can also drop audio or MIDI files here.')}</button>
+      </div>
     </div>
   )
 }
