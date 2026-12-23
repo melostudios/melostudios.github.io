@@ -261,11 +261,11 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .note { position: absolute; height: 13px; min-width: 4px; padding: 0; border-radius: 4px; background: var(--c); box-shadow: inset -3px 0 #0003; cursor: grab; touch-action: none; }
 .note:hover { filter: brightness(1.12); }
 .note-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none; }
-.notes-settings { flex: none; width: 250px; align-items: flex-start; }
+.notes-settings { flex: none; width: 270px; align-items: flex-start; }
 .notes-settings h3 { align-self: stretch; }
 .notes-fields { display: flex; gap: 12px; align-self: stretch; }
 .notes-fields > * { flex: 1; }
-.notes-fields select { height: 32px; }
+.notes-fields select { height: 32px; padding: 0 8px; }
 .effect { flex: none; width: 124px; padding: 0 10px; }
 .effect h3 { justify-content: center; }
 .effect select { height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--raised); font-size: 12px; }

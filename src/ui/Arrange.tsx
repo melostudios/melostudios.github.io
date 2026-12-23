@@ -1,4 +1,5 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { t, translateMessage } from '../i18n'
 import * as edit from '../studio/edit'
 import { clipEnd, projectDuration, snapTime, type Clip, type Take, type Track } from '../studio/model'
 import { arrowSteps, drag, Fader, MuteSoloArm } from './controls'
@@ -116,7 +117,7 @@ export function Arrange() {
 
   return (
     <section
-      id="arrange" aria-label="Arrange" ref={scroller}
+      id="arrange" aria-label={t('Arrange')} ref={scroller}
       onScroll={(e) => {
         const next = Math.floor(e.currentTarget.scrollLeft / 200) * 200
         if (next !== scroll) setScroll(next)
@@ -125,21 +126,21 @@ export function Arrange() {
       <div className="timeline" style={{ width: `calc(var(--header) + ${width}px)` }}>
         <div className="ruler-row">
           <div className="corner">
-            <button className="button small" onClick={() => session.setDialog('add')}><Icon name="plus" />Add track</button>
+            <button className="button small" onClick={() => session.setDialog('add')}><Icon name="plus" />{t('Add track')}</button>
             <input
-              type="range" min="0" max="100" value={zoom} aria-label="Zoom"
+              type="range" min="0" max="100" value={zoom} aria-label={t('Zoom')}
               onChange={(e) => zoomAround(+e.target.value, clamp(studio.position * scale - scroller.current!.scrollLeft, 0, lane.width))}
             />
           </div>
           <div className="ruler" style={{ width }}>
-            <div className="loop-lane" title="Drag to loop a section" onPointerDown={dragLoop}>
+            <div className="loop-lane" title={t('Drag to loop a section')} onPointerDown={dragLoop}>
               <div
                 className={project.loop.on ? 'loop on' : 'loop'}
                 style={{ left: project.loop.start * scale, width: (project.loop.end - project.loop.start) * scale }}
               />
             </div>
             <div
-              className="seek-lane" title="Click to move the playhead"
+              className="seek-lane" title={t('Click to move the playhead')}
               onPointerDown={(e) => {
                 if (e.button) return
                 const el = e.currentTarget
@@ -172,7 +173,7 @@ export function Arrange() {
                   key={clip.id} clip={clip} trackId={track.id} scale={scale} visible={visible} snap={snap}
                   selected={session.clipIds.includes(clip.id)}
                   color={trackColor(appearance, track.color)}
-                  name={project.assets[clip.assetId].name}
+                  name={translateMessage(project.assets[clip.assetId].name)}
                 />
               ))}
               {recordingTrackId === track.id && <LiveTake scale={scale} />}
@@ -198,14 +199,14 @@ function TrackHeader({ track }: { track: Track }) {
   return (
     <div className="track-header">
       <button
-        className="track-icon" aria-label={`Name, icon and color of ${track.name}`} title="Change the name, icon and color"
+        className="track-icon" aria-label={t('Name, icon and color of {name}', { name: track.name })} title={t('Change the name, icon and color')}
         onClick={() => { select(track.id); setDialog('track') }}
       >
         <TrackIcon name={trackIcon(track)} style={appearance.icons} />
       </button>
       {renaming ? (
         <input
-          className="track-name" autoFocus defaultValue={track.name} aria-label="Track name" maxLength={200}
+          className="track-name" autoFocus defaultValue={track.name} aria-label={t('Track name')} maxLength={200}
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
             if (e.key === 'Escape') e.currentTarget.value = track.name
@@ -219,7 +220,7 @@ function TrackHeader({ track }: { track: Track }) {
         />
       ) : (
         <button
-          className="track-name" title={selected?.id === track.id ? 'Rename' : 'Double-click to rename'}
+          className="track-name" title={selected?.id === track.id ? t('Rename') : t('Double-click to rename')}
           // Once the track is selected, a click or Enter on its name renames it.
           onClick={() => { if (selected?.id === track.id) setRenaming(true); else select(track.id) }}
         >
@@ -319,7 +320,7 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
   return (
     <div
       className={selected ? 'clip selected' : 'clip'} role="button" tabIndex={0} aria-pressed={selected}
-      aria-label={`${name}, starts at ${clip.start.toFixed(1)} seconds`}
+      aria-label={t('{name}, starts at {time} seconds', { name, time: clip.start.toFixed(1) })}
       style={{ left, width }} onPointerDown={onPointerDown}
       onFocus={(e) => {
         if (!selected && e.currentTarget.matches(':focus-visible')) select(trackId, [clip.id])
@@ -341,8 +342,8 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
       <u className="edge end" data-edge="end" />
       {selected && width > 60 && (
         <>
-          <u className="fade" data-edge="fade-in" title="Drag to fade in" style={{ left: `max(12px, ${(100 * clip.fadeIn) / clip.duration}%)` }} />
-          <u className="fade" data-edge="fade-out" title="Drag to fade out" style={{ right: `max(12px, ${(100 * clip.fadeOut) / clip.duration}%)` }} />
+          <u className="fade" data-edge="fade-in" title={t('Drag to fade in')} style={{ left: `max(12px, ${(100 * clip.fadeIn) / clip.duration}%)` }} />
+          <u className="fade" data-edge="fade-out" title={t('Drag to fade out')} style={{ right: `max(12px, ${(100 * clip.fadeOut) / clip.duration}%)` }} />
         </>
       )}
     </div>
@@ -381,18 +382,18 @@ function TakeRow({ take, track, scale, visible, snap, color, grid }: {
   return (
     <div className="row take" style={withColor(color)}>
       <div className="track-header">
-        <span className="track-name quiet">{take.name}</span>
+        <span className="track-name quiet">{translateMessage(take.name)}</span>
         <button
-          className="remove" aria-label={`Delete ${take.name}`} title="Delete this take" disabled={busy}
+          className="remove" aria-label={t('Delete {name}', { name: translateMessage(take.name) })} title={t('Delete this take')} disabled={busy}
           onClick={() => studio.edit((p) => edit.removeTake(p, track.id, take.id))}
         >
-          Delete
+          {t('Delete')}
         </button>
       </div>
       <div className="lane" style={grid}>
         <button
           className="take-body" style={{ left, width }} disabled={busy}
-          aria-label={`Use ${take.name}`} title="Click to use this take. Drag to use a part of it."
+          aria-label={t('Use {name}', { name: translateMessage(take.name) })} title={t('Click to use this take. Drag to use a part of it.')}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
             e.preventDefault()
@@ -454,7 +455,7 @@ function LiveTake({ scale }: { scale: number }) {
   return (
     <div className="clip live" ref={box} style={{ left: start.current * scale }}>
       <canvas ref={canvas} />
-      <span>Recording</span>
+      <span>{t('Recording')}</span>
     </div>
   )
 }
