@@ -14,7 +14,7 @@ for (let i = 0; i < 48000 * 12; i++) wav.writeInt16LE(Math.round(3000 * Math.sin
 writeFileSync(song, wav)
 
 const server = await preview({ preview: { port: 4191, strictPort: true } })
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--lang=en-US', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
 let failed = false
 const check = (ok, message) => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${message}`)
@@ -90,6 +90,13 @@ try {
   await page.screenshot({ path: `${SHOTS}/lyrics-sounds.png` })
   await click('Sing')
   check((await sounds())[1] === 'ga-chi go-ro-yo', 'a pronunciation can be corrected')
+
+  await click('Back to start')
+  await click('Record')
+  await page.waitForFunction(() => document.querySelector('.clip.live') && document.querySelector('.lyric.on')?.textContent.startsWith('같이'), { timeout: 30000 })
+  check(true, 'the words follow a recording too')
+  await click('Stop recording')
+  await page.waitForFunction(() => !document.querySelector('.clip.live'))
 
   await click('Back to start')
   await click('Timing')
