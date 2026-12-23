@@ -159,9 +159,17 @@ try {
   const live = await page.evaluate(async () => {
     const s = studio
     await solo(sine(100, 3, 0.5))
-    const tap = s.ctx.createScriptProcessor(4096, 1, 1)
+    // Listens on the audio thread: a ScriptProcessor loses sound when the page is busy, which looks like a click.
+    const code = `registerProcessor('tap', class extends AudioWorkletProcessor {
+      process([input]) {
+        this.port.postMessage(input[0]?.slice() ?? new Float32Array(128))
+        return true
+      }
+    })`
+    await s.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    const tap = new AudioWorkletNode(s.ctx, 'tap')
     const heard = []
-    tap.onaudioprocess = (e) => heard.push(e.inputBuffer.getChannelData(0).slice())
+    tap.port.onmessage = (e) => heard.push(e.data)
     s.mixer.bus.connect(tap).connect(s.ctx.destination)
     s.edit((p) => ({ ...p, loop: { on: true, start: 0.5025, end: 1.0075 } }))
     s.seek(0.5025)
@@ -169,8 +177,8 @@ try {
     await sleep(1500)
     await s.stop()
     await sleep(300)
-    const x = new Float32Array(heard.length * 4096)
-    heard.forEach((h, i) => x.set(h, i * 4096))
+    const x = new Float32Array(heard.length * 128)
+    heard.forEach((h, i) => x.set(h, i * 128))
     return { jump: jump(x), peak: peak(x), seconds: x.length / SR }
   })
   console.log(JSON.stringify(live))
