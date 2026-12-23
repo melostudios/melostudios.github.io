@@ -1,13 +1,17 @@
 import type { Asset, Project } from './model'
 import { isIdentifier, newId, toStored } from './model'
+import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './notes'
 import type { ProjectStore, ProjectSummary } from './storage'
 
 /**
  * Projects kept in a folder the artist chose on their computer (Chrome and Edge only):
  *
- *     My song/My song.melo
- *     My song/audio/Lead voice 1b4e28ba-….wav
- *     My song/backup/previous.json
+ *     Melo Studios.md                             the settings of the app
+ *     My song/My song.melo                        the project
+ *     My song/My song.md                          a summary, for people
+ *     My song/audio/Lead voice 1b4e28ba-….wav     the recordings, as they were
+ *     My song/exports/My song.mp3                 finished mixes
+ *     My song/backup/previous.json                an earlier version of the project
  *
  * The files belong to the artist, who may move, copy or back them up. So nothing is deleted here
  * unless they delete the project, or once a verified copy exists, and files we did not write are
@@ -39,7 +43,11 @@ const EXTENSION = '.melo'
 /** Name used by the first versions. */
 const OLD_FILE = 'project.json'
 const AUDIO_FOLDER = 'audio'
+const EXPORTS_FOLDER = 'exports'
 const BACKUP_FOLDER = 'backup'
+/** The second name is used when the artist has a file of their own with the first one. */
+const SETTINGS_FILES = ['Melo Studios.md', 'Melo Studios settings.md']
+const SUMMARIES = ['.md', ' - summary.md']
 const BACKUP_FILE = 'previous.json'
 /** Marks a folder being filled by a renaming, until it is complete. */
 const UNFINISHED = 'unfinished-copy.txt'
@@ -91,8 +99,63 @@ export class FolderStore implements ProjectStore {
     return this.alone(async () => {
       const place = await this.placeFor(project)
       if (Date.now() - (this.backedUp.get(project.id) ?? 0) > BACKUP_EVERY_MS) await this.backUp(project.id, place)
+      const before = place.file
       await this.writeProject(place, toStored(project))
+      await this.writeSummary(place.folder, project, before).catch(() => {}) // The project is saved: that is what matters.
     })
+  }
+
+  /** Undefined when there is no settings file yet. */
+  readSettings(): Promise<Settings | undefined> {
+    return this.alone(async () => {
+      const text = (await this.settingsFile())?.text
+      return text === undefined ? undefined : readSettings(text)
+    })
+  }
+
+  saveSettings(change: Settings): Promise<void> {
+    return this.alone(async () => {
+      const file = await this.settingsFile()
+      if (!file) return // Both names are taken by files of the artist.
+      const next = writeSettings(file.text, change)
+      if (next !== file.text) await write(this.root, file.name, new Blob([next]))
+    })
+  }
+
+  private async settingsFile() {
+    for (const name of SETTINGS_FILES) {
+      const text = await readText(this.root, name)
+      if (text === undefined || isSettingsFile(text)) return { name, text }
+    }
+    return undefined
+  }
+
+  /** Keeps a finished mix with its project, under a name that is still free. Returns its path. */
+  saveExport(project: Project, file: File): Promise<string> {
+    return this.alone(async () => {
+      const { folder } = await this.placeFor(project)
+      const exports = await folder.getDirectoryHandle(EXPORTS_FOLDER, { create: true })
+      const taken = new Set((await names(exports)).map((n) => n.toLowerCase()))
+      const [, base, extension] = /^(.*?)(\.[^.]*)?$/s.exec(file.name)!
+      let name = fileSafe(base) + (extension ?? '')
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${fileSafe(base)} ${n}${extension ?? ''}`
+      await write(exports, name, file)
+      return [this.root.name, folder.name, EXPORTS_FOLDER, name].join('/')
+    })
+  }
+
+  private async writeSummary(folder: FileSystemDirectoryHandle, project: Project, previousFile = '') {
+    const text = summarize(project)
+    const ours = await summaries(folder, previousFile)
+    for (const ending of SUMMARIES) {
+      const name = folder.name + ending
+      const known = ours.get(name)
+      if (known === undefined && (await optional(folder.getFileHandle(name)))) continue // Written, or changed, by the artist.
+      if (known !== text) await write(folder, name, new Blob([text]))
+      ours.delete(name)
+      break
+    }
+    for (const old of ours.keys()) await optional(folder.removeEntry(old)) // Under the previous name of the project.
   }
 
   loadProject(id: string): Promise<unknown> {
@@ -137,6 +200,7 @@ export class FolderStore implements ProjectStore {
         await optional(backup.removeEntry(BACKUP_FILE))
         await removeIfEmpty(folder, backup)
       }
+      for (const name of (await summaries(folder, place.file)).keys()) await optional(folder.removeEntry(name))
       await optional(folder.removeEntry(place.file))
       this.places.delete(id)
       await removeIfEmpty(this.root, folder)
@@ -179,11 +243,12 @@ export class FolderStore implements ProjectStore {
       const follows = [old.name, base].some((n) => n === fileSafe(place.followed ?? place.name) || n === 'Untitled')
       if (!follows || old.name.toLowerCase() === wanted.toLowerCase() || base.toLowerCase() === wanted.toLowerCase()) return
 
+      const written = await summaries(old, place.file)
       const folder = await this.newFolder(wanted, project.id)
       try {
-        await copyFolder(old, folder, (path) => path === place.file)
+        await copyFolder(old, folder, (path) => path === place.file || written.has(path))
         const next: Place = { ...place, folder, file: '', followed: project.name }
-        await this.writeProject(next, project)
+        await this.writeProject(next, toStored(project))
         await folder.removeEntry(UNFINISHED)
         this.places.set(project.id, next)
       } catch (e) {
@@ -194,6 +259,8 @@ export class FolderStore implements ProjectStore {
       }
       // The project now lives in the new folder. From here on, a failure only leaves duplicates behind.
       await old.removeEntry(place.file)
+      await this.writeSummary(folder, project).catch(() => {})
+      for (const name of written.keys()) await optional(old.removeEntry(name))
       await removeCopied(old, folder)
       await removeIfEmpty(this.root, old)
     })
@@ -240,7 +307,7 @@ export class FolderStore implements ProjectStore {
     const folder = await this.newFolder(fileSafe(project.name), project.id)
     const place: Place = { folder, file: '', name: project.name, modified: 0, damaged: false }
     // Written first, so that the folder is recognised even if we are interrupted right after.
-    await this.writeProject(place, project)
+    await this.writeProject(place, toStored(project))
     await folder.removeEntry(UNFINISHED)
     this.places.set(project.id, place)
     return place
@@ -303,6 +370,24 @@ async function readProject(folder: FileSystemDirectoryHandle, file: string) {
   const blob = await optional(folder.getFileHandle(file).then((h) => h.getFile()))
   const data = blob && (await readJson(blob))
   return isIdentifier(data?.id) ? data : undefined
+}
+
+/**
+ * The summaries we wrote for a project and that nobody has changed, by name. A copy made by the
+ * artist under another name is theirs.
+ */
+async function summaries(folder: FileSystemDirectoryHandle, projectFile: string): Promise<Map<string, string>> {
+  const found = new Map<string, string>()
+  const bases = new Set([folder.name, projectFile.replace(/\.[^.]*$/, '') || folder.name])
+  for (const name of [...bases].flatMap((base) => SUMMARIES.map((ending) => base + ending))) {
+    const text = await readText(folder, name)
+    if (text !== undefined && isOurSummary(text)) found.set(name, text)
+  }
+  return found
+}
+
+async function readText(folder: FileSystemDirectoryHandle, name: string) {
+  return optional(folder.getFileHandle(name).then((h) => h.getFile()).then((f) => f.text()))
 }
 
 async function readBackup(folder: FileSystemDirectoryHandle) {

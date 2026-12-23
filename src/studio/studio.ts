@@ -15,6 +15,7 @@ import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession 
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
 import { SCALES } from './tune'
+import type { Settings } from './notes'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
 import { listenForKey, toMono } from './listen'
@@ -45,6 +46,11 @@ export interface StudioState {
   folder: string | null
   /** The folder is known but not available, usually because the browser wants a click first: `reconnectFolder`. */
   folderNeedsPermission: boolean
+  /**
+   * Preferences, by name, such as { Theme: 'Dark' }. With a folder, they come from its
+   * "Melo Studios.md", which anybody can edit: check every value before using it.
+   */
+  settings: Settings
   /** Audio devices. Browsers hide their names until the microphone has been allowed once. */
   inputs: AudioDevice[]
   outputs: AudioDevice[]
@@ -68,6 +74,28 @@ export interface StudioState {
   /** Takes rescued from an interrupted session when the project was opened. */
   recovered: number
 }
+
+const SETTINGS_KEY = 'melo:settings'
+// Names of our own settings, as people read them in the file.
+const MICROPHONE = 'Microphone'
+const CHANNEL = 'Microphone input'
+const OUTPUT = 'Output'
+
+function rememberedSettings(): Settings {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    return Object.fromEntries(Object.entries(saved as object).filter(([, value]) => typeof value === 'string'))
+  } catch {
+    return {}
+  }
+}
+
+/** The name of a device without what browsers add to it, which differs from one to the next. */
+export const deviceName = (label: string) => label.replace(/^(Default|Communications) - /, '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '').trim()
+
+/** Identifiers change with the browser and the site: devices are remembered by name. */
+const byName = (devices: AudioDevice[], name: string | undefined) =>
+  name ? devices.find((d) => !['default', 'communications'].includes(d.id) && deviceName(d.name).toLowerCase() === deviceName(name).toLowerCase()) : undefined
 
 export interface UnsavedTake {
   assetId: string
@@ -106,6 +134,9 @@ export class Studio {
   private releaseLock: () => void = () => {}
   private renameTimer: ReturnType<typeof setTimeout> | undefined
   private failingSince = 0
+  private settingsTimer: ReturnType<typeof setTimeout> | undefined
+  /** Settings that are not in the folder yet. */
+  private newSettings: Settings = {}
   /** Sessions whose take is written, to end once the project that uses it is written too. */
   private written = new Set<string>()
   /** Recordings that exist only in memory, because they could not be written yet. */
@@ -158,6 +189,7 @@ export class Studio {
       problem: null,
       folder: null,
       folderNeedsPermission: false,
+      settings: rememberedSettings(),
       inputs: [],
       outputs: [],
       microphone: null,
@@ -200,6 +232,8 @@ export class Studio {
     removeEventListener('beforeunload', this.onUnload)
     clearTimeout(this.saveTimer)
     clearTimeout(this.renameTimer)
+    clearTimeout(this.settingsTimer)
+    await this.writeSettings()
     navigator.mediaDevices?.removeEventListener('devicechange', this.listDevices)
     this.mic?.close()
     this.tuner.reset()
@@ -391,13 +425,26 @@ export class Studio {
 
   // --- Microphone ------------------------------------------------------------------------------
 
+  /** Without `deviceId`, opens the microphone used last time, or the default one. */
   async openMicrophone(deviceId?: string) {
     this.refuseWhileRecording()
     this.closeMicrophone()
     await this.wake()
     // Only a comfort: without it, singers hear their voice as it is.
     this.canTuneLive ||= await this.ctx.audioWorklet.addModule(liveTuneUrl).then(() => true, () => false)
-    const mic = await Microphone.open(this.ctx, deviceId)
+    const { settings } = this.current
+    const usual = () => deviceId === undefined ? byName(this.current.inputs, settings[MICROPHONE])?.id : undefined
+    let mic = await Microphone.open(this.ctx, deviceId ?? usual())
+    // The names of the devices are only known once the browser has been allowed to use one.
+    await this.listDevices()
+    const wanted = usual()
+    if (wanted && wanted !== mic.track.getSettings().deviceId) {
+      const other = await Microphone.open(this.ctx, wanted).catch(() => null)
+      if (other) {
+        mic.close()
+        mic = other
+      }
+    }
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
     mic.onLost = () => {
@@ -407,6 +454,20 @@ export class Studio {
     }
     this.set({ microphone: mic.track.label || 'Microphone', inputChannels: mic.channels, inputChannel: null })
     await this.listDevices()
+    const same = deviceName(mic.track.label) === deviceName(settings[MICROPHONE] ?? '')
+    const channel = Number(settings[CHANNEL]) - 1
+    if (same && Number.isInteger(channel) && channel >= 0 && channel < mic.channels) this.setInputChannel(channel)
+    // Only a choice is remembered: being without the usual microphone for a day is no reason to forget it.
+    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'All' })
+    await this.restoreDevices()
+  }
+
+  /** Goes back to the output used last time, if it is there. */
+  private async restoreDevices() {
+    const { settings, outputs, outputId, recordingTrackId } = this.current
+    const wanted = byName(outputs, settings[OUTPUT])
+    if (!wanted || wanted.id === outputId || recordingTrackId || !this.canChooseOutput) return
+    await this.setOutput(wanted.id).catch(() => {})
   }
 
   closeMicrophone() {
@@ -422,6 +483,7 @@ export class Studio {
     this.refuseWhileRecording()
     this.requireMic().selectChannel(inputChannel)
     this.set({ inputChannel })
+    this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
   }
 
   /** Peak level of the microphone, or of one of its channels to help find the right one. */
@@ -466,6 +528,8 @@ export class Studio {
     await (this.ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId)
     this.set({ outputId, calibration: null })
     await this.listDevices()
+    const chosen = this.current.outputs.find((d) => d.id === outputId)
+    this.saveSettings({ [OUTPUT]: outputId && chosen ? deviceName(chosen.name) : 'Default' })
   }
 
   private listDevices = async () => {
@@ -937,6 +1001,41 @@ export class Studio {
     return true
   }
 
+  // --- Settings --------------------------------------------------------------------------------
+
+  /** Keeps preferences for the next visit: in the browser, and in the folder if there is one. */
+  saveSettings(change: Settings) {
+    const changed = Object.entries(change).filter(([name, value]) => this.current.settings[name] !== value)
+    if (!changed.length) return
+    this.keepSettings({ ...this.current.settings, ...Object.fromEntries(changed) })
+    Object.assign(this.newSettings, Object.fromEntries(changed))
+    clearTimeout(this.settingsTimer)
+    this.settingsTimer = setTimeout(() => void this.writeSettings(), SAVE_DELAY_MS)
+  }
+
+  private keepSettings(settings: Settings) {
+    this.set({ settings })
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    } catch { /* Private browsing: they last until the page closes. */ }
+  }
+
+  private async writeSettings() {
+    if (!(this.projects instanceof FolderStore)) return
+    const change = this.newSettings
+    this.newSettings = {}
+    // Not worth a message: they are also in the browser, and tried again with the next change.
+    await this.projects.saveSettings(change).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
+  }
+
+  /**
+   * Saves an export in the folder of the project, next to its recordings, and returns its path.
+   * Returns null without a folder: offer it as a download.
+   */
+  async saveExport(file: File): Promise<string | null> {
+    return this.projects instanceof FolderStore ? this.projects.saveExport(this.project, file) : null
+  }
+
   /** Goes back to the storage of the browser. The folder and its projects stay as they are. */
   forgetFolder(): Promise<void> {
     return this.change(() => this.forgetNow())
@@ -971,6 +1070,12 @@ export class Studio {
     else await this.moveProjects(store)
     this.projects = store
     this.set({ folder: handle.name, folderNeedsPermission: false })
+    // What was changed before the folder was available is more recent than the file.
+    const fromFile = (await store.readSettings().catch(() => undefined)) ?? {}
+    this.newSettings = { ...Object.fromEntries(Object.entries(this.current.settings).filter(([name]) => !(name in fromFile))), ...this.newSettings }
+    this.keepSettings({ ...fromFile, ...this.newSettings })
+    await this.writeSettings()
+    await this.restoreDevices()
   }
 
   /** Moves projects from the browser to a folder. Each is removed only once its copy is complete. */
