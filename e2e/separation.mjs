@@ -185,6 +185,23 @@ try {
   check(true, 'it works again without a network')
   check((await tracks()).slice(2).join() === 'Duet (voix),Duet (instruments)', `in French: ${(await tracks()).slice(2).join(', ')}`)
   check(await page.$$eval('button', (all) => !all.some((b) => b.textContent === 'Séparer la voix')), 'a part cannot be separated again')
+
+  // 16 minutes of silence.
+  const long = Buffer.alloc(44 + 16 * 60 * 8000 * 2)
+  long.write('RIFF', 0)
+  long.writeUInt32LE(long.length - 8, 4)
+  long.write('WAVEfmt ', 8)
+  for (const [at, v] of [[16, 16], [24, 8000], [28, 16000], [40, long.length - 44]]) long.writeUInt32LE(v, at)
+  for (const [at, v] of [[20, 1], [22, 1], [32, 2], [34, 16]]) long.writeUInt16LE(v, at)
+  long.write('data', 36)
+  writeFileSync(`${SHOTS}/Long.wav`, long)
+  await (await page.waitForSelector('input[type=file][multiple]')).uploadFile(`${SHOTS}/Long.wav`)
+  await until(() => [...document.querySelectorAll('.track-header .track-name')].some((el) => el.textContent === 'Long'))
+  await page.click(xpath('Long'))
+  await click('Séparer la voix')
+  await until(() => document.querySelector('.toast.shown')?.textContent.startsWith('On peut séparer 15 minutes'), 5000)
+  await page.screenshot({ path: `${SHOTS}/separation-long.png` })
+  check((await status()) === '' && (await tracks()).length === 5, 'a song that is too long is refused, with a way around')
   check(!outside.length, `nothing leaves the site ${outside.join()}`)
 } catch (e) {
   check(false, e.message.split('\n')[0])

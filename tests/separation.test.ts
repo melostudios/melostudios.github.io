@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as edit from '../src/studio/edit'
 import { newProject, newTrack, parseProject, type Asset } from '../src/studio/model'
-import { addBlock, block, blockCount, resample, separateBlock } from '../src/studio/separation/dsp'
+import { addBlock, block, blockCount, refuseTooLong, resample, separateBlock } from '../src/studio/separation/dsp'
 
 const tone = (hz: number, rate: number, length: number, from = 0) =>
   Float32Array.from({ length }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * (i + from)) / rate))
@@ -97,5 +97,13 @@ describe('a separated song in the project', () => {
 
   it('says so when the song is gone', () => {
     expect(() => edit.addSeparated(edit.removeTrack(project, song.id), song.id, parts)).toThrow('deleted')
+  })
+})
+
+describe('the length of a song', () => {
+  it('counts all the sounds of the track', () => {
+    expect(() => refuseTooLong([900])).not.toThrow()
+    expect(() => refuseTooLong([901])).toThrow('15 minutes')
+    expect(() => refuseTooLong([500, 401])).toThrow('15 minutes')
   })
 })

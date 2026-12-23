@@ -11,6 +11,7 @@ import { Mixer, effectsTail, mixDelay } from './mixer'
 import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
+import { refuseTooLong } from './separation/dsp'
 import { separate, type Separation } from './separation/separator'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
@@ -866,6 +867,8 @@ export class Studio {
     refuseIfFull()
     const ids = [...new Set(source.clips.map((c) => c.assetId))].filter((id) => this.buffers.has(id) && !this.project.assets[id].beat)
     if (!ids.length) throw new Error('There is nothing to separate on this track.')
+    // Sounds are separated whole, even where a clip only plays a part of them.
+    refuseTooLong(ids.map((id) => this.buffers.get(id)!.duration))
     const control = (this.separating = new AbortController())
     const { signal } = control
     try {

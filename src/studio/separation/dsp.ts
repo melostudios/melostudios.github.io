@@ -195,3 +195,12 @@ export async function separateBlock(
   const { from, start, end } = block(0, sampleRate)
   return channels.map((c, i) => new Float32Array(resample(voice[i], MODEL_RATE, sampleRate, c.length).subarray(start - from, end - from)))
 }
+
+/** In minutes, for all the sounds of a track together. Beyond, the page could run out of memory on a computer with 8 GB. */
+export const MAX_MINUTES = 15
+
+export function refuseTooLong(seconds: number[]) {
+  if (seconds.reduce((sum, s) => sum + s, 0) > MAX_MINUTES * 60) {
+    throw new Error(`Up to ${MAX_MINUTES} minutes of sound can be separated at once. Cut out the part you want, export it, then import that file.`)
+  }
+}

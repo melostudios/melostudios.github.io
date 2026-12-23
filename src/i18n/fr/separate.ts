@@ -16,6 +16,8 @@ export default {
   'Another song is being separated. Wait for it to finish.': 'Un autre morceau est en cours de séparation. Attends la fin.',
   'Two more tracks are needed, and a project can hold {n} at most.': 'Il faut deux pistes de plus, et un projet en contient {n} au maximum.',
   'There is nothing to separate on this track.': 'Il n’y a rien à séparer sur cette piste.',
+  'Up to {n} minutes of sound can be separated at once. Cut out the part you want, export it, then import that file.':
+    'On peut séparer {n} minutes de son au maximum à la fois. Coupe la partie voulue, exporte-la, puis importe ce fichier.',
   'The track was deleted before its voice was separated.': 'La piste a été supprimée avant la fin de la séparation.',
   'This song could not be separated. Close other tabs to free some memory, then try again.':
     'Ce morceau n’a pas pu être séparé. Ferme d’autres onglets pour libérer de la mémoire, puis réessaie.',
