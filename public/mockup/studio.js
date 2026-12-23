@@ -15,7 +15,7 @@ for (const id of ['undo', 'redo', 'sounds', 'lyr', 'cmd', 'look', 'home', 'play'
 const LOOKS = {
   minimal: ['Minimal', ['#bda9ff', '#ffb27a', '#f5d565', '#ff9fd0', '#8fc3ff', '#ff9c9c'], ['#8d72ee', '#ee8636', '#dba510', '#e0589f', '#4a90e0', '#e66a6a']],
   clips: ['Clips', ['#cdbbff', '#ffb889', '#f7dc7a', '#f5a9c8', '#b7c9ff', '#ff8f4a'], ['#9a7df0', '#f08a45', '#d1a92a', '#d9578f', '#6d86e8', '#ee6a1c']],
-  wave: ['Wave', ['#8d97ff', '#b3baff', '#8d97ff', '#b3baff', '#8d97ff', '#e6f05a'], ['#2f3be8', '#5964f0', '#2f3be8', '#5964f0', '#2f3be8', '#8f9a00']],
+  wave: ['Wave', ['#8d97ff', '#b3baff', '#8d97ff', '#b3baff', '#8d97ff', '#ff9d85'], ['#2f3be8', '#5964f0', '#2f3be8', '#5964f0', '#2f3be8', '#e2603f']],
   reel: ['Reel', ['#b9a2e8', '#f2a65e', '#ffd466', '#e7b9d6', '#d3a5f0', '#f27ba2'], ['#8a68cf', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4', '#d9497a']],
 }
 const MARK = {
