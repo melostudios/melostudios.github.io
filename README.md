@@ -12,8 +12,6 @@ Free and open source. No account, no ads, and your music stays on your device.
 
 **[Open the studio](https://melostudios.github.io/)** · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/melostudios/melostudios.github.io/issues/new/choose)
 
-[![Tests](https://github.com/melostudios/melostudios.github.io/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/melostudios/melostudios.github.io/actions/workflows/pages.yml) [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-555)](LICENSE)
-
 </div>
 
 <picture>
