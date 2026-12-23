@@ -38,6 +38,7 @@ jobs:
       - run: node e2e/notes.mjs
       - run: node e2e/offline.mjs
       - run: node e2e/library.mjs
+      - run: node e2e/separation.mjs
       - run: node e2e/folder.mjs
       - run: node e2e/studio.mjs
       - run: node e2e/safety.mjs

@@ -44,6 +44,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 ### Build, mix and export
 
 - **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A, MIDI) and sing over them.
+- **Separate** the voice and the instruments of a song, on your computer.
 - **Make a beat** on a grid, and **play instruments** with a note editor or a MIDI keyboard.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
 - **Mix** with faders, or on the **Stage**: slide a track left or right, bring it closer to make it louder.

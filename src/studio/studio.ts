@@ -10,10 +10,12 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type Track } from './model'
+import { isIdentifier, isPattern, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
+import { refuseTooLong } from './separation/dsp'
+import { separate, type Separation } from './separation/separator'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
@@ -74,10 +76,20 @@ export interface StudioState {
   calibration: Measurement | null
   /** Pitch correction is being prepared: until it is ready, tracks play their previous version. */
   tuning: boolean
+  /** The voice of a track is being separated from its instruments. */
+  separation: SeparationState | null
   /** Track through which the singer hears the microphone, or null. */
   monitoringTrackId: string | null
   /** Takes rescued from an interrupted session when the project was opened. */
   recovered: number
+}
+
+export interface SeparationState {
+  trackId: string
+  /** `loading` is the download of the tool, only needed the first time. */
+  step: 'loading' | 'separating'
+  /** From 0 to 1. */
+  progress: number
 }
 
 const SETTINGS_KEY = 'melo:settings'
@@ -156,6 +168,7 @@ export class Studio {
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
+  private separating: AbortController | null = null
   private liveTune: AudioWorkletNode | null = null
   private canTuneLive = false
   private readonly transport: Transport
@@ -205,6 +218,7 @@ export class Studio {
       calibration: null,
       monitoringTrackId: null,
       tuning: false,
+      separation: null,
       recovered: 0,
     }
     document.addEventListener('visibilitychange', this.onHide)
@@ -231,6 +245,7 @@ export class Studio {
   }
 
   async dispose() {
+    this.cancelSeparation()
     await this.stop()
     await this.flush()
     document.removeEventListener('visibilitychange', this.onHide)
@@ -876,6 +891,94 @@ export class Studio {
     return { imported: assets.length, failed }
   }
 
+  // --- Voice and instruments -------------------------------------------------------------------
+
+  /**
+   * Splits a track into its voice and its instruments, on two new tracks. One undo step. The song
+   * can be played and edited meanwhile, and the work pauses during a take. Resolves to the new tracks,
+   * or to null if it was cancelled.
+   */
+  async separateVoice(trackId: string, name: edits.NamePart = edits.namePart): Promise<{ voice: string; instruments: string } | null> {
+    this.refuseWhileRecording()
+    if (this.separating) throw new Error('Another song is being separated. Wait for it to finish.')
+    const source = this.project.tracks.find((t) => t.id === trackId)
+    if (!source) throw new Error('Unknown track.')
+    const refuseIfFull = () => {
+      if (this.project.tracks.length + 2 > MAX_TRACKS) throw new Error(`Two more tracks are needed, and a project can hold ${MAX_TRACKS} at most.`)
+    }
+    refuseIfFull()
+    const ids = [...new Set(source.clips.map((c) => c.assetId))].filter((id) => this.buffers.has(id) && !isPattern(this.project.assets[id]))
+    if (!ids.length) throw new Error('There is nothing to separate on this track.')
+    // Sounds are separated whole, even where a clip only plays a part of them.
+    refuseTooLong(ids.map((id) => this.buffers.get(id)!.duration))
+    const control = (this.separating = new AbortController())
+    const { signal } = control
+    try {
+      const done: { id: string; parts: Separation }[] = []
+      for (const [i, id] of ids.entries()) {
+        const parts = await separate(this.buffers.get(id)!, {
+          signal,
+          turn: () => this.afterTake(signal),
+          onProgress: (step, progress) => {
+            if (!signal.aborted) this.set({ separation: { trackId, step, progress: step === 'loading' ? progress : (i + progress) / ids.length } })
+          },
+        })
+        done.push({ id, parts })
+      }
+      await this.afterTake(signal)
+      return await this.inTurn(async () => {
+        signal.throwIfAborted()
+        refuseIfFull()
+        const assets: edits.SeparatedAssets = new Map()
+        for (const { id, parts } of done) {
+          const original = this.project.assets[id]
+          const keep = async (part: SongPart) => {
+            const { buffer, file } = parts[part]
+            // Whatever is known about the song, such as its author, is also true of its parts.
+            const asset: Asset = { ...original, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, stem: part }
+            await this.projects.saveAudio(this.project, asset, file)
+            this.buffers.set(asset.id, buffer)
+            return asset
+          }
+          assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
+        }
+        this.edit((p) => edits.addSeparated(p, trackId, assets, name))
+        const at = this.project.tracks.findIndex((t) => t.id === trackId)
+        return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
+      })
+    } catch (e) {
+      if (signal.aborted) return null
+      throw e
+    } finally {
+      if (this.separating === control) {
+        this.separating = null
+        this.set({ separation: null })
+      }
+    }
+  }
+
+  cancelSeparation() {
+    this.separating?.abort()
+    this.separating = null
+    if (this.current.separation) this.set({ separation: null })
+  }
+
+  /** Resolves when nothing is being recorded: a take needs the whole computer. */
+  private afterTake(signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const look = () => {
+        if (!signal.aborted && this.current.recordingTrackId) return
+        stop()
+        signal.removeEventListener('abort', look)
+        if (signal.aborted) reject(signal.reason)
+        else resolve()
+      }
+      const stop = this.subscribe(look)
+      signal.addEventListener('abort', look)
+      look()
+    })
+  }
+
   // --- Export ----------------------------------------------------------------------------------
 
   /** Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds, when it is given. */
@@ -1172,6 +1275,7 @@ export class Studio {
   }
 
   private async leave() {
+    this.cancelSeparation()
     await this.stop()
     await this.flush()
     if (this.current.saving === 'failed') throw new Error('The current project could not be saved. Export it before opening another one.')

@@ -21,6 +21,7 @@ import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useApp
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { SeparationStatus } from './ui/Separate'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -335,11 +336,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   }, [])
   useEffect(() => {
     // Closing the page now would lose something.
-    if (!recordingTrackId && !importing && state.saving === 'saved' && !state.unsavedTakes.length) return
+    if (!recordingTrackId && !importing && !state.separation && state.saving === 'saved' && !state.unsavedTakes.length) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [recordingTrackId, importing, state.saving, state.unsavedTakes])
+  }, [recordingTrackId, importing, state.separation, state.saving, state.unsavedTakes])
 
   const close = () => setDialog(null)
   return (
@@ -353,6 +354,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }}
       >
         <TopBar />
+        <SeparationStatus />
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
             <span>{t('“{name}” ({time}) is not saved yet. Melo keeps trying. Download it to be safe.', { name: take.name, time: formatTime(take.duration) })}</span>
