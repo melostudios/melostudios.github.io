@@ -1,6 +1,6 @@
 # Roadmap
 
-One list, in order of priority. Voice comes first. The team works from the top, and the beta of January 22, 2027 ships whatever is ready.
+One list, in order of priority. Voice comes first. The team works from the top, and each feature goes online when it is ready.
 
 | # | Feature | In the studio | In the design preview |
 | --- | --- | --- | --- |
