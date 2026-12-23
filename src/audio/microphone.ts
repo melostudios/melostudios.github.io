@@ -15,6 +15,8 @@ interface Pending {
   slips: { frame: number; frames: number }[]
   onChunk?: (chunk: Float32Array) => void
   resolve: (capture: Capture) => void
+  /** Gives up waiting for the audio clock. */
+  timer?: ReturnType<typeof setTimeout>
 }
 
 /** Which channel of the audio interface to record: 0 is the first, null mixes them all to mono. */
@@ -29,6 +31,7 @@ export class Microphone {
   /** Frames of delay the browser has added since the device was opened. The latency grows with it. */
   slipped = 0
   private pending: Pending | null = null
+  private take = 0
   private readonly meters: AnalyserNode[]
   private readonly samples = new Float32Array(1024)
 
@@ -55,6 +58,7 @@ export class Microphone {
     this.selectChannel(null)
     this.track.addEventListener('ended', () => this.onLost())
     recorder.port.onmessage = ({ data }) => {
+      if (data.take !== undefined && data.take !== this.take) return // From a recording given up.
       if (data.type === 'slip') {
         this.slipped += data.frames
         this.pending?.slips.push(data)
@@ -137,12 +141,18 @@ export class Microphone {
     if (this.pending) throw new Error('A recording is already in progress.')
     return new Promise((resolve) => {
       this.pending = { startFrame, chunks: [], slips: [], onChunk, resolve }
-      this.recorder.port.postMessage({ type: 'start', startFrame, endFrame })
+      this.recorder.port.postMessage({ type: 'start', take: ++this.take, startFrame, endFrame })
     })
   }
 
   stop(endFrame: number) {
     this.recorder.port.postMessage({ type: 'stop', endFrame })
+    // When the computer sleeps or the output disappears, the audio clock stands still: keep what came in.
+    const { pending } = this
+    if (!pending) return
+    clearTimeout(pending.timer)
+    const wait = Math.max(0, endFrame / this.ctx.sampleRate - this.ctx.currentTime)
+    pending.timer = setTimeout(() => this.pending === pending && this.finish(0), this.ctx.state === 'running' ? wait * 1000 + 1500 : 0)
   }
 
   close() {
@@ -158,6 +168,7 @@ export class Microphone {
     const pending = this.pending
     if (!pending) return
     this.pending = null
+    clearTimeout(pending.timer)
     const samples = concat(pending.chunks)
     const during = pending.slips.filter((s) => s.frame >= pending.startFrame)
     const slippedBefore = this.slipped - during.reduce((n, s) => n + s.frames, 0)

@@ -1,8 +1,12 @@
 import dynamicsUrl from './dynamics.worklet.js?url'
+import limiterUrl from './limiter.worklet.js?url'
 import { isAudible, type Project, type Track } from './model'
 
 const SMOOTHING = 0.015
 const REVERB_SECONDS = 2.2
+
+/** How much later the mix comes out, in frames: the limiter must see peaks coming. */
+export const mixDelay = (sampleRate: number) => Math.round(0.0015 * sampleRate)
 
 /** Late copies of the voice, one per side, whose delay wavers and so detunes them a little. */
 const DOUBLE = [{ side: -1, late: 0.017, hz: 0.31, depth: 0.0015 }, { side: 1, late: 0.026, hz: 0.43, depth: 0.0015 }]
@@ -24,7 +28,7 @@ export class Mixer {
   private readonly samples = new Float32Array(1024)
 
   static async create(ctx: BaseAudioContext, destination: AudioNode = ctx.destination): Promise<Mixer> {
-    await ctx.audioWorklet.addModule(dynamicsUrl)
+    await Promise.all([ctx.audioWorklet.addModule(dynamicsUrl), ctx.audioWorklet.addModule(limiterUrl)])
     return new Mixer(ctx, destination)
   }
 
@@ -34,7 +38,9 @@ export class Mixer {
     this.reverb.buffer = makeImpulse(ctx)
     this.reverb.connect(this.bus)
     // Safety net at the very end: the mix can never clip.
-    const limiter = this.dynamics({ on: 1, threshold: -1, ratio: 1000, knee: 0, attack: 0, release: 0.08 })
+    const limiter = new AudioWorkletNode(ctx, 'melo-limiter', {
+      channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { lookAhead: mixDelay(ctx.sampleRate) },
+    })
     this.meterNode = this.analyser()
     this.bus.connect(limiter).connect(destination)
     limiter.connect(this.meterNode)
@@ -193,9 +199,9 @@ export class Mixer {
     }
   }
 
-  private dynamics(parameterData?: Record<string, number>): AudioWorkletNode {
+  private dynamics(): AudioWorkletNode {
     return new AudioWorkletNode(this.ctx, 'melo-dynamics', {
-      channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], parameterData,
+      channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
     })
   }
 

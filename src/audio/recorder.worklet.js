@@ -28,6 +28,7 @@ class Recorder extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       if (data.type === 'start') {
         this.reset()
+        this.take = data.take
         this.start = data.startFrame
         this.end = data.endFrame ?? Infinity
         this.active = true
@@ -49,7 +50,7 @@ class Recorder extends AudioWorkletProcessor {
   flush() {
     if (!this.filled) return
     const chunk = this.batch.slice(0, this.filled)
-    this.port.postMessage({ type: 'chunk', chunk }, [chunk.buffer])
+    this.port.postMessage({ type: 'chunk', take: this.take, chunk }, [chunk.buffer])
     this.filled = 0
   }
 
@@ -83,7 +84,7 @@ class Recorder extends AudioWorkletProcessor {
       }
       this.full[c] = run
     })
-    if (this.clipped) this.port.postMessage({ type: 'clipped' })
+    if (this.clipped) this.port.postMessage({ type: 'clipped', take: this.take })
   }
 
   process(inputs) {
@@ -103,7 +104,7 @@ class Recorder extends AudioWorkletProcessor {
       }
       if (currentFrame + frames >= this.end) {
         this.flush()
-        this.port.postMessage({ type: 'done', missing: this.missing })
+        this.port.postMessage({ type: 'done', take: this.take, missing: this.missing })
         this.active = false
       }
     }

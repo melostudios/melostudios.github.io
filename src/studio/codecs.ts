@@ -17,7 +17,7 @@ export const IMPORT_ACCEPT = 'audio/*,video/mp4,.wav,.aif,.aiff,.flac,.mp3,.m4a,
 
 const CODEC = { flac: 'flac', mp3: 'mp3', opus: 'opus', m4a: 'aac' } as const
 
-// The codecs are only downloaded when somebody uses them.
+// The codecs are heavy, so they are not part of the first download.
 async function loadCodecs() {
   const lib = await import('mediabunny')
   if (!(await lib.canEncodeAudio('mp3'))) (await import('@mediabunny/mp3-encoder')).registerMp3Encoder()
@@ -26,10 +26,23 @@ async function loadCodecs() {
 }
 let codecs: ReturnType<typeof loadCodecs> | undefined
 
+/**
+ * Loads the codecs, once. Worth doing ahead: when the site is updated, the files of the version
+ * still open are no longer available.
+ */
+export function prepareCodecs() {
+  codecs ??= loadCodecs().catch(() => {
+    codecs = undefined // Try again next time.
+    throw new Error(CANNOT_LOAD)
+  })
+  return codecs
+}
+export const CANNOT_LOAD = 'A part of Melo Studios could not be loaded. Check your connection, or reload the page: there may be a new version.'
+
 /** AAC relies on the encoder of the browser or system: no AAC encoder ships with the app. */
 export async function canExport(format: ExportFormat, sampleRate = 48000): Promise<boolean> {
   if (format in CODEC) {
-    const lib = await (codecs ??= loadCodecs())
+    const lib = await prepareCodecs()
     return lib.canEncodeAudio(CODEC[format as keyof typeof CODEC], { numberOfChannels: 2, sampleRate })
   }
   return true
@@ -44,7 +57,7 @@ export async function encodeAudio(buffer: AudioBuffer, format: ExportFormat, kbp
   if (!(await canExport(format, buffer.sampleRate))) {
     throw new Error(`This browser cannot create ${EXPORT_FORMATS[format].label} files. Try another format.`)
   }
-  const lib = await codecs!
+  const lib = await prepareCodecs()
   const container = {
     flac: () => new lib.FlacOutputFormat(),
     mp3: () => new lib.Mp3OutputFormat(),
@@ -80,12 +93,21 @@ export async function decodeAudio(ctx: BaseAudioContext, file: Blob): Promise<Au
   } catch {
     decoded = await decodeWithCodecs(ctx, file)
   }
+  removeInvalid(decoded)
   return collapseMono(decoded)
+}
+
+/** Damaged 32-bit files can hold values that are not numbers: a single one would ruin the whole mix. */
+function removeInvalid(buffer: AudioBuffer) {
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c)
+    for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i])) data[i] = 0
+  }
 }
 
 /** Second chance for containers that the Web Audio decoder refuses, such as some videos. */
 async function decodeWithCodecs(ctx: BaseAudioContext, file: Blob): Promise<AudioBuffer> {
-  const lib = await (codecs ??= loadCodecs())
+  const lib = await prepareCodecs()
   const input = new lib.Input({ source: new lib.BlobSource(file), formats: lib.ALL_FORMATS })
   try {
     const track = await input.getPrimaryAudioTrack()

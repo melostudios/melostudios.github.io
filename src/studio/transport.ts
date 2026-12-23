@@ -1,11 +1,13 @@
-import type { Mixer } from './mixer'
+import { mixDelay, type Mixer } from './mixer'
 import { projectDuration, type Project, type Track } from './model'
-import { scheduleClip, type Segment, type Voice } from './schedule'
+import { scheduleTrack, type Segment, type Voice } from './schedule'
 
 export const MIN_LOOP = 0.25
 /** Background tabs only get about one timer per second, so plan well ahead of it. */
 const LOOKAHEAD = 2.5
 const TICK_MS = 200
+/** Short enough to feel immediate, long enough not to click. */
+const STOP_FADE = 0.005
 
 export interface PlayOptions {
   metronome: boolean
@@ -84,7 +86,7 @@ export class Transport {
     // Even if we believe nothing plays: a start that failed halfway may have left sounds behind.
     clearInterval(this.timer)
     this.segments = []
-    for (const id of [...this.voices.keys()]) this.silence(id, this.ctx.currentTime)
+    for (const id of [...this.voices.keys()]) this.silence(id, this.ctx.currentTime, true)
     for (const osc of this.clicks) osc.stop()
     this.clicks.clear()
     return this.parked
@@ -147,15 +149,8 @@ export class Transport {
     const track = this.project.tracks.find((t) => t.id === trackId)!
     const active = this.voices.get(trackId) ?? new Set<Voice>()
     this.voices.set(trackId, active)
-    for (const clip of track.clips) {
-      let voice: Voice | null = null
-      try {
-        voice = scheduleClip(this.ctx, this.mixer.input(trackId), clip, this.buffers(clip.assetId, track), segment, notBefore)
-      } catch (e) {
-        this.onError(e)
-      }
-      if (!voice) continue
-      const playing = voice
+    const buffers = (assetId: string) => this.buffers(assetId, track)
+    for (const playing of scheduleTrack(this.ctx, this.mixer.input(trackId), track.clips, buffers, segment, this.onError, notBefore)) {
       active.add(playing)
       playing.source.addEventListener('ended', () => {
         playing.envelope.disconnect()
@@ -164,10 +159,14 @@ export class Transport {
     }
   }
 
-  private silence(trackId: string, at: number) {
+  private silence(trackId: string, at: number, softly = false) {
     for (const { source, envelope } of this.voices.get(trackId) ?? []) {
       try {
-        source.stop(at)
+        if (softly && 'cancelAndHoldAtTime' in envelope.gain) {
+          envelope.gain.cancelAndHoldAtTime(at)
+          envelope.gain.linearRampToValueAtTime(0, at + STOP_FADE)
+          source.stop(at + STOP_FADE)
+        } else source.stop(at)
       } catch {
         envelope.disconnect() // Whatever happens, silence means silence.
       }
@@ -211,7 +210,8 @@ export class Transport {
   }
 
   /** The click goes straight to the output: it never passes through the mix or the export. */
-  private click(at: number, accent: boolean) {
+  private click(beat: number, accent: boolean) {
+    const at = beat + mixDelay(this.ctx.sampleRate) / this.ctx.sampleRate // Together with the music.
     const osc = this.ctx.createOscillator()
     const envelope = this.ctx.createGain()
     osc.frequency.value = accent ? 1600 : 1100
