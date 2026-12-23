@@ -16,8 +16,8 @@ const check = (ok, message) => {
   if (!ok) failed = true
 }
 const TOUR = {
-  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste'] },
-  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track'] },
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste'] },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track'] },
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [
@@ -25,7 +25,7 @@ const SAME = [
   'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
   ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
 ].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
-SAME.push(/^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
+SAME.push(/^LRCLIB$/, /\p{Script=Hangul}/u, /^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
 /** Runs in the page: everything that can be read, or heard with a screen reader, except the names of projects. */
 function readTexts() {
   const texts = []
@@ -207,6 +207,17 @@ try {
       await click(view)
       await fits(`${code}, ${view}`)
     }
+    const [lyrics, ...pages] = words.lyrics
+    await page.click(`.actions [aria-label="${lyrics}"]`)
+    await fits(`${code}, no lyrics yet`)
+    await page.type('.lyrics textarea', '바다가 불러요\n같이 걸어요')
+    await page.click('.lyric-editor > .button')
+    await page.waitForSelector('.lyric small')
+    for (const name of pages) {
+      await click(name)
+      await fits(`${code}, lyrics, ${name}`)
+    }
+    await page.click(`.actions [aria-label="${lyrics}"]`)
     await page.click('.menu .icon-button')
     await fits(`${code}, menu`)
     await page.click('.menu-panel .item:nth-of-type(5)')

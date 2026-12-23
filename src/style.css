@@ -1,17 +1,17 @@
 /* Colors: night by default, then day, then the optional looks. */
 :root {
   color-scheme: dark;
-  --bg: #0c0c0d; --lane: #0c0c0d; --panel: #0c0c0d; --well: #18181a; --raised: #29292d;
-  --ink: #f4f4f6; --quiet: #a0a0a8; --line: #ffffff10; --line-strong: #ffffff20;
-  --accent: #bda9ff; --record: #ff7140; --glass: #232327e0; --tint: 16%; --card: #1c1c1f;
-  --shadow: inset 0 0.5px 0 #ffffff2e, 0 2px 8px #0006, 0 20px 60px #000c; --lift: inset 0 0.5px 0 #ffffff24, 0 2px 10px #0008; --edge: 0 0 40px #000c; --thumb: #f4f4f6; --thumb-shadow: 0 1px 4px #0009; --soft: color-mix(in srgb, var(--ink) 9%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 15%, #0000);
+  --bg: #0c0c0c; --lane: #0c0c0c; --panel: #0c0c0c; --well: #181818; --raised: #292929;
+  --ink: #f5f5f5; --quiet: #a3a3a3; --line: #ffffff10; --line-strong: #ffffff20;
+  --accent: #bda9ff; --record: #ff7140; --glass: #242424e0; --tint: 16%; --card: #1c1c1c;
+  --shadow: inset 0 0.5px 0 #ffffff2e, 0 2px 8px #0006, 0 20px 60px #000c; --lift: inset 0 0.5px 0 #ffffff24, 0 2px 10px #0008; --edge: 0 0 40px #000c; --thumb: #f5f5f5; --thumb-shadow: 0 1px 4px #0009; --soft: color-mix(in srgb, var(--ink) 9%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 15%, #0000);
   --font: Geist, -apple-system, system-ui, sans-serif; --display: var(--font);
   --radius: 12px; --on-color: #17151c;
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #fff; --lane: #fff; --panel: #fff; --raised: #ededf0; --well: #f5f5f7;
-  --ink: #1c1c1f; --quiet: #5f5f68; --line: #0000000f; --line-strong: #0000001f;
+  --bg: #fff; --lane: #fff; --panel: #fff; --raised: #eeeeee; --well: #f6f6f6;
+  --ink: #1c1c1c; --quiet: #606060; --line: #0000000f; --line-strong: #0000001f;
   --accent: #5b3fd0; --record: #d9470f; --glass: #ffffffe6; --tint: 9%; --card: #fff;
   --shadow: 0 2px 8px #0000000a, 0 18px 56px #00000024; --lift: 0 1px 2px #0000000d, 0 4px 16px #00000014; --edge: 0 0 40px #00000012; --thumb: #fff; --thumb-shadow: 0 0 0 0.5px #0003, 0 2px 6px #0004; --soft: color-mix(in srgb, var(--ink) 6%, #0000); --soft-hover: color-mix(in srgb, var(--ink) 11%, #0000);
 }
@@ -140,7 +140,8 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .start-card b { font: 600 17px/1.3 var(--display); letter-spacing: -0.015em; }
 .start-card:hover, .start-card:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow); }
 .start-card:hover rect { transform: scale(1, 1.14); }
-.drop { width: min(1080px, 100%); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 12px 20px; border-radius: 20px; background: var(--well); color: var(--quiet); }
+.start-more { width: min(1080px, 100%); display: flex; flex-wrap: wrap; gap: 18px; }
+.drop { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 12px 20px; border-radius: 20px; background: var(--well); color: var(--quiet); }
 .drop:hover { color: var(--ink); }
 
 /* Arrange */
@@ -266,7 +267,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .beat-settings h3 { height: 20px; }
 .notes { flex: 1 1 420px; min-width: 320px; margin: 0 12px; padding: 0; overflow: auto; overscroll-behavior: contain; border-radius: 14px; background: var(--well); box-shadow: inset 0 1px 6px #0000000d; }
 .notes-content { flex: none; display: flex; }
-.piano { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; background: #f4f4f6; }
+.piano { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; background: #f5f5f5; }
 .piano button { display: block; width: 100%; height: 14px; padding: 0 5px; border-radius: 0; box-shadow: inset 0 -1px #0002; color: #333; font-size: 10px; line-height: 14px; text-align: right; touch-action: none; }
 .piano .black { width: 62%; border-radius: 0 3px 3px 0; background: #2a2a2f; }
 .piano button:active { background: var(--c); }
@@ -298,6 +299,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .tune-fields { display: flex; gap: 12px; }
 .tune-fields select { width: 140px; }
 .harmonies { flex: 1 0 300px; }
+.note-writer { flex: none; width: 270px; }
 .output { flex: none; width: 230px; }
 .output .buttons { margin-top: auto; flex-wrap: nowrap; }
 .switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--raised); }
@@ -394,6 +396,46 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .toast { position: fixed; left: 50%; top: 64px; z-index: 30; max-width: 90vw; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 500; opacity: 0; transform: translate(-50%, -12px); transition: 0.2s; pointer-events: none; }
 .toast.shown { opacity: 1; transform: translate(-50%, 0); }
 
+/* Lyrics */
+.lyrics { flex: none; width: 380px; display: flex; flex-direction: column; background: var(--panel); box-shadow: var(--edge); }
+.lyrics.large { position: absolute; inset: 0; z-index: 6; width: auto; border: 0; }
+.lyrics > header { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; }
+.lyrics .segments { margin-right: auto; }
+.lyrics .segments button { padding: 5px 11px; }
+.lyrics-note { padding: 4px 16px 8px; font-size: 13px; }
+.lyric-lines { position: relative; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px 8px 60vh; }
+.lyric { display: block; width: 100%; padding: 7px 12px; border-radius: 10px; font: 500 19px/1.35 var(--font); text-align: start; overflow-wrap: anywhere; color: var(--ink); }
+.lyric:disabled { opacity: 1; }
+.lyric:hover:not(:disabled) { background: var(--soft); }
+.lyric.past { color: var(--quiet); }
+.lyric.on { color: var(--accent); }
+.lyric small { display: block; margin-top: 2px; font-size: 0.78em; font-weight: 400; color: var(--quiet); }
+.lyric.on small { color: var(--ink); }
+.large .lyric-lines, .large .lyric-editor { width: min(100%, 900px); margin: 0 auto; }
+.large .lyric { padding: 10px 16px; font-size: 32px; }
+.lyric-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: 6px 16px 88px; }
+.lyric-editor > * { flex: none; }
+.lyric-editor .quiet { font-size: 13px; }
+.lyric-editor textarea { flex: 1 0 180px; resize: none; padding: 12px; border: 0; border-radius: 14px; background: var(--well); color: inherit; font: 16px/1.6 var(--font); }
+.lyric-editor .switch { --c: var(--accent); }
+.finder { display: grid; gap: 8px; }
+.finder-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+.finder input, .sound-list input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--well); }
+.found { max-height: 220px; overflow-y: auto; }
+.found button { display: grid; width: 100%; padding: 7px 10px; border-radius: 9px; text-align: left; }
+.found button:hover, .time-list button:hover:not(:disabled) { background: var(--soft); }
+.found b { font-weight: 500; }
+.sound-list { display: grid; gap: 12px; }
+.sound-list label { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.sound-field { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.sound-field .link { flex: none; }
+.mark-line { white-space: normal; min-height: 48px; padding: 8px 14px; }
+.time-list { position: relative; }
+.time-list button { display: grid; grid-template-columns: 58px 1fr; gap: 6px; width: 100%; padding: 6px 8px; border-radius: 9px; text-align: start; font-variant-numeric: tabular-nums; }
+.time-list [aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, #0000); }
+.time-list [aria-pressed='true'] .quiet { color: var(--ink); }
+
+/* Small screens */
 /* Plain text, with a comfortable area to click. */
 .language { flex: none; min-width: 36px; min-height: 36px; padding: 0 8px; color: var(--quiet); font-size: 14px; text-align: center; }
 .language:hover, .language:focus-visible { color: var(--ink); }
@@ -407,6 +449,8 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) { .saving { display: none; } }
 @media (max-width: 720px) {
   .top-bar { grid-template-columns: 1fr auto; gap: 8px; }
+  .lyrics { position: absolute; inset: 0; z-index: 6; width: auto; border: 0; }
+  .lyrics .enlarge { display: none; }
   .top-bar .segments { grid-row: 2; grid-column: 1 / -1; }
   #arrange { --header: 120px; }
   .track-header { grid-template-columns: 1fr; padding: 0 10px; }
@@ -425,7 +469,8 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 560px) {
   .empty { padding: 20px 14px 96px; }
-  .start-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .start-cards { grid-template-columns: 1fr 1fr; }
+  .start-cards, .start-more { gap: 12px; }
   .start-card { padding: 20px 10px 16px; }
   .start-card svg { width: 100px; height: 55px; margin-bottom: 12px; }
   .start-card b { font-size: 15px; }
@@ -433,3 +478,23 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; height: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Free music */
+.sites { list-style: none; margin: 0; padding: 0; }
+.sites li { display: flex; align-items: center; gap: 8px; }
+.sites a { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 10px; margin-left: -10px; border-radius: 10px; color: inherit; text-decoration: none; }
+.sites a:hover { background: var(--soft); }
+.sites b { font-weight: 500; }
+.sites .quiet, .licenses, .conditions { font-size: 13px; }
+.site-form, .credit-form { display: grid; gap: 14px; }
+dialog summary { cursor: pointer; }
+dialog details .credit-form { margin: 12px 0; }
+.licenses > div { display: grid; grid-template-columns: 80px 1fr; gap: 12px; margin-top: 8px; }
+.licenses dd { margin: 0; text-align: left; }
+.conditions { display: grid; justify-items: start; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--well); }
+.conditions h3, .conditions ul { margin: 0; }
+.conditions ul { padding-left: 18px; }
+.conditions .button { background: var(--card); box-shadow: var(--lift); }
+.licenses { margin: 0 0 12px; }
+.music { max-height: 212px; overflow: auto; }
+.piece { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 0; }

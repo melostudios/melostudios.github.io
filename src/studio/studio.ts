@@ -5,11 +5,12 @@ import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from '.
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
+import { creditsFile, creditsOf, type Credit } from './credit'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, isPattern, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
@@ -22,7 +23,8 @@ import { SCALES } from './tune'
 import type { Setting, Settings } from './markdown'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
-import { listenForKey, toMono } from './listen'
+import { listenForKey, listenForMelody, toMono } from './listen'
+import type { Melody } from './melody'
 
 const SAVE_DELAY_MS = 400
 /** Seconds after which a key held down goes silent. */
@@ -836,6 +838,35 @@ export class Studio {
     return parts.length ? listenForKey(concat(parts), sr) : null
   }
 
+  /**
+   * Writes down the notes of a track, or of some of its clips, where they are in the song. It hears the
+   * track as it is played, so with its pitch correction. Changes nothing by itself: `edit.addMelody`
+   * makes an instrument play the result.
+   */
+  async findMelody(trackId: string, clipIds: string[] = []): Promise<Melody> {
+    const { project } = this
+    const track = project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const recorded = track.clips.filter((c) => !isPattern(project.assets[c.assetId]))
+    const chosen = recorded.filter((c) => clipIds.includes(c.id))
+    const clips = chosen.length ? chosen : recorded
+    if (!clips.length) return { notes: [], clarity: 0 }
+    const start = Math.min(...clips.map((c) => c.start))
+    const seconds = Math.max(...clips.map(clipEnd)) - start
+    if (seconds > MAX_PATTERN_DURATION) throw new Error('This track is too long to be turned into notes at once. Select some of its clips first.')
+    const buffers = await this.tuner.complete({ ...project, tracks: [{ ...track, clips }] })
+    const sr = this.ctx.sampleRate
+    const samples = new Float32Array(Math.ceil(seconds * sr) + clips.length)
+    for (const c of clips) {
+      const buffer = buffers(c.assetId, track)
+      if (!buffer) throw new Error('Some audio of this track is missing.')
+      const part = toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr))
+      samples.set(part.map((v) => v * c.gain), Math.round((c.start - start) * sr))
+    }
+    const { notes, clarity } = await listenForMelody(samples, sr)
+    return { clarity, notes: notes.map((n) => ({ ...n, start: n.start + start })) }
+  }
+
   // --- Audio files -----------------------------------------------------------------------------
 
   /** A take of `state.unsavedTakes`, as a WAV file. Works whatever happens to the disk. */
@@ -869,12 +900,12 @@ export class Studio {
     return asset
   }
 
-  /** Imports files, each on its own new track, all starting at the same point. One undo step. */
-  importFiles(files: File[], start = 0): Promise<ImportResult> {
-    return this.inTurn(() => this.importNow(files, start))
+  /** Imports files, each on its own new track, all starting at the same point. One undo step. `credit` is for music by somebody else. */
+  importFiles(files: File[], start = 0, credit?: Credit): Promise<ImportResult> {
+    return this.inTurn(() => this.importNow(files, start, credit))
   }
 
-  private async importNow(files: File[], start: number): Promise<ImportResult> {
+  private async importNow(files: File[], start: number, credit?: Credit): Promise<ImportResult> {
     const failed: ImportResult['failed'] = []
     const assets: Asset[] = []
     // One at a time: decoding a dozen songs together would exhaust a phone's memory.
@@ -882,7 +913,7 @@ export class Studio {
       try {
         if (this.project.tracks.length + assets.length >= MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
         const asset = await this.storeAsset(file, file.name.replace(/\.[^.]+$/, '') || file.name, start)
-        assets.push(asset)
+        assets.push(credit ? { ...asset, credit: { ...credit, title: credit.title || asset.name } } : asset)
       } catch (e) {
         failed.push({ name: file.name, reason: (e as Error).message })
       }
@@ -890,7 +921,7 @@ export class Studio {
     if (assets.length) {
       this.edit((p) =>
         assets.reduce((next, asset) => {
-          const track = newTrack(asset.name.slice(0, 200), next.tracks.length)
+          const track = newTrack((asset.credit?.title ?? asset.name).slice(0, 200), next.tracks.length)
           return edits.addClip(edits.addTrack(edits.addAsset(next, asset), track), track.id, { assetId: asset.id, start })
         }, p),
       )
@@ -961,6 +992,7 @@ export class Studio {
           assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
         }
         this.edit((p) => edits.addSeparated(p, trackId, assets, name))
+        if (this.isHeavy()) this.set({ problem: HEAVY })
         const at = this.project.tracks.findIndex((t) => t.id === trackId)
         return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
       })
@@ -1052,6 +1084,8 @@ export class Studio {
       files.push({ path, data: await encodeAudio(buffer, format) })
     }
     if (!duration) throw new Error('There is nothing to export yet.')
+    const credits = creditsOf(this.project)
+    if (credits.length) files.push({ path: 'CREDITS.txt', data: creditsFile(credits) })
     return new File([await zipFiles(files)], `${this.fileName} - stems.zip`, { type: 'application/zip' })
   }
 
