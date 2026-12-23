@@ -14,11 +14,12 @@ A free, open source music studio that runs in the browser. Record your voice, si
 - **Keep every take.** Turn on the loop and sing a verse several times, then drag across the takes to pick the best parts.
 - **Hear yourself** with effects while you sing, on headphones. The browser adds a short delay, and the app shows how long it is.
 - **Choose your gear:** microphone or audio interface, input on that interface, and headphones (Chrome and Edge).
-- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A) and sing over them.
+- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A, MIDI) and sing over them.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
+- **Make a beat** on a grid, and **play instruments** with a note editor or a MIDI keyboard.
 - **Mix** with volume, pan, mute, solo, a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo, or pick a voice style in one click.
-- **Tune** a voice to the key of the song, from gentle to robotic, and add backing voices that sing in harmony.
-- **Export** the mix, every track, or the whole project as a `.melo` file.
+- **Tune** a voice to the key of the song, which the studio can find by listening, from gentle to robotic, and add backing voices that sing in harmony.
+- **Export** the mix, a short excerpt to post, every track, or the whole project as a `.melo` file.
 - **Four looks**, day and night, and four icon sets. Tell us which ones you prefer.
 
 What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -45,6 +46,16 @@ Saving straight into a folder of your computer works in Chrome and Edge only, be
 While you record, takes are written about once per second, so a crash costs a second at most.
 
 In Chrome and Edge, you can install the studio as an app from the address bar. After the first visit, it also opens without a network.
+
+## Your music, your rules
+
+Melo Studios is built so that nobody stands between you and your music.
+
+- **Your files stay with you.** Projects and recordings live on your device, in the folder you choose. There is no copy anywhere else.
+- **Open formats.** Recordings are ordinary audio files. A `.melo` file is an ordinary ZIP or JSON file that other software can read.
+- **No account and no tracker.** There is nothing to sign up for, and nobody measures what you do.
+- **The page talks only to its own site.** A security policy makes the browser block requests to any other site.
+- **It cannot be taken away.** The code is open, and the built studio is a set of plain files: anyone can host it, or keep using it without a network.
 
 ## About
 
@@ -85,6 +96,22 @@ Then open `http://localhost:5173` in Chrome on the phone.
 4. Click **Download report** and attach the file to an issue, along with your device and headphone model.
 
 The target is an error under 10 ms after correction. The report contains your browser, microphone name and measurements, never any audio.
+
+## How the repository is organized
+
+| Place | What is there |
+| --- | --- |
+| `src/audio/` | Recording and latency measurement |
+| `src/studio/` | The engine: projects, playback, effects, instruments, saving. It knows nothing about the screen. |
+| `src/ui/`, `src/App.tsx` | What you see and touch |
+| `tests/` | Quick tests of calculations |
+| `e2e/` | Tests in a real browser |
+| `docs/` | Guides for the engine and the design, and the roadmap |
+| `design/` | Logo sources |
+| `public/` | Files served as they are, including the design preview |
+| `.github/` | Automatic checks, publication, and templates |
+
+[CHANGELOG.md](CHANGELOG.md) lists what is new. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## How it works
 

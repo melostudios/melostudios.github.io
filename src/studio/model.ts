@@ -1,4 +1,5 @@
-import { parseBeat, type Beat } from './beat'
+import { beatSeconds, parseBeat, type Beat } from './beat'
+import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
@@ -8,8 +9,8 @@ export const MIN_CLIP = 0.01
 export const MAX_TRACKS = 32
 /** Only there to reject absurd files: a project may last a whole day. */
 export const MAX_DURATION = 24 * 60 * 60
-/** A beat lives in memory: it can last as long as a song, not a whole day. */
-export const MAX_BEAT_DURATION = 15 * 60
+/** A pattern is played from memory: it can last as long as a song, not a whole day. */
+export const MAX_PATTERN_DURATION = 15 * 60
 
 export interface Asset {
   id: string
@@ -19,6 +20,8 @@ export interface Asset {
   duration: number
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
+  /** For instruments: the notes to play. Works like `beat`. */
+  part?: Part
 }
 
 export interface Clip {
@@ -72,6 +75,8 @@ export interface Tune {
   speedMs: number
   /** Sings another note of the scale: 2 is a third above, -3 a fourth below, 7 an octave up in a scale of 7 notes. */
   harmony: number
+  /** Tuning of the song compared with A at 440 Hz, in hundredths of a semitone. */
+  cents: number
 }
 
 export interface Track {
@@ -104,7 +109,7 @@ export interface Project {
   assets: Record<string, Asset>
 }
 
-export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
+export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0, cents: 0 })
 
 /** Every recording a stored project mentions, even in a part that `parseProject` would drop. */
 export function mentionedAudio(raw: unknown): Set<string> {
@@ -154,8 +159,15 @@ export function newProject(name = 'Untitled'): Project {
   }
 }
 
-/** The beat of a track, if it comes from the beat machine. */
-export const beatAsset = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find((a) => a.beat)
+/** Beats and notes: computed when the project opens, without a file. */
+export const isPattern = (a: Asset) => a.beat !== undefined || a.part !== undefined
+
+/** The first pattern of a track, if it plays any. */
+export const patternOf = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find(isPattern)
+
+/** How long a pattern lasts before it starts again, in seconds. */
+export const patternSeconds = ({ beat, part }: Pick<Asset, 'beat' | 'part'>, tempo: number) =>
+  beat ? beatSeconds(beat, tempo) : partSeconds(part!, tempo)
 
 export const clipEnd = (c: Clip) => c.start + c.duration
 
@@ -191,12 +203,14 @@ export function parseProject(data: unknown): Project {
     const a = object(raw, 'asset')
     const id = identifier(a.id)
     const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
+    const part = beat || a.part === undefined ? undefined : parsePart(a.part)
     assets[id] = {
       id,
       name: text(a.name, 'Audio'),
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
-      duration: number(a.duration, 0, beat ? MAX_BEAT_DURATION : MAX_DURATION, 0),
+      duration: number(a.duration, 0, beat || part ? MAX_PATTERN_DURATION : MAX_DURATION, 0),
       ...(beat && { beat }),
+      ...(part && { part }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
@@ -294,6 +308,7 @@ function parseTune(raw: unknown): Tune {
     amount: number(t.amount, 0, 1, d.amount),
     speedMs: number(t.speedMs, 0, 500, d.speedMs),
     harmony: Math.round(number(t.harmony, -7, 7, d.harmony)),
+    cents: number(t.cents, -50, 50, d.cents),
   }
 }
 

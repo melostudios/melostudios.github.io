@@ -2,20 +2,27 @@ import { calibrate, verify, type Measurement, type Verification } from '../audio
 import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, usedAssets, zipFiles } from './archive'
-import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
+import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project, type Track } from './model'
+import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
+import { SCALES } from './tune'
+import liveTuneUrl from './live-tune.worklet.js?url'
+import type { KeyResult } from './key'
+import { listenForKey, toMono } from './listen'
 
 const SAVE_DELAY_MS = 400
+/** Seconds after which a key held down goes silent. */
+const LONGEST_KEY = 8
 const FOLDER_SETTING = 'folder'
 /** Time without renaming before the folder follows. */
 const RENAME_DELAY_MS = 1500
@@ -72,6 +79,10 @@ export interface UnsavedTake {
   duration: number
 }
 
+/** Average delay added by the live pitch correction: half a vibration of the voice, 1.5 to 5 ms. */
+const LIVE_TUNE_MS = 3
+const tunesLive = ({ tune }: Track) => tune.on && tune.amount > 0
+
 export interface AudioDevice {
   id: string
   name: string
@@ -112,10 +123,11 @@ export class Studio {
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
+  private liveTune: AudioWorkletNode | null = null
   private readonly transport: Transport
   private readonly tuner: Tuner
-  /** What the audio of each beat was computed from. */
-  private readonly beats = new Map<string, { beat: Beat; duration: number; tempo: number }>()
+  /** What the sound of each beat or part was computed from. */
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array }>()
   private current: StudioState
 
   private constructor(
@@ -271,8 +283,10 @@ export class Studio {
     if (project !== this.current.project) {
       const { monitoringTrackId } = this.current
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
-      const changed = this.prepareBeats(project)
+      const changed = this.preparePatterns(project)
       this.mixer.update(project)
+      const heard = (p: Project) => p.tracks.find((t) => t.id === this.current.monitoringTrackId)?.tune
+      if (heard(project) !== heard(this.current.project)) this.connectMonitor(this.current.monitoringTrackId)
       this.tuner.prepare(project)
       this.transport.update(project)
       for (const { id, clips } of project.tracks) if (clips.some((c) => changed.has(c.assetId))) this.transport.refresh(id)
@@ -281,22 +295,27 @@ export class Studio {
     this.set({ project, canUndo: this.history.canUndo, canRedo: this.history.canRedo })
   }
 
-  // --- Beat machine ----------------------------------------------------------------------------
+  // --- Beats and instruments -------------------------------------------------------------------
 
-  /** Computes the beats that changed, and returns their assets. */
-  private prepareBeats(project: Project): Set<string> {
+  /** Computes the sound of the patterns that changed, and returns their assets. */
+  private preparePatterns(project: Project): Set<string> {
     const changed = new Set<string>()
+    const { sampleRate } = this.ctx
     for (const id of usedAssets(project)) {
-      const { beat, duration } = project.assets[id]
-      const known = this.beats.get(id)
-      if (!beat || (known?.beat === beat && known.duration === duration && known.tempo === project.tempo)) continue
-      const { sampleRate } = this.ctx
-      const samples = renderBeat(beat, project.tempo, duration, sampleRate)
-      const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-      buffer.copyToChannel(samples, 0)
-      this.buffers.set(id, buffer)
+      const { beat, part, duration } = project.assets[id]
+      const pattern = beat ?? part
+      const { tempo } = project
+      const known = this.patterns.get(id)
+      if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
+      let once: Float32Array | undefined
+      if (part) {
+        const updated = known?.once && known.tempo === tempo && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
+        once = updated ? known.once : renderPart(part, tempo, sampleRate)
+      }
+      const samples = beat ? renderBeat(beat, tempo, duration, sampleRate) : repeat(once!, partSeconds(part!, tempo), duration, sampleRate)
+      this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.beats.set(id, { beat, duration, tempo: project.tempo })
+      this.patterns.set(id, { pattern, duration, tempo, once })
       changed.add(id)
     }
     return changed
@@ -305,14 +324,29 @@ export class Studio {
   /** Plays one drum right away, through the effects of a track. */
   async playDrum(trackId: string, kit: Kit, drum: Drum) {
     await this.ctx.resume()
+    this.playNow(trackId, drumSound(kit, drum, this.ctx.sampleRate), 1)
+  }
+
+  /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
+  pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
+    void this.ctx.resume()
     const { sampleRate } = this.ctx
-    const samples = drumSound(kit, drum, sampleRate)
-    const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-    buffer.copyToChannel(samples, 0)
-    const source = new AudioBufferSourceNode(this.ctx, { buffer })
-    source.connect(this.mixer.input(trackId))
-    source.onended = () => source.disconnect()
+    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, LONGEST_KEY * sampleRate, sampleRate), loudness(strength))
+    return () => {
+      const now = this.ctx.currentTime
+      const release = releaseOf(instrument)
+      gain.gain.setTargetAtTime(0, now, release)
+      source.stop(now + release * 8)
+    }
+  }
+
+  private playNow(trackId: string, samples: Float32Array<ArrayBuffer>, level: number) {
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: monoBuffer(samples, this.ctx.sampleRate) })
+    const gain = new GainNode(this.ctx, { gain: level })
+    source.connect(gain).connect(this.mixer.input(trackId))
+    source.onended = () => gain.disconnect()
     source.start()
+    return { source, gain }
   }
 
   // --- Playback --------------------------------------------------------------------------------
@@ -383,6 +417,7 @@ export class Studio {
     this.refuseWhileRecording()
     this.closeMicrophone()
     await this.wake()
+    await this.ctx.audioWorklet.addModule(liveTuneUrl)
     const mic = await Microphone.open(this.ctx, deviceId)
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
@@ -398,6 +433,7 @@ export class Studio {
   closeMicrophone() {
     this.mic?.close()
     this.mic = null
+    this.liveTune?.disconnect()
     this.monitor = null
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
@@ -468,16 +504,36 @@ export class Studio {
    * often noticeable (see `monitoringDelayMs`): offer it as an option, and only with headphones.
    */
   setMonitoring(trackId: string | null) {
+    this.requireMic()
+    this.connectMonitor(trackId)
+    this.set({ monitoringTrackId: trackId })
+  }
+
+  /** With pitch correction on, the singer hears a live version of it. The recording stays untouched. */
+  private connectMonitor(trackId: string | null) {
     const { source } = this.requireMic()
     if (this.monitor) source.disconnect(this.monitor)
-    this.monitor = trackId === null ? null : this.mixer.input(trackId)
-    if (this.monitor) source.connect(this.monitor)
-    this.set({ monitoringTrackId: trackId })
+    this.liveTune?.disconnect()
+    this.monitor = null
+    if (trackId === null) return
+    const track = this.project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const input = this.mixer.input(trackId)
+    if (tunesLive(track)) {
+      this.liveTune ??= new AudioWorkletNode(this.ctx, 'melo-live-tune', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] })
+      const { key, scale, amount, speedMs, cents } = track.tune
+      this.liveTune.port.postMessage({ notes: SCALES[scale].map((n) => (n + key) % 12), amount, speedMs, cents })
+      this.liveTune.connect(input)
+      this.monitor = this.liveTune
+    } else this.monitor = input
+    source.connect(this.monitor)
   }
 
   /** What singers would hear between their voice and its return in the headphones. */
   get monitoringDelayMs(): number | null {
-    return this.mic && this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate
+    if (!this.mic) return null
+    const tuned = this.monitor !== null && this.monitor === this.liveTune
+    return this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate + (tuned ? LIVE_TUNE_MS : 0)
   }
 
   private latencyMs(mic: Microphone): number {
@@ -652,6 +708,27 @@ export class Studio {
     if (this.current.recordingTrackId) throw new Error('Stop the recording first.')
   }
 
+  /**
+   * Finds the key of a track, or of the whole song without `trackId`. The song gives the best answer
+   * when there is music under the voice. Null when there are not enough notes. Changes nothing by
+   * itself: `edit.setKey` applies the result.
+   */
+  async findKey(trackId?: string): Promise<KeyResult | null> {
+    const { project } = this
+    const sr = this.ctx.sampleRate
+    if (trackId === undefined) {
+      const plain = project.tracks.map((t) => ({ ...t, tune: { ...t.tune, on: false } }))
+      return listenForKey(toMono(await this.render({ ...project, tracks: plain })), sr)
+    }
+    const track = project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const parts = track.clips.flatMap((c) => {
+      const buffer = this.buffers.get(c.assetId)
+      return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
+    })
+    return parts.length ? listenForKey(concat(parts), sr) : null
+  }
+
   // --- Audio files -----------------------------------------------------------------------------
 
   /** A take of `state.unsavedTakes`, as a WAV file. Works whatever happens to the disk. */
@@ -716,14 +793,14 @@ export class Studio {
 
   // --- Export ----------------------------------------------------------------------------------
 
-  /** Renders faster than real time through the same mixer as playback. */
-  async render(project = this.project): Promise<AudioBuffer> {
+  /** Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds, when it is given. */
+  async render(project = this.project, until = Infinity): Promise<AudioBuffer> {
     const duration = projectDuration(project)
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
     const buffers = await this.tuner.complete(project)
     const delay = mixDelay(sr)
-    const length = Math.ceil((duration + effectsTail(project)) * sr)
+    const length = Math.ceil(Math.min(until, duration + effectsTail(project)) * sr)
     const offline = new OfflineAudioContext(2, length + delay, sr)
     const mixer = await Mixer.create(offline)
     mixer.update(project, false)
@@ -742,6 +819,17 @@ export class Studio {
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
     const file = await encodeAudio(await this.render(), format, kbps)
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
+  }
+
+  /** The part of the mix inside the loop, for a short post. It fades out, and starts without a click. */
+  async exportExcerpt(format: ExportFormat): Promise<File> {
+    const { start, end } = this.project.loop
+    if (end - start < MIN_LOOP) throw new Error('The loop is too short.')
+    if (start >= projectDuration(this.project)) throw new Error('There is no music inside the loop.')
+    // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
+    const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
+    const file = await encodeAudio(excerpt, format)
+    return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
   /** One file per track, all of the same length, in a ZIP. Muted tracks are included. */
@@ -1015,8 +1103,8 @@ export class Studio {
     this.buffers = buffers
     this.tuner.reset()
     this.peakCache.clear()
-    this.beats.clear()
-    this.prepareBeats(project)
+    this.patterns.clear()
+    this.preparePatterns(project)
     this.history = new History(project)
     this.transport.seek(0)
     this.transport.update(project)
@@ -1148,6 +1236,23 @@ export function loudestChannel(peaks: number[]): number | null {
   return loudest > 0.01 && peaks.every((p, i) => i === channel || p < loudest / 4) ? channel : null
 }
 
+/** Copies a section of a mix, with a fade in too short to soften the first beat, and a longer fade out. */
+function cutExcerpt(mix: AudioBuffer, start: number, end: number): AudioBuffer {
+  const { sampleRate, numberOfChannels } = mix
+  const first = Math.round(start * sampleRate)
+  const length = Math.min(mix.length, Math.round(end * sampleRate)) - first
+  const fadeIn = Math.round(0.01 * sampleRate)
+  const fadeOut = Math.round(Math.min(0.5 * sampleRate, length / 4))
+  const excerpt = new AudioBuffer({ length, sampleRate, numberOfChannels })
+  for (let c = 0; c < numberOfChannels; c++) {
+    const samples = mix.getChannelData(c).slice(first, first + length)
+    for (let i = 0; i < fadeIn && i < length; i++) samples[i] *= i / fadeIn
+    for (let i = 0; i < fadeOut; i++) samples[length - 1 - i] *= i / fadeOut
+    excerpt.copyToChannel(samples, c)
+  }
+  return excerpt
+}
+
 /** Cuts a recording into takes: one, or one per loop. All of them share the same audio file. */
 export function splitPasses({ start, latency, loop }: Pick<RecordingSession, 'start' | 'latency' | 'loop'>, recorded: number) {
   const usable = recorded - latency
@@ -1175,4 +1280,10 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       })
       .catch(reject)
   })
+}
+
+function monoBuffer(samples: Float32Array<ArrayBuffer>, sampleRate: number): AudioBuffer {
+  const buffer = new AudioBuffer({ length: Math.max(1, samples.length), sampleRate, numberOfChannels: 1 })
+  buffer.copyToChannel(samples, 0)
+  return buffer
 }

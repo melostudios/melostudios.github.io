@@ -33,10 +33,11 @@ try {
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` })
 
   /** Times, in seconds, where a sound starts in the exported mix. */
-  const exported = async () => {
+  const exported = async (what = 'mix') => {
     await click('Export')
     await page.waitForSelector('dialog select')
-    await page.select('dialog select', 'wav')
+    await page.select('dialog select', what)
+    if (what === 'excerpt') await shot('excerpt')
     const before = await page.evaluate(() => window.saved.length)
     await (await page.waitForSelector('dialog .button.main')).click()
     await page.waitForFunction((n) => window.saved.length > n, { timeout: 60000 }, before)
@@ -91,6 +92,15 @@ try {
   await page.keyboard.type('60')
   await click('Done')
   check(near(await exported(), (i) => 4 * i + 1), 'the beat follows the tempo')
+
+  const lane = await (await page.$('.loop-lane')).boundingBox()
+  await page.mouse.move(lane.x + 60, lane.y + lane.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(lane.x + 400, lane.y + lane.height / 2, { steps: 5 })
+  await page.mouse.up()
+  const excerpt = await exported('excerpt')
+  check(excerpt.length > 0 && excerpt.length < 8, `the loop exports as an excerpt (${excerpt.map((t) => t.toFixed(2)).join(' ')})`)
+  await click('Undo')
 
   await click('Play')
   await page.waitForFunction(() => document.querySelector('.beat .playing'), { timeout: 10000 })

@@ -23,7 +23,7 @@ try {
     await page.keyboard.press('k')
     await page.keyboard.up('Control')
     await page.waitForSelector('dialog .search')
-    await page.keyboard.type('Add track')
+    await page.keyboard.type('Add a voice track')
     await page.keyboard.press('Enter')
     await page.waitForFunction((n) => document.querySelectorAll('.row').length === n, {}, i + 1)
   }

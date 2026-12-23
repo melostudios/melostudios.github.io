@@ -2,18 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
 import * as edit from './studio/edit'
-import { beatAsset, newTrack } from './studio/model'
+import { readMidi } from './studio/midi'
+import { newTrack, patternOf } from './studio/model'
+import { addNotes, MAX_PART, newPart } from './studio/notes'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, InputMeter, Segments, usePopover } from './ui/controls'
-import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
+import { IconButton, InputMeter, Segments } from './ui/controls'
+import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
-import { GROOVES, withGroove } from './ui/presets'
+import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -116,6 +118,42 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }
       if (deviceId) remember(MICROPHONE_KEY, deviceId)
     }
+    const findKey = (trackId: string) => {
+      const { tracks, assets } = studio.project
+      const music = tracks.some((t) => t.id !== trackId && !t.muted && t.clips.some((c) => !assets[c.assetId].beat))
+      return studio.findKey(music ? undefined : trackId)
+    }
+    /** "Voice", then "Voice 2" and so on. */
+    const numbered = (name: string) => {
+      const taken = new Set(studio.project.tracks.map((t) => t.name))
+      for (let n = 1; ; n++) if (!taken.has(n > 1 ? `${name} ${n}` : name)) return n > 1 ? `${name} ${n}` : name
+    }
+    const addPattern = (name: string, pattern: Parameters<typeof edit.addPattern>[2], alone: number) => attempt(() => {
+      const { tracks } = studio.project
+      const added = { ...newTrack(numbered(name), tracks.length), icon: 'beat' in pattern ? 'beat' : 'keys' }
+      studio.edit((p) => edit.addPattern(p, added, pattern, { alone }))
+      select(added.id)
+      setView('arrange')
+      setAdjusting(true)
+    })
+    const importMidi = async (file: File) => {
+      const { tempo, tracks } = readMidi(await file.arrayBuffer())
+      const played = tracks.filter((t) => t.notes.length)
+      if (!played.length) throw new Error(`${file.name}: there are no notes in this file.`)
+      studio.edit((p) => {
+        // An empty project takes the tempo of the file. Otherwise the notes follow the song.
+        let next = p.tracks.length || !tempo ? p : edit.setTempo(p, Math.min(300, Math.max(20, tempo)))
+        for (const { name, notes, drums } of played) {
+          const end = Math.max(...notes.map((n) => n.start + n.length))
+          const beats = Math.min(MAX_PART, Math.max(1, Math.ceil(end / p.beatsPerBar - 0.01)) * p.beatsPerBar)
+          const track = { ...newTrack((name || (drums ? 'Beat' : 'Keys')).slice(0, 200), next.tracks.length), ...(drums && { icon: 'drums' }) }
+          const pattern = drums ? { beat: drumBeat(notes, beats) } : { part: addNotes(newPart(beats), notes) }
+          next = edit.addPattern(next, track, pattern, { times: 1 })
+        }
+        return next
+      })
+      notify(played.length === 1 ? '1 track imported.' : `${played.length} tracks imported.`)
+    }
     const createTrack = (name: string) => {
       const added = newTrack(name, studio.project.tracks.length)
       studio.edit((p) => edit.addTrack(p, added))
@@ -127,7 +165,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
-      setDialog: (next) => (next === 'tempo' || next === 'export' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error('Wait for the import to finish.')
         await studio.stop()
@@ -145,7 +183,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         if (starting.current) return
         starting.current = true
         try {
-          const voice = track && !beatAsset(studio.project, track) ? track.id : undefined
+          const voice = track && !patternOf(studio.project, track) ? track.id : undefined
           const target = armedId ?? voice ?? createTrack('Voice')
           setArmed(target)
           select(target)
@@ -158,19 +196,32 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           starting.current = false
         }
       }),
-      addTrack: () => attempt(() => createTrack(studio.project.tracks.length ? `Track ${studio.project.tracks.length + 1}` : 'Voice')),
-      addBeat: unlessRecording(() => attempt(() => {
+      addTrack: () => attempt(() => createTrack(numbered('Voice'))),
+      findKey,
+      setStyle: (trackId, style) => attempt(async () => {
+        // The key of another voice is the key of the song.
+        const known = studio.project.tracks.find((t) => t.tune.on)?.tune
+        const search = style.tuned && !known
+        studio.edit((p) => withStyle(known && style.tuned ? edit.setKey(p, known) : p, trackId, style), 'style')
+        const found = search ? await findKey(trackId).catch(() => null) : null
+        // Something else may have been changed while listening.
+        if (found && studio.project.tracks.some((t) => t.id === trackId && t.tune.on)) {
+          studio.edit((p) => withStyle(edit.setKey(p, found), trackId, style), 'style')
+          notify(`Tuned to ${keyName(found)}. You can change the key in Adjust, Tune.`)
+        } else if (search) notify('Choose the key of your song in Adjust, Tune.')
+        studio.endGesture()
+      }),
+      addBeat: unlessRecording(() => {
         const perBar = studio.project.beatsPerBar * STEPS_PER_BEAT
-        const beats = studio.project.tracks.filter((t) => beatAsset(studio.project, t)).length
-        const added = { ...newTrack(beats ? `Beat ${beats + 1}` : 'Beat', studio.project.tracks.length), icon: 'drums' }
-        studio.edit((p) => edit.addBeat(p, added, withGroove(newBeat(perBar), GROOVES[0], perBar)))
-        select(added.id)
-        setView('arrange')
-        setAdjusting(true)
-      })),
+        addPattern('Beat', { beat: withGroove(newBeat(perBar), GROOVES[0], perBar) }, 8)
+      }),
+      addInstrument: unlessRecording(() => addPattern('Keys', { part: newPart(4 * studio.project.beatsPerBar) }, 2)),
       removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
       pickFiles: unlessRecording(() => picker.current!.click()),
       importFiles: unlessRecording((files) => attempt(async () => {
+        const midi = files.filter((f) => /\.midi?$/i.test(f.name))
+        for (const file of midi) await importMidi(file)
+        files = files.filter((f) => !midi.includes(f))
         if (!files.length) return
         const empty = studio.project.tracks.length === 0
         setImporting((n) => n + files.length)
@@ -314,7 +365,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         <Channel />
       </div>
       <input
-        ref={picker} type="file" accept={IMPORT_ACCEPT} multiple hidden aria-label="Audio files"
+        ref={picker} type="file" accept={`${IMPORT_ACCEPT},.mid,.midi`} multiple hidden aria-label="Audio files"
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
           e.target.value = ''
@@ -324,6 +375,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {importing > 0 && <div className="toast shown" role="status">Importing {importing === 1 ? 'your file' : `${importing} files`}…</div>}
       {dialog === 'export' && <ExportDialog onClose={close} />}
       {dialog === 'audio' && <AudioDialog onClose={close} />}
+      {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
@@ -332,16 +384,17 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
 }
 
 function EmptyProject() {
-  const { record, pickFiles, addBeat, appearance } = useSession()
+  const { record, pickFiles, addBeat, addInstrument, appearance } = useSession()
   return (
     <div className="empty">
-      <h1>Start with your voice, a song or a beat</h1>
+      <h1>How do you want to start?</h1>
       <div className="home-actions">
         <button className="button main" onClick={record}><TrackIcon name="voice" style={appearance.icons} />Record your voice</button>
         <button className="button" onClick={pickFiles}><TrackIcon name="audio" style={appearance.icons} />Import a song</button>
         <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />Make a beat</button>
+        <button className="button" onClick={addInstrument}><TrackIcon name="keys" style={appearance.icons} />Play an instrument</button>
       </div>
-      <p className="quiet">You can also drop audio files here.</p>
+      <p className="quiet">You can also drop audio or MIDI files here.</p>
     </div>
   )
 }
@@ -385,7 +438,19 @@ function TopBar() {
 /** Everything that is not needed all the time. */
 function Menu() {
   const { state, appearance, setAppearance, setDialog, pickFiles } = useSession()
-  const { open, setOpen, box } = usePopover()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', outside)
+    addEventListener('keydown', escape)
+    return () => {
+      removeEventListener('pointerdown', outside)
+      removeEventListener('keydown', escape)
+    }
+  }, [open])
   const item = (label: string, hint: string, run: () => void, disabled = false) => (
     <button className="item" disabled={disabled} onClick={() => { setOpen(false); run() }}>
       <span>{label}</span><span className="quiet">{hint}</span>
@@ -396,7 +461,7 @@ function Menu() {
       <IconButton icon="more" label="Menu" pressed={open} onClick={() => setOpen(!open)} />
       {open && (
         <div className="menu-panel" role="group" aria-label="Menu">
-          {item('Import audio', '', pickFiles, state.recordingTrackId !== null)}
+          {item('Import audio or MIDI', '', pickFiles, state.recordingTrackId !== null)}
           {item('Audio input and output', '', () => setDialog('audio'))}
           {item('Tempo', `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
           {item('All commands', shortcut('⌘K'), () => setDialog('commands'))}

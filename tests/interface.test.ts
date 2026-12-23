@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
+import { appearanceSettings, readAppearance } from '../src/ui/look'
 import { stepAside } from '../src/ui/stage'
 import {
   compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, tappedTempo, unit, unitAmount, withTempo,
@@ -109,5 +110,18 @@ describe('stage', () => {
     const next = stepAside(crowd.map((s) => (s.id === '0' ? { ...s, x: 200 } : s)), others, room)
     for (const [id, offset] of others) expect(next.get(id)).toEqual(offset)
     expect(next.get('0')).toEqual({ dx: 0, dy: 0 })
+  })
+})
+
+describe('settings file', () => {
+  const night = { look: 'reel', theme: 'dark', icons: 'dots' } as const
+  const day = { look: 'minimal', theme: 'light', icons: 'solid' } as const
+  it('writes the appearance in words, and reads it back', () => {
+    expect(appearanceSettings(night)).toEqual({ 'Day or night': 'Night', Look: 'Reel', 'Track icons': 'Dots' })
+    expect(readAppearance(appearanceSettings(night), day)).toEqual(night)
+  })
+  it('forgives what was typed by hand', () => {
+    expect(readAppearance({ 'Day or night': ' night ', Look: 'constructor', 'Track icons': '' }, day)).toEqual({ ...day, theme: 'dark' })
+    expect(readAppearance({}, day)).toBe(day)
   })
 })

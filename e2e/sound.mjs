@@ -186,6 +186,28 @@ try {
   })
   check(invalid.finite && Math.abs(invalid.peak - 0.3) < 0.01, 'invalid values in a file do not ruin the mix')
 
+  const key = await page.evaluate(async () => {
+    // D minor: Dm, Gm, A, Dm, under a voice that is left out of tune.
+    const notes = [[50, 62, 65, 69], [55, 62, 67, 70], [57, 61, 64, 69], [50, 62, 65, 69]]
+    const music = new Float32Array(SR * 8)
+    notes.forEach((chord, i) => {
+      for (const midi of chord) for (let k = 0; k < 2 * SR; k++) {
+        const phase = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * k) / SR
+        music[i * 2 * SR + k] += 0.05 * (Math.sin(phase) + Math.sin(2 * phase) / 2 + Math.sin(3 * phase) / 3) * Math.min(1, k / 500, (2 * SR - k) / 500)
+      }
+    })
+    await solo(music)
+    const song = await studio.findKey()
+    const track = await studio.findKey(studio.project.tracks[0].id)
+    studio.edit((p) => edit.setKey(p, song))
+    const { tune } = studio.project.tracks[0]
+    await studio.createProject()
+    addVoice()
+    return { song, track, tune, empty: await studio.findKey(studio.project.tracks[0].id) }
+  })
+  console.log(JSON.stringify(key))
+  check([key.song, key.track, key.tune].every((k) => k?.key === 2 && k.scale === 'minor') && key.empty === null, 'the key of a song is found and applied')
+
   // The computer sleeps during a take, then while the studio waits for the end of one.
   const asleep = await page.evaluate(async () => {
     const s = studio
@@ -214,6 +236,54 @@ try {
   console.log(JSON.stringify(asleep))
   check(asleep.recordingTrackId === null && !asleep.playing && asleep.problem?.includes('interrupted'), 'a take ends when the computer sleeps, and says so')
   check(asleep.seconds.length === 3 && asleep.seconds.every((d) => d > 1 && d < 2) && asleep.state === null, 'the takes are kept, and the next one is clean')
+
+  // Pitch correction in the headphones: a voice between A and A sharp, in C major.
+  const ears = await page.evaluate(async () => {
+    const s = studio
+    await s.createProject()
+    addVoice()
+    const { ctx } = s
+    const out = ctx.createMediaStreamDestination()
+    const voice = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 220 * 2 ** (0.4 / 12) })
+    const level = new GainNode(ctx, { gain: 0.2 })
+    voice.connect(level).connect(out)
+    voice.start()
+    const real = navigator.mediaDevices.getUserMedia
+    navigator.mediaDevices.getUserMedia = async () => out.stream.clone()
+    await s.openMicrophone()
+    const { id, tune } = s.project.tracks[0]
+    const tap = ctx.createScriptProcessor(4096, 1, 1)
+    s.mixer.input(id).connect(tap).connect(ctx.destination)
+    let heard = []
+    tap.onaudioprocess = (e) => heard.push(...e.inputBuffer.getChannelData(0))
+    const { findPitch } = await import('/src/studio/tune.ts')
+    const pitch = async () => {
+      await sleep(500)
+      heard = []
+      await sleep(700)
+      const found = [...findPitch(Float32Array.from(heard), SR)].filter((p) => p > 0)
+      return +(found.reduce((a, b) => a + b, 0) / found.length).toFixed(2)
+    }
+    s.setMonitoring(id)
+    const plain = [await pitch(), s.monitoringDelayMs]
+    s.edit((p) => edit.updateTrack(p, id, { tune: { ...tune, on: true } }))
+    const tuned = [await pitch(), s.monitoringDelayMs]
+    s.edit((p) => edit.setKey(p, { key: 11, scale: 'major' })) // B major has A sharp, but no A.
+    const other = await pitch()
+    await s.record(id)
+    await sleep(1500)
+    await s.stop()
+    s.edit((p) => edit.updateTrack(p, id, { tune }))
+    const again = await pitch()
+    s.setMonitoring(null)
+    const take = findPitch(s.buffers.get(s.project.tracks[0].takes[0].assetId).getChannelData(0), SR).filter((p) => p > 0)
+    s.closeMicrophone()
+    navigator.mediaDevices.getUserMedia = real
+    return { plain, tuned, other, again, recorded: take.reduce((a, b) => a + b, 0) / take.length }
+  })
+  console.log(JSON.stringify(ears))
+  check(Math.abs(ears.plain[0] - 57.4) < 0.05 && Math.abs(ears.tuned[0] - 57) < 0.05 && Math.abs(ears.other - 58) < 0.05 && Math.abs(ears.again - 57.4) < 0.05, 'singers hear the pitch correction, and its changes, at once')
+  check(Math.abs(ears.recorded - 57.4) < 0.05 && Math.abs(ears.tuned[1] - ears.plain[1] - 3) < 0.01, 'the recording stays untouched, and the added delay is counted')
 
   // The files of this version are gone from the site.
   const updated = await page.evaluate(async () => {
