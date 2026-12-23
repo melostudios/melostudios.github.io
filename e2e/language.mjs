@@ -193,7 +193,7 @@ try {
     await page.click(`.actions [aria-label="${lyrics}"]`)
     await page.click('.menu .icon-button')
     await fits(`${code}, menu`)
-    await page.click('.menu-panel .item:nth-of-type(5)')
+    await page.click('.menu-panel .item:nth-of-type(6)')
     await fits(`${code}, look`)
     await page.keyboard.press('Escape')
     for (const name of words.dialogs) {

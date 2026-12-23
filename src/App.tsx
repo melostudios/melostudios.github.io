@@ -14,6 +14,7 @@ import { IconButton, InputMeter, Segments } from './ui/controls'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Beta } from './ui/Beta'
+import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
 import { Icon } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
@@ -429,6 +430,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
+      {dialog === 'feedback' && <Feedback onClose={close} />}
     </SessionContext>
   )
 }

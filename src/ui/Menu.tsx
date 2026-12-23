@@ -51,6 +51,7 @@ export function Menu() {
           {item(t('Audio input and output'), '', () => setDialog('audio'))}
           {item(t('Tempo'), `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
           {item(t('All commands'), shortcut('⌘K'), () => setDialog('commands'))}
+          {item(t('Report a problem'), '', () => setDialog('feedback'))}
           <hr />
           <button className="item" aria-label={t('Look')} onClick={() => setPage('look')}>{t('Look')}<span className="quiet">{LOOKS[appearance.look].label}<Icon name="next" /></span></button>
           <LanguageSwitch className="item narrow-only" full />

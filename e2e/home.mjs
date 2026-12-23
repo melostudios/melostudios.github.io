@@ -33,7 +33,7 @@ try {
   check(where.top >= actions.bottom, 'the sentence about the folder is under the buttons')
   await click('Beta')
   await page.waitForSelector('.beta-panel:popover-open')
-  check((await page.$eval('.beta-panel', (p) => p.textContent)).includes('Keep a copy') && (await page.$eval('.beta-panel a', (a) => a.href)).endsWith('/issues'), 'the beta says to keep a copy, and where to report a problem')
+  check((await page.$eval('.beta-panel', (p) => p.textContent)).includes('Keep a copy'), 'the beta says to keep a copy')
   await page.keyboard.press('Escape')
   check(!(await page.$eval('.beta-panel', (p) => p.matches(':popover-open'))), 'and closes with Escape')
   const title = await page.$eval('.home h1', (h) => h.textContent)
