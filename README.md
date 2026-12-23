@@ -33,7 +33,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 ### Make a voice shine
 
 - **One click** for a voice style, then a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo.
-- **Tune** a voice to the key of the song, from gentle to robotic.
+- **Tune** a voice to the key of the song, which the studio can find by listening, from gentle to robotic.
 - **Backing voices** that sing in harmony with yours.
 
 <picture>
@@ -43,10 +43,12 @@ Free and open source. No account, no ads, and your music stays on your device.
 
 ### Build, mix and export
 
-- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A), or write a rhythm with the **beat machine**.
+- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A, MIDI) and sing over them.
+- **Separate** the voice and the instruments of a song (15 minutes at most), on your computer.
+- **Make a beat** on a grid, and **play instruments** with a note editor or a MIDI keyboard.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
 - **Mix** with faders, or on the **Stage**: slide a track left or right, bring it closer to make it louder.
-- **Export** the mix, every track, or the whole project as a `.melo` file.
+- **Export** the mix, a short excerpt to post, every track, or the whole project as a `.melo` file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/home/stage-dark.webp" />
@@ -71,13 +73,23 @@ The studio keeps your music in a folder of your computer. Only Chrome and Edge a
 
 ## Where your work is saved
 
-**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file and its recordings as ordinary audio files, and saves itself as you work. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. Your settings are in `Melo Studios.md`, in the same folder. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
 **In Safari and Firefox**, projects stay in the browser, on your device, and clearing the browser data erases them. Use **Export**, then **Complete project**, to keep a `.melo` copy or to continue on another computer.
 
 While you record, takes are written about once per second, so a crash costs a second at most.
 
 In Chrome and Edge, you can install the studio as an app from the address bar. After the first visit, it also opens without a network.
+
+## Your music, your rules
+
+Melo Studios is built so that nobody stands between you and your music.
+
+- **Your files stay with you.** Projects and recordings live on your device, in the folder you choose. There is no copy anywhere else.
+- **Open formats.** Recordings are ordinary audio files. A `.melo` file is an ordinary ZIP or JSON file that other software can read.
+- **No account and no tracker.** There is nothing to sign up for, and nobody measures what you do.
+- **The page talks only to its own site.** A security policy makes the browser block requests to any other site.
+- **It cannot be taken away.** The code is open, and the built studio is a set of plain files: anyone can host it, or keep using it without a network.
 
 ## About
 
@@ -118,6 +130,22 @@ Then open `http://localhost:5173` in Chrome on the phone.
 4. Click **Download report** and attach the file to an issue, along with your device and headphone model.
 
 The target is an error under 10 ms after correction. The report contains your browser, microphone name and measurements, never any audio.
+
+## How the repository is organized
+
+| Place | What is there |
+| --- | --- |
+| `src/audio/` | Recording and latency measurement |
+| `src/studio/` | The engine: projects, playback, effects, instruments, saving. It knows nothing about the screen. |
+| `src/ui/`, `src/App.tsx` | What you see and touch |
+| `tests/` | Quick tests of calculations |
+| `e2e/` | Tests in a real browser |
+| `docs/` | Guides for the engine and the design, and the roadmap |
+| `design/` | Logo sources |
+| `public/` | Files served as they are, including the design preview |
+| `.github/` | Automatic checks, publication, and templates |
+
+[CHANGELOG.md](CHANGELOG.md) lists what is new. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## How it works
 

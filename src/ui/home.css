@@ -35,14 +35,12 @@
 .hero h1 { max-width: 12em; }
 .hero .home-actions { justify-content: center; }
 
-/* Coming back: the same words and wave, small enough to leave the projects on the first screen. */
+/* Coming back: the same words, small enough to leave the projects and the top of the wave on the first screen. */
 .hero.back { min-height: 0; padding: clamp(20px, 4.5vh, 48px) 24px 0; }
 .hero.back h1 { font-size: clamp(36px, min(5.4vw, 9.5vh), 80px); }
-.wave-strip { height: clamp(110px, 21vh, 210px); margin-top: 14px; overflow: hidden; }
-.wave-strip canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
-.desk { width: min(1060px, 100%); margin: 0 auto; padding: 18px 22px 40px; display: grid; gap: 26px; }
+.desk { width: min(1060px, 100%); margin: 0 auto; padding: 22px 22px 8px; display: grid; gap: 20px; }
 .desk .home-actions { justify-content: center; }
-.desk .note { justify-self: center; text-align: center; }
+.desk > :is(.note, .link) { justify-self: center; text-align: center; font-size: 14px; }
 .home .continue { max-width: 100%; }
 .continue span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-choice { display: grid; gap: 12px; padding: 28px; border-radius: 24px; background: var(--panel); }
@@ -52,7 +50,7 @@
 .project { display: grid; gap: 2px; width: 100%; border-radius: 20px; text-align: left; }
 .project b { margin-top: 10px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project .quiet { font-size: 14px; }
-.cover { width: 100%; height: 132px; display: block; border-radius: 20px; background: color-mix(in srgb, var(--c) 14%, var(--bg)); transition: background 0.2s; }
+.cover { width: 100%; height: clamp(84px, 13vh, 132px); display: block; border-radius: 20px; background: color-mix(in srgb, var(--c) 14%, var(--bg)); transition: background 0.2s; }
 .cover rect { fill: var(--c); transform-box: fill-box; transform-origin: center; transition: transform 0.3s; }
 .project:hover:not(:disabled) .cover { background: color-mix(in srgb, var(--c) 24%, var(--bg)); }
 .project:hover:not(:disabled) .cover rect { transform: scaleY(1.2); }
@@ -77,6 +75,7 @@
 
 @media (max-width: 700px) {
   .hero { min-height: 60vh; }
+  .desk ul { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
   .scene .shot { right: auto; left: 20px; width: 680px; }
   .tour section > .shot:not(.wide) { width: 160%; align-self: flex-start; max-width: none; }
   .tour section { overflow-x: clip; }

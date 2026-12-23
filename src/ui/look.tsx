@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { ICON_STYLES, type IconStyle } from './icons'
 
 export type Theme = 'dark' | 'light'
@@ -34,7 +34,7 @@ export const LOOKS: Record<LookName, { label: string; dark: string[]; light: str
   reel: {
     label: 'Reel',
     dark: ['#f27ba2', '#b9a2e8', '#f2a65e', '#ffd466', '#e7b9d6', '#d3a5f0'],
-    light: ['#d9497a', '#8a68cf', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4'],
+    light: ['#de5584', '#9a7adb', '#dd7f28', '#cf9b10', '#bb6f9f', '#7a58c4'],
   },
 }
 
@@ -61,8 +61,27 @@ function loadSettings(): Settings {
   return { look: 'minimal', icons: 'solid', mode: 'light' }
 }
 
+const MODE_NAMES: Record<Mode, string> = { light: 'Day', dark: 'Night', system: 'Same as the computer' }
+
+/** The appearance in words, for the settings file of the working folder. */
+export const appearanceSettings = ({ look, mode, icons }: Settings): Record<string, string> =>
+  ({ 'Day or night': MODE_NAMES[mode], Look: LOOKS[look].label, 'Track icons': ICON_STYLES[icons] })
+
+/** Reads the words back. The file may have been changed by hand: what makes no sense keeps its current value. */
+export function readAppearance(settings: Record<string, string>, current: Settings): Settings {
+  const find = <T extends string>(names: Record<T, string>, written: string | undefined, otherwise: T): T =>
+    (Object.keys(names) as T[]).find((k) => names[k].toLowerCase() === written?.trim().toLowerCase()) ?? otherwise
+  const looks = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.label])) as Record<LookName, string>
+  const next: Settings = {
+    mode: find(MODE_NAMES, settings['Day or night'], current.mode),
+    look: find(looks, settings.Look, current.look),
+    icons: find(ICON_STYLES, settings['Track icons'], current.icons),
+  }
+  return next.mode === current.mode && next.look === current.look && next.icons === current.icons ? current : next
+}
+
 /** The look and the mode, shared by the first screen and the studio, and kept for the next visit. */
-export function useAppearance(): [Appearance, (appearance: Settings) => void] {
+export function useAppearance(): [Appearance, Dispatch<SetStateAction<Settings>>] {
   const [settings, setSettings] = useState(loadSettings)
   const { look, icons, mode } = settings
   const system: Theme = useSyncExternalStore(subscribe, () => night?.matches ?? false) ? 'dark' : 'light'
@@ -88,7 +107,13 @@ export function trackColor({ look, theme }: Pick<Appearance, 'look' | 'theme'>, 
   return colors[color % colors.length]
 }
 
-export const withColor = (color: string) => ({ '--c': color }) as CSSProperties
+/** Dark text on a track color, unless it is too dark for that. */
+export function textOn(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19 ? '#17151c' : '#fff'
+}
+
+export const withColor = (color: string) => ({ '--c': color, '--on-color': textOn(color) }) as CSSProperties
 
 const BLOCKS = (
   <>

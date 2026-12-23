@@ -61,6 +61,25 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 - It works on one voice at a time, not on chords or a full song.
 - With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
 
+## Separating a voice from a song
+
+```ts
+const made = await studio.separateVoice(trackId)   // { voice, instruments }, or null if cancelled
+studio.cancelSeparation()
+```
+
+It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.stem` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
+
+- **Everything happens on the device.** The first use downloads about 24 MB, kept by the browser for later, network or not.
+- **Both parts together are exactly the original**, because the instruments are the song minus the voice.
+- **Time and memory:** a song takes about a ninth of its duration on two processor cores, and up to 400 MB per core used (four at most). No graphics card is needed.
+- **Length:** 15 minutes at most for all the sounds of a track, counted whole. The decoded sound stays in memory: with two cores, the page reached 2.2 GB for a song of 10 minutes and 4.6 GB for 30, and kept 2.2 GB after the longer one.
+- **Quality:** on three complete songs with a known voice, the voice comes out at 5.5 to 10.8 dB (signal to distortion). Good enough to sing over the instruments or to work on an arrangement, not to replace the original recording.
+- **Space:** both parts are stored without loss, about 32 MB per minute of stereo song.
+- **Limits:** some of each part is always heard in the other. The voice stops at 16.5 kHz, and what is above stays with the instruments. Backing vocals count as voice.
+
+The network is the "2stems" model of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); it was trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original file. Do not replace it without checking the license of the **weights**, not only of the code.
+
 ## Where projects live
 
 By default in the browser's own storage. In Chrome and Edge (`folderSupported`), the artist can choose a folder of the computer instead:
@@ -92,7 +111,7 @@ Everything is an open format, works without a network, and can be copied, synchr
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
-- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat. An older page then refuses the project instead of losing the beat. Do the same for anything new that would be missed.
+- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat, or 3 when it has notes. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
 - `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
@@ -117,6 +136,9 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `codecs.ts` | Import and export formats |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
+| `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
+| `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
+| `midi.ts` | MIDI file reader |
 | `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
 | `markdown.ts` | The Markdown files of the folder: settings, and project summaries |

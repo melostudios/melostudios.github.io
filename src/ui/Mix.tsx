@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 import * as edit from '../studio/edit'
 import { arrowSteps, drag, Fader, MuteSoloArm, PanSlider } from './controls'
 import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB } from './format'
@@ -10,13 +11,13 @@ import { useFrame, useSession } from './session'
 export function Mix() {
   const { state, appearance, track: current, select } = useSession()
   return (
-    <section id="mix" aria-label="Mix">
+    <section id="mix" aria-label={t('Mix')}>
       {state.project.tracks.map((track) => (
         <div
           key={track.id} className={current?.id === track.id ? 'strip selected' : 'strip'}
           style={withColor(trackColor(appearance, track.color))}
         >
-          <button className="track-icon" aria-label={`Select ${track.name}`} onClick={() => select(track.id)}>
+          <button className="track-icon" aria-label={t('Select {name}', { name: track.name })} onClick={() => select(track.id)}>
             <TrackIcon name={trackIcon(track)} style={appearance.icons} />
           </button>
           <button className="track-name" onClick={() => select(track.id)}>{track.name}</button>
@@ -43,8 +44,8 @@ function Master() {
   return (
     <div className="strip master">
       <span className="track-icon"><TrackIcon name="audio" style={appearance.icons} /></span>
-      <span className="track-name">Master</span>
-      <span className="value" title="Highest recent level">Peak <b ref={label}>−∞</b></span>
+      <span className="track-name">{t('Master')}</span>
+      <span className="value" title={t('Highest recent level')}>{t('Peak')} <b ref={label}>−∞</b></span>
       <Fader vertical />
       <span className="value">{formatDb(state.project.masterGain)}</span>
     </div>
@@ -99,7 +100,7 @@ export function Stage() {
   memory.current = new Map(spots.map((s) => [s.id, { ...s, ...offsets.get(s.id)! }]))
 
   return (
-    <section id="stage" aria-label="Stage" ref={room}>
+    <section id="stage" aria-label={t('Stage')} ref={room}>
       <svg className="floor" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((n) => (
           <ellipse key={n} cx={size.width / 2} cy={size.height - 70} rx={(size.width * 0.56 * n) / 5} ry={((size.height - 110) * n) / 5} />
@@ -110,10 +111,10 @@ export function Stage() {
           return (dx !== 0 || dy !== 0) && <g key={s.id} className="tether"><line x1={s.x} y1={s.y} x2={s.x + dx} y2={s.y + dy} /><circle cx={s.x} cy={s.y} r="4" /></g>
         })}
       </svg>
-      <span className="axis left">Left</span>
-      <span className="axis right">Right</span>
-      <span className="axis back">Further back</span>
-      <span className="axis front">Closer</span>
+      <span className="axis left">{t('Left')}</span>
+      <span className="axis right">{t('Right')}</span>
+      <span className="axis back">{t('Further back')}</span>
+      <span className="axis front">{t('Closer')}</span>
       {state.project.tracks.map((track, index) => {
         const { dx, dy } = offsets.get(track.id)!
         const left = spots[index].x + dx
@@ -124,7 +125,7 @@ export function Stage() {
             key={track.id} title={`${formatDb(track.gain)} dB, ${formatPan(track.pan)}`}
             className={`musician ${current?.id === track.id ? 'selected' : ''} ${track.muted ? 'muted' : ''}`}
             style={{ ...withColor(trackColor(appearance, track.color)), left, top }}
-            aria-label={`${track.name}: ${formatDb(track.gain)} dB, ${formatPan(track.pan)}. Use the arrow keys to move.`}
+            aria-label={t('{name}: {volume} dB, {pan}. Use the arrow keys to move.', { name: track.name, volume: formatDb(track.gain), pan: formatPan(track.pan) })}
             onClick={() => select(track.id)}
             onPointerDown={(e) => {
               if (e.button) return
@@ -152,7 +153,7 @@ export function Stage() {
             }}
           >
             <Pulse trackId={track.id} />
-            {track.name}
+            <span>{track.name}</span>
           </button>
         )
       })}

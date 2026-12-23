@@ -58,7 +58,7 @@ t('High|voice')                             // the note after the bar tells two 
 ```
 
 - **Add the French** in `src/i18n/fr/`, in the file of your screen or a new one: it is found by itself. Each line is `'English text': 'Texte français'`.
-- `npm test` lists what is not translated yet. Until then, the English text is shown.
+- `npm test` lists the texts that have no translation, or are not in `t()`. Until then, the English text is shown. `e2e/language.mjs` opens every screen in each language: it lists what is still in English, and fails when a text is cut off.
 - **The engine speaks English.** Show its errors with `explain(error)` and its problems with `translateMessage(text)`. Their French is in `messages.ts`, with a name for each part that changes: `'A project can hold {n} tracks at most.'`.
 - `useLanguage()` returns `'fr'` or `'en'`, for what depends on the reader, such as phonetics.
 - Do not store a translated text in a project, except for a name the artist can change. Do not use one as an identifier.

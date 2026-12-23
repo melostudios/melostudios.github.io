@@ -2,16 +2,19 @@ import { calibrate, verify, type Measurement, type Verification } from '../audio
 import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
-import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
+import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type Track } from './model'
+import { isIdentifier, isPattern, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
+import { refuseTooLong } from './separation/dsp'
+import { separate, type Separation } from './separation/separator'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
@@ -22,6 +25,8 @@ import type { KeyResult } from './key'
 import { listenForKey, toMono } from './listen'
 
 const SAVE_DELAY_MS = 400
+/** Seconds after which a key held down goes silent. */
+const LONGEST_KEY = 8
 const FOLDER_SETTING = 'folder'
 /** Time without renaming before the folder follows. */
 const RENAME_DELAY_MS = 1500
@@ -70,10 +75,20 @@ export interface StudioState {
   calibration: Measurement | null
   /** Pitch correction is being prepared: until it is ready, tracks play their previous version. */
   tuning: boolean
+  /** The voice of a track is being separated from its instruments. */
+  separation: SeparationState | null
   /** Track through which the singer hears the microphone, or null. */
   monitoringTrackId: string | null
   /** Takes rescued from an interrupted session when the project was opened. */
   recovered: number
+}
+
+export interface SeparationState {
+  trackId: string
+  /** `loading` is the download of the tool, only needed the first time. */
+  step: 'loading' | 'separating'
+  /** From 0 to 1. */
+  progress: number
 }
 
 const SETTINGS_KEY = 'melo:settings'
@@ -152,12 +167,13 @@ export class Studio {
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
   private monitor: AudioNode | null = null
+  private separating: AbortController | null = null
   private liveTune: AudioWorkletNode | null = null
   private canTuneLive = false
   private readonly transport: Transport
   private readonly tuner: Tuner
-  /** What the audio of each beat was computed from. */
-  private readonly beats = new Map<string, { beat: Beat; duration: number; tempo: number }>()
+  /** What the sound of each beat or part was computed from. */
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array; limit: number }>()
   private current: StudioState
 
   private constructor(
@@ -201,12 +217,13 @@ export class Studio {
       calibration: null,
       monitoringTrackId: null,
       tuning: false,
+      separation: null,
       recovered: 0,
     }
     document.addEventListener('visibilitychange', this.onHide)
     addEventListener('beforeunload', this.onUnload)
     navigator.mediaDevices?.addEventListener('devicechange', this.listDevices)
-    void this.listDevices()
+    void this.listDevices().then(() => this.restoreDevices())
   }
 
   /** Starts the studio with a new, empty project. */
@@ -227,6 +244,7 @@ export class Studio {
   }
 
   async dispose() {
+    this.cancelSeparation()
     await this.stop()
     await this.flush()
     document.removeEventListener('visibilitychange', this.onHide)
@@ -316,7 +334,7 @@ export class Studio {
     if (project !== this.current.project) {
       const { monitoringTrackId } = this.current
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
-      const changed = this.prepareBeats(project)
+      const changed = this.preparePatterns(project)
       this.mixer.update(project)
       const heard = (p: Project) => p.tracks.find((t) => t.id === this.current.monitoringTrackId)?.tune
       if (heard(project) !== heard(this.current.project)) this.connectMonitor(this.current.monitoringTrackId)
@@ -328,22 +346,30 @@ export class Studio {
     this.set({ project, canUndo: this.history.canUndo, canRedo: this.history.canRedo })
   }
 
-  // --- Beat machine ----------------------------------------------------------------------------
+  // --- Beats and instruments -------------------------------------------------------------------
 
-  /** Computes the beats that changed, and returns their assets. */
-  private prepareBeats(project: Project): Set<string> {
+  /** Computes the sound of the patterns that changed, and returns their assets. */
+  private preparePatterns(project: Project): Set<string> {
     const changed = new Set<string>()
+    const { sampleRate } = this.ctx
     for (const id of usedAssets(project)) {
-      const { beat, duration } = project.assets[id]
-      const known = this.beats.get(id)
-      if (!beat || (known?.beat === beat && known.duration === duration && known.tempo === project.tempo)) continue
-      const { sampleRate } = this.ctx
-      const samples = renderBeat(beat, project.tempo, duration, sampleRate)
-      const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-      buffer.copyToChannel(samples, 0)
-      this.buffers.set(id, buffer)
+      const { beat, part, duration } = project.assets[id]
+      const pattern = beat ?? part
+      const { tempo } = project
+      const known = this.patterns.get(id)
+      if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
+      let once: Float32Array | undefined
+      let limit = 0
+      if (part) {
+        // A long part is computed only as far as it is played: that is what bounds the memory it takes.
+        limit = Math.min(duration, partSeconds(part, tempo))
+        const updated = known?.once && known.tempo === tempo && known.limit === limit && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
+        once = updated ? known.once : renderPart(part, tempo, sampleRate, limit)
+      }
+      const samples = beat ? renderBeat(beat, tempo, duration, sampleRate) : repeat(once!, partSeconds(part!, tempo), duration, sampleRate)
+      this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.beats.set(id, { beat, duration, tempo: project.tempo })
+      this.patterns.set(id, { pattern, duration, tempo, once, limit })
       changed.add(id)
     }
     return changed
@@ -352,14 +378,33 @@ export class Studio {
   /** Plays one drum right away, through the effects of a track. */
   async playDrum(trackId: string, kit: Kit, drum: Drum) {
     await this.ctx.resume()
-    const { sampleRate } = this.ctx
-    const samples = drumSound(kit, drum, sampleRate)
-    const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-    buffer.copyToChannel(samples, 0)
-    const source = new AudioBufferSourceNode(this.ctx, { buffer })
-    source.connect(this.mixer.input(trackId))
-    source.onended = () => source.disconnect()
+    this.playNow(trackId, drumSound(kit, drum, this.ctx.sampleRate), 1)
+  }
+
+  /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
+  pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
+    void this.ctx.resume()
+    const { currentTime, sampleRate } = this.ctx
+    const release = releaseOf(instrument)
+    const samples = Math.ceil((LONGEST_KEY + release * 8) * sampleRate)
+    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, samples, sampleRate), loudness(strength))
+    // A key that nobody lets go of fades out as well, instead of stopping with a click.
+    gain.gain.setTargetAtTime(0, currentTime + LONGEST_KEY, release)
+    return () => {
+      const now = this.ctx.currentTime
+      gain.gain.cancelScheduledValues(now)
+      gain.gain.setTargetAtTime(0, now, release)
+      source.stop(now + release * 8)
+    }
+  }
+
+  private playNow(trackId: string, samples: Float32Array<ArrayBuffer>, level: number) {
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: monoBuffer(samples, this.ctx.sampleRate) })
+    const gain = new GainNode(this.ctx, { gain: level })
+    source.connect(gain).connect(this.mixer.input(trackId))
+    source.onended = () => gain.disconnect()
     source.start()
+    return { source, gain }
   }
 
   // --- Playback --------------------------------------------------------------------------------
@@ -845,16 +890,104 @@ export class Studio {
     return { imported: assets.length, failed }
   }
 
+  // --- Voice and instruments -------------------------------------------------------------------
+
+  /**
+   * Splits a track into its voice and its instruments, on two new tracks. One undo step. The song
+   * can be played and edited meanwhile, and the work pauses during a take. Resolves to the new tracks,
+   * or to null if it was cancelled.
+   */
+  async separateVoice(trackId: string, name: edits.NamePart = edits.namePart): Promise<{ voice: string; instruments: string } | null> {
+    this.refuseWhileRecording()
+    if (this.separating) throw new Error('Another song is being separated. Wait for it to finish.')
+    const source = this.project.tracks.find((t) => t.id === trackId)
+    if (!source) throw new Error('Unknown track.')
+    const refuseIfFull = () => {
+      if (this.project.tracks.length + 2 > MAX_TRACKS) throw new Error(`Two more tracks are needed, and a project can hold ${MAX_TRACKS} at most.`)
+    }
+    refuseIfFull()
+    const ids = [...new Set(source.clips.map((c) => c.assetId))].filter((id) => this.buffers.has(id) && !isPattern(this.project.assets[id]))
+    if (!ids.length) throw new Error('There is nothing to separate on this track.')
+    // Sounds are separated whole, even where a clip only plays a part of them.
+    refuseTooLong(ids.map((id) => this.buffers.get(id)!.duration))
+    const control = (this.separating = new AbortController())
+    const { signal } = control
+    try {
+      const done: { id: string; parts: Separation }[] = []
+      for (const [i, id] of ids.entries()) {
+        const parts = await separate(this.buffers.get(id)!, {
+          signal,
+          turn: () => this.afterTake(signal),
+          onProgress: (step, progress) => {
+            if (!signal.aborted) this.set({ separation: { trackId, step, progress: step === 'loading' ? progress : (i + progress) / ids.length } })
+          },
+        })
+        done.push({ id, parts })
+      }
+      await this.afterTake(signal)
+      return await this.inTurn(async () => {
+        signal.throwIfAborted()
+        refuseIfFull()
+        const assets: edits.SeparatedAssets = new Map()
+        for (const { id, parts } of done) {
+          const original = this.project.assets[id]
+          const keep = async (part: SongPart) => {
+            const { buffer, file } = parts[part]
+            // Whatever is known about the song, such as its author, is also true of its parts.
+            const asset: Asset = { ...original, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, stem: part }
+            await this.projects.saveAudio(this.project, asset, file)
+            this.buffers.set(asset.id, buffer)
+            return asset
+          }
+          assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
+        }
+        this.edit((p) => edits.addSeparated(p, trackId, assets, name))
+        const at = this.project.tracks.findIndex((t) => t.id === trackId)
+        return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
+      })
+    } catch (e) {
+      if (signal.aborted) return null
+      throw e
+    } finally {
+      if (this.separating === control) {
+        this.separating = null
+        this.set({ separation: null })
+      }
+    }
+  }
+
+  cancelSeparation() {
+    this.separating?.abort()
+    this.separating = null
+    if (this.current.separation) this.set({ separation: null })
+  }
+
+  /** Resolves when nothing is being recorded: a take needs the whole computer. */
+  private afterTake(signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const look = () => {
+        if (!signal.aborted && this.current.recordingTrackId) return
+        stop()
+        signal.removeEventListener('abort', look)
+        if (signal.aborted) reject(signal.reason)
+        else resolve()
+      }
+      const stop = this.subscribe(look)
+      signal.addEventListener('abort', look)
+      look()
+    })
+  }
+
   // --- Export ----------------------------------------------------------------------------------
 
-  /** Renders faster than real time through the same mixer as playback. */
-  async render(project = this.project): Promise<AudioBuffer> {
+  /** Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds, when it is given. */
+  async render(project = this.project, until = Infinity): Promise<AudioBuffer> {
     const duration = projectDuration(project)
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
     const buffers = await this.tuner.complete(project)
     const delay = mixDelay(sr)
-    const length = Math.ceil((duration + effectsTail(project)) * sr)
+    const length = Math.ceil(Math.min(until, duration + effectsTail(project)) * sr)
     const offline = new OfflineAudioContext(2, length + delay, sr)
     const mixer = await Mixer.create(offline)
     mixer.update(project, false)
@@ -873,6 +1006,16 @@ export class Studio {
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
     const file = await encodeAudio(await this.render(), format, kbps)
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
+  }
+
+  /** A section of the mix, the loop unless another is given, for a short post. It fades out, and starts without a click. */
+  async exportExcerpt(format: ExportFormat, { start, end }: { start: number; end: number } = this.project.loop): Promise<File> {
+    if (start >= projectDuration(this.project)) throw new Error('There is no music in this section.')
+    if (end - start < MIN_LOOP) throw new Error('This excerpt is too short.')
+    // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
+    const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
+    const file = await encodeAudio(excerpt, format)
+    return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
   /** One file per track, all of the same length, in a ZIP. Muted tracks are included. */
@@ -1129,6 +1272,7 @@ export class Studio {
   }
 
   private async leave() {
+    this.cancelSeparation()
     await this.stop()
     await this.flush()
     if (this.current.saving === 'failed') throw new Error('The current project could not be saved. Export it before opening another one.')
@@ -1187,8 +1331,8 @@ export class Studio {
     this.buffers = buffers
     this.tuner.reset()
     this.peakCache.clear()
-    this.beats.clear()
-    this.prepareBeats(project)
+    this.patterns.clear()
+    this.preparePatterns(project)
     this.history = new History(project)
     this.transport.seek(0)
     this.transport.update(project)
@@ -1323,6 +1467,23 @@ export function loudestChannel(peaks: number[]): number | null {
   return loudest > 0.01 && peaks.every((p, i) => i === channel || p < loudest / 4) ? channel : null
 }
 
+/** Copies a section of a mix, with a fade in too short to soften the first beat, and a longer fade out. */
+function cutExcerpt(mix: AudioBuffer, start: number, end: number): AudioBuffer {
+  const { sampleRate, numberOfChannels } = mix
+  const first = Math.round(start * sampleRate)
+  const length = Math.min(mix.length, Math.round(end * sampleRate)) - first
+  const fadeIn = Math.round(0.01 * sampleRate)
+  const fadeOut = Math.round(Math.min(0.5 * sampleRate, length / 4))
+  const excerpt = new AudioBuffer({ length, sampleRate, numberOfChannels })
+  for (let c = 0; c < numberOfChannels; c++) {
+    const samples = mix.getChannelData(c).slice(first, first + length)
+    for (let i = 0; i < fadeIn && i < length; i++) samples[i] *= i / fadeIn
+    for (let i = 0; i < fadeOut; i++) samples[length - 1 - i] *= i / fadeOut
+    excerpt.copyToChannel(samples, c)
+  }
+  return excerpt
+}
+
 /** Cuts a recording into takes: one, or one per loop. All of them share the same audio file. */
 export function splitPasses({ start, latency, loop }: Pick<RecordingSession, 'start' | 'latency' | 'loop'>, recorded: number) {
   const usable = recorded - latency
@@ -1350,4 +1511,10 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       })
       .catch(reject)
   })
+}
+
+function monoBuffer(samples: Float32Array<ArrayBuffer>, sampleRate: number): AudioBuffer {
+  const buffer = new AudioBuffer({ length: Math.max(1, samples.length), sampleRate, numberOfChannels: 1 })
+  buffer.copyToChannel(samples, 0)
+  return buffer
 }

@@ -21,14 +21,14 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 15 | Saturation, chorus | Yes | Yes |
 | 16 | Automation of volume and effects | Planned | No |
 | 17 | Beat machine | Yes | Yes |
-| 18 | Instruments and note editor | Planned | Yes |
+| 18 | Instruments and note editor | Yes | Yes |
 | 19 | Library of free loops | Planned | Yes |
-| 20 | MIDI keyboards and files | Planned | No |
+| 20 | MIDI keyboards and files | Yes | No |
 | 21 | Lyrics on screen while recording | Planned | Yes |
 | 22 | Guitar and bass amps | Planned | No |
 | 23 | Sampler | Planned | No |
 | 24 | One-click mastering | Planned | Four simple settings |
-| 25 | Separate the voice, drums and bass of a finished song | Planned | No |
+| 25 | Separate the voice and the instruments of a finished song | Yes (drums and bass are planned) | No |
 | 26 | Turn a melody into notes | Planned | No |
 | 27 | Work together, online storage | Later, with the iOS app | No |
 
