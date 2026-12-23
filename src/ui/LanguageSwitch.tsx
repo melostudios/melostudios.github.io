@@ -7,7 +7,7 @@ export function LanguageSwitch({ className = '', full }: { className?: string; f
   const { short, name, invite } = LANGUAGES[next]
   // Written in the language it leads to, for those who cannot read the current one.
   return (
-    <button className={`language ${className}`} lang={next} aria-label={invite} title={invite} onClick={() => setLanguage(next)}>
+    <button className={`language ${className}`} lang={next} aria-label={`${full ? name : short}. ${invite}`} title={invite} onClick={() => setLanguage(next)}>
       {full ? name : short}
     </button>
   )

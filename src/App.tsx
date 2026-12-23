@@ -13,15 +13,19 @@ import { Channel } from './ui/Channel'
 import { IconButton, InputMeter, Segments } from './ui/controls'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
+import { Beta } from './ui/Beta'
 import { Home } from './ui/Home'
-import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
-import { LibraryDialog } from './ui/Library'
+import { Icon } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
-import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
+import { appearanceSettings, readAppearance, showAppearance, useAppearance, type Appearance } from './ui/look'
+import { LibraryDialog } from './ui/Library'
 import { LyricsPanel } from './ui/Lyrics'
+import { Menu } from './ui/Menu'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { Start } from './ui/Start'
+import { UpdateNotice } from './ui/UpdateNotice'
 import { SeparationStatus } from './ui/Separate'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
@@ -95,6 +99,7 @@ export function App() {
       {studio && !home && (
         <Workspace studio={studio} appearance={appearance} setAppearance={changeAppearance} notify={setMessage} goHome={goHome} />
       )}
+      <UpdateNotice />
       <div className={message ? 'toast shown' : 'toast'} role="status">{message}</div>
     </>
   )
@@ -264,7 +269,10 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         addPattern(t('Beat'), { beat: withGroove(newBeat(perBar), GROOVES[0], perBar) }, 8)
       }),
       addInstrument: unlessRecording(() => addPattern(t('Keys'), { part: newPart(4 * studio.project.beatsPerBar) }, 2)),
-      removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
+      removeTrack: unlessRecording((id) => {
+        studio.edit((p) => edit.removeTrack(p, id))
+        notify(t('Track deleted. {undo} brings it back.', { undo: shortcut('⌘Z') }))
+      }),
       pickFiles: unlessRecording(() => picker.current!.click()),
       importFiles: unlessRecording((files, credit) => attempt(async () => {
         const midi = files.filter((f) => /\.midi?$/i.test(f.name))
@@ -399,7 +407,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           </div>
         )}
         <main className="workspace">
-          {project.tracks.length === 0 ? <EmptyProject /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
+          {project.tracks.length === 0 ? <Start /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
           {lyrics && <LyricsPanel onClose={() => showLyrics(false)} />}
           <TransportBar />
         </main>
@@ -425,34 +433,15 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   )
 }
 
-function EmptyProject() {
-  const { record, pickFiles, addBeat, addInstrument, setDialog, appearance } = useSession()
-  return (
-    <div className="empty">
-      <h1>{t('How do you want to start?')}</h1>
-      <div className="home-actions">
-        <button className="button main" onClick={record}><TrackIcon name="voice" style={appearance.icons} />{t('Record your voice')}</button>
-        <button className="button" onClick={pickFiles}><TrackIcon name="audio" style={appearance.icons} />{t('Import a song')}</button>
-        <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />{t('Make a beat')}</button>
-        <button className="button" onClick={addInstrument}><TrackIcon name="keys" style={appearance.icons} />{t('Play an instrument')}</button>
-      </div>
-      <p className="quiet">{t('You can also drop audio or MIDI files here.')} <button className="link" onClick={() => setDialog('library')}>{t('Find free music')}</button></p>
-    </div>
-  )
-}
-
 function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: boolean) => void }) {
   const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance, setAppearance } = useSession()
-  const { project } = state
+  const { project, folder, saving } = state
   const busy = state.recordingTrackId !== null
   return (
     <header className="top-bar">
       <div className="identity">
-        <button
-          className="home-button" aria-label={t('Projects')} title={t('Open another project')} disabled={busy || importing}
-          onClick={goHome}
-        >
-          <Mark look={appearance.look} /><span>{t('Projects')}</span>
+        <button className="home-button" aria-label={t('Projects')} title={t('Open another project')} disabled={busy || importing} onClick={goHome}>
+          <Icon name="back" /><span>{t('Projects')}</span>
         </button>
         <input
           key={project.id + project.name} className="project-name" defaultValue={project.name} aria-label={t('Project name')} maxLength={200} spellCheck={false}
@@ -463,76 +452,22 @@ function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: b
             else if (name !== project.name) studio.edit((p) => ({ ...p, name }))
           }}
         />
-        <span className="quiet saving" role="status">{state.saving === 'saving' ? t('Saving…') : state.saving === 'failed' ? t('Not saved') : state.folder ? t('Saved in {folder}', { folder: state.folder }) : t('Saved in this browser')}</span>
+        <span className="quiet saving" role="status">
+          {saving === 'saving' ? t('Saving…') : saving === 'failed' ? t('Not saved') : folder ? t('Saved in {folder}', { folder }) : t('Saved in this browser')}
+        </span>
+        <span className="wide-only"><Beta /></span>
       </div>
       <Segments<View> label={t('View')} value={view} onChange={setView} options={[['arrange', t('Arrange')], ['mix', t('Mix')], ['stage', t('Stage')]]} />
       <div className="actions">
         <IconButton icon="undo" label={t('Undo')} shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
         <IconButton icon="redo" label={t('Redo')} shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
         <IconButton icon="lyrics" label={t('Lyrics')} pressed={lyrics} onClick={() => showLyrics(!lyrics)} />
-        <IconButton icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>{t('Export')}</button>
       </div>
     </header>
-  )
-}
-
-/** Everything that is not needed all the time. */
-function Menu() {
-  const { state, appearance, setAppearance, setDialog, pickFiles } = useSession()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    addEventListener('pointerdown', outside)
-    addEventListener('keydown', escape)
-    return () => {
-      removeEventListener('pointerdown', outside)
-      removeEventListener('keydown', escape)
-    }
-  }, [open])
-  const item = (label: string, hint: string, run: () => void, disabled = false) => (
-    <button className="item" disabled={disabled} onClick={() => { setOpen(false); run() }}>
-      <span>{label}</span><span className="quiet">{hint}</span>
-    </button>
-  )
-  return (
-    <div className="menu" ref={box}>
-      <IconButton icon="more" label={t('Menu')} pressed={open} onClick={() => setOpen(!open)} />
-      {open && (
-        <div className="menu-panel" role="group" aria-label={t('Menu')}>
-          {item(t('Import audio or MIDI'), '', pickFiles, state.recordingTrackId !== null)}
-          {item(t('Audio input and output'), '', () => setDialog('audio'))}
-          {item(t('Tempo'), `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
-          {item(t('All commands'), shortcut('⌘K'), () => setDialog('commands'))}
-          <hr />
-          <LanguageSwitch className="narrow-only" full />
-          <ModeSwitch className="narrow-only" full mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
-          <div className="looks" role="group" aria-label={t('Look')}>
-            {(Object.keys(LOOKS) as LookName[]).map((look) => (
-              <button key={look} aria-pressed={appearance.look === look} onClick={() => setAppearance({ ...appearance, look })}>
-                <Mark look={look} />{LOOKS[look].label}
-              </button>
-            ))}
-          </div>
-          <div className="segments icon-styles" role="group" aria-label={t('Track icons')}>
-            {(Object.keys(ICON_STYLES) as IconStyle[]).map((icons) => (
-              <button
-                key={icons} aria-label={t(ICON_STYLES[icons])} title={t('{style} icons', { style: t(ICON_STYLES[icons]) })} aria-pressed={appearance.icons === icons}
-                onClick={() => setAppearance({ ...appearance, icons })}
-              >
-                <TrackIcon name="voice" style={icons} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -555,8 +490,8 @@ function TransportBar() {
       <button ref={clock} className="clock" title={inBars ? t('Bars and beats. Click for time.') : t('Time. Click for bars and beats.')} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label={t('Loop')} shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label={t('Metronome')} shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />
-      <button className="tempo" aria-label={t('Tempo: {n} BPM', { n: project.tempo })} title={t('Tempo')} disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
-        {Math.round(project.tempo)}<small>BPM</small>
+      <button className="tempo" aria-label={t('Tempo: {n} BPM', { n: Math.round(project.tempo) })} title={t('Tempo')} disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
+        {Math.round(project.tempo)} <small>BPM</small>
       </button>
     </div>
   )
