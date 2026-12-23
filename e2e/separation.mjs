@@ -128,6 +128,8 @@ try {
   await new Promise((r) => setTimeout(r, 1000))
   check((await tracks()).length === 2, 'cancelling leaves the project as it was')
 
+  // A computer with room for the song, but not for its parts as well.
+  await page.evaluate(() => Object.defineProperty(navigator, 'deviceMemory', { value: 0.06, configurable: true }))
   await click('Separate voice')
   await page.keyboard.press('Space')
   await until(() => document.querySelector('.clock').textContent > '0:01', 10000)
@@ -136,6 +138,8 @@ try {
   await until(() => document.querySelectorAll('.track-header').length === 4)
   check((await tracks()).join() === 'Voice,Duet,Duet (voice),Duet (instruments)', `tracks: ${(await tracks()).join(', ')}`)
   await page.screenshot({ path: `${SHOTS}/separation-done.png` })
+  check((await page.$eval('body', (el) => el.innerText)).includes('takes a lot of memory'), 'parts that take too much memory are announced')
+  await page.evaluate(() => delete navigator.deviceMemory)
 
   await until(() => document.querySelector('.saving').textContent.startsWith('Saved'))
   // The files as they were stored.
