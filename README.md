@@ -19,7 +19,7 @@ Free and open source. No account, no ads, and your music stays on your device.
   <img src="public/home/arrange-light.webp" alt="A song of eight tracks on the timeline of the studio" />
 </picture>
 
-> **Early version.** Keep a `.melo` copy of anything you care about.
+> **Beta.** The studio is young: some things may break or change. Keep a `.melo` copy of anything you care about (**Export**, then **Complete project**), and [tell us what goes wrong](https://github.com/melostudios/melostudios.github.io/issues/new/choose).
 
 ## What it does today
 
@@ -87,7 +87,7 @@ Melo Studios is a community project. It is built by musicians, testers, designer
 - **Yours:** your music stays on your device, and exports use standard formats.
 - **Open:** plans, code and decisions are public, and everyone can take part.
 
-The goal of the first versions: let you record, import existing stems, mix and export a complete song. Desktop apps for macOS and Windows, then iOS, come later.
+The goal of the beta: let you record, import existing stems, mix and export a complete song. Desktop apps for macOS and Windows, then iOS, come later.
 
 ## Run it locally
 

@@ -2,7 +2,7 @@
 
 Please report a security problem in private, not in a public issue: open the [Security tab](https://github.com/melostudios/melostudios.github.io/security) and choose **Report a vulnerability**. If that button is missing, open an issue that says only that you need a private contact.
 
-Tell us what an attacker could do, and the steps to reproduce it. We are volunteers, and we answer as soon as we can. Only the version online at https://melostudios.github.io/ is supported.
+Tell us what an attacker could do, and the steps to reproduce it. We are volunteers, and we answer as soon as we can. The studio is in beta, and only the version online at https://melostudios.github.io/ is supported.
 
 ## What the studio does with your data
 
