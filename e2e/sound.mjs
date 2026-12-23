@@ -264,7 +264,8 @@ try {
     await s.record(s.project.tracks[0].id)
     await sleep(1500)
     await s.ctx.suspend()
-    await sleep(300)
+    // The end of the take is written to the disk, which can be slow.
+    for (let i = 0; i < 100 && s.state.recordingTrackId; i++) await sleep(30)
     const { recordingTrackId, playing, problem } = s.state
     seconds.push(s.project.tracks[0].takes[0]?.duration)
     await s.record(s.project.tracks[0].id)
