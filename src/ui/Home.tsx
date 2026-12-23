@@ -86,7 +86,7 @@ export function Home({ studio, appearance, onOpen, notify }: {
           onChange={(e) => {
             const file = e.target.files?.[0]
             e.target.value = ''
-            if (file) void run(() => studio.importProject(file), true)
+            if (file) void run(async () => { if ((await studio.importProject(file)) === 'added') notify('Added to your projects.') }, true)
           }}
         />
       </div>
@@ -98,7 +98,7 @@ export function Home({ studio, appearance, onOpen, notify }: {
             {projects.map((p) => (
               <li key={p.id}>
                 <button className="project" disabled={busy} onClick={() => run(() => studio.openProject(p.id), true)}>
-                  <b>{p.name}</b><span className="quiet">{formatDate(p.modified)}</span>
+                  <b>{p.name}</b><span className="quiet">{p.damaged ? 'Damaged file' : formatDate(p.modified)}</span>
                 </button>
                 {removing === p.id ? (
                   <>
@@ -126,7 +126,7 @@ export function Home({ studio, appearance, onOpen, notify }: {
       )}
       {folder ? (
         <p className="quiet">
-          Projects save themselves in the folder “{folder}” and are always listed here, so there is no file to look for. Copy the folder to back up your work.{' '}
+          Projects save themselves in the folder “{folder}”. Each one has its own folder, with a .melo file and its recordings. Copy them to back up your work.{' '}
           <button className="link" disabled={busy} onClick={() => run(() => studio.chooseFolder(), false)}>Change folder</button>{' · '}
           <button className="link" disabled={busy} onClick={() => run(() => studio.forgetFolder(), false)}>Stop using it</button>
         </p>

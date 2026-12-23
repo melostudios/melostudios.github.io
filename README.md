@@ -35,7 +35,7 @@ Saving straight into a folder of your computer works in Chrome and Edge only, be
 
 ## Where your work is saved
 
-**In Chrome and Edge, choose a working folder on the first screen.** Each project gets its own subfolder, with its recordings as ordinary audio files, and saves itself as you work. Next time, open the same folder and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, choose a working folder on the first screen.** Each project gets its own subfolder, named after it, with a `.melo` file and its recordings as ordinary audio files, and saves itself as you work. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
 **Without a folder**, projects save themselves in the browser, on your device. Two things to know:
 

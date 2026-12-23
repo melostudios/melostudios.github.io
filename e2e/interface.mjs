@@ -294,6 +294,34 @@ try {
   await click('Hide takes')
   check((await count('.row.take')) === 0, 'takes fold away')
 
+  // A full disk: the take must still reach the singer.
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (...args) {
+      if (window.full) throw new DOMException('Full', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+  })
+  await click('Loop')
+  await click('Add track')
+  await click('Record')
+  await page.waitForSelector('.clip.live')
+  await page.evaluate(() => void (window.full = true))
+  await sleep(3500)
+  await click('Stop recording')
+  await click('Download this take')
+  await page.waitForFunction(() => window.saved.at(-1).type === 'audio/wav')
+  check(await page.evaluate(() => window.saved.at(-1).size > 100000), 'a take that cannot be saved can be downloaded')
+  check(await page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true }))), 'closing the page asks first')
+  await shot('unsaved')
+  await page.evaluate(() => void (window.full = false))
+  await page.waitForFunction(() => !document.querySelector('.problem'), { timeout: 60000 })
+  check(true, 'it is saved by itself once there is space')
+  await click('Undo')
+  await click('Undo')
+  await page.waitForFunction(() => document.querySelectorAll('.row').length === 2)
+  await pick(0)
+
   await click('Adjust')
   await page.click('#channel .segments button:last-child')
   await page.click('.switch[aria-label=Tune]')
