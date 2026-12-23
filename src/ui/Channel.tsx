@@ -7,7 +7,7 @@ import { clamp, formatPan } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
-  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, HARMONIES, KEYS, matchStyle, STYLES,
+  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, HARMONIES, KEYS, matchStyle, STYLES, styleEffects,
   TUNE_STYLES, unit, unitAmount,
 } from './presets'
 import { useSession } from './session'
@@ -26,7 +26,7 @@ export function Channel() {
   const set = (change: Partial<Effects>, group?: string) =>
     studio.edit((p) => edit.updateTrack(p, track.id, { effects: { ...effects, ...change } }), group)
   const end = () => studio.endGesture()
-  const style = matchStyle(effects)
+  const style = matchStyle(effects, state.project.tempo)
   const { delay } = effects
   const beat = 60 / state.project.tempo
   const echoTime = ECHO_BEATS.find(([, beats]) => Math.abs(beats * beat - delay.seconds) < 0.001)?.[1] ?? ''
@@ -67,7 +67,7 @@ export function Channel() {
         ) : (
           <div className="styles" role="group" aria-label="Voice style">
             {STYLES.map((s) => (
-              <button key={s.name} title={s.hint} aria-pressed={style === s.name} onClick={() => set(s.effects)}>{s.name}</button>
+              <button key={s.name} title={s.hint} aria-pressed={style === s.name} onClick={() => set(styleEffects(s, state.project.tempo))}>{s.name}</button>
             ))}
           </div>
         )}

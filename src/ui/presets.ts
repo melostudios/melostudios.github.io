@@ -1,4 +1,4 @@
-import { defaultEffects, type Effects } from '../studio/model'
+import { defaultEffects, type Effects, type Project } from '../studio/model'
 
 interface Recipe {
   eq: [lowCutHz: number, lowDb: number, midHz: number, midDb: number, highDb: number]
@@ -66,6 +66,29 @@ export const HARMONIES: { name: string; steps: number }[] = [
 /** Echo times that follow the tempo, in beats. */
 export const ECHO_BEATS: [label: string, beats: number][] = [['Short', 0.5], ['Bouncing', 0.75], ['On the beat', 1], ['Long', 1.5]]
 
+/** Changes the tempo. Echoes set to a number of beats keep that number. */
+export function withTempo(p: Project, tempo: number): Project {
+  const from = 60 / p.tempo
+  const to = 60 / tempo
+  return {
+    ...p,
+    tempo,
+    tracks: p.tracks.map((t) => {
+      const { delay } = t.effects
+      const beats = ECHO_BEATS.find(([, n]) => Math.abs(n * from - delay.seconds) < 0.001)?.[1]
+      if (!beats || beats * to > 2) return t // The longest echo of the engine is 2 seconds.
+      return { ...t, effects: { ...t.effects, delay: { ...delay, seconds: beats * to } } }
+    }),
+  }
+}
+
+/** Beats per minute from the times of taps, in milliseconds. Three taps are not enough to trust. */
+export function tappedTempo(taps: number[]): number | null {
+  if (taps.length < 4) return null
+  const beat = (taps[taps.length - 1] - taps[0]) / (taps.length - 1)
+  return Math.round(Math.min(300, Math.max(20, 60000 / beat)))
+}
+
 /** Starting points for a voice. Every value stays adjustable afterwards. */
 export const STYLES: { name: string; hint: string; effects: Effects }[] = [
   { name: 'Natural', hint: 'Just you', effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
@@ -76,9 +99,14 @@ export const STYLES: { name: string; hint: string; effects: Effects }[] = [
   { name: 'Radio', hint: 'Lo-fi', effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
 ]
 
-export const matchStyle = (effects: Effects) => STYLES.find((style) => same(style.effects, effects))?.name
+/** The effects of a style, with its echo on the beat of the song. */
+export const styleEffects = ({ effects }: { effects: Effects }, tempo: number): Effects => ({
+  ...effects, delay: { ...effects.delay, seconds: Math.min(2, 0.75 * (60 / tempo)) },
+})
+
+export const matchStyle = (effects: Effects, tempo: number) => STYLES.find((style) => same(styleEffects(style, tempo), effects))?.name
 
 function same(a: unknown, b: unknown): boolean {
-  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9)
   return Object.keys(a).every((key) => same(a[key as never], b[key as never]))
 }

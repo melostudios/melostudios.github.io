@@ -6,8 +6,8 @@ import { Field, Switch } from './controls'
 import { clamp, dbToTravel, gainToDb } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
-import { STYLES } from './presets'
-import { explain, saveFile, useFrame, useSession } from './session'
+import { STYLES, styleEffects, tappedTempo, withTempo } from './presets'
+import { explain, OUTPUT_KEY, remember, saveFile, useFrame, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -81,7 +81,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
 const ms = (v: number) => `${v.toFixed(1)} ms`
 
-export function MicrophoneDialog({ onClose }: { onClose: () => void }) {
+export function AudioDialog({ onClose }: { onClose: () => void }) {
   const { studio, state, track, armedId, openMicrophone } = useSession()
   const [working, setWorking] = useState('')
   const [message, setMessage] = useState('')
@@ -106,7 +106,7 @@ export function MicrophoneDialog({ onClose }: { onClose: () => void }) {
     setWorking('')
   }
   const open = (id?: string) => run('opening', async () => { setVerification(null); await openMicrophone(id) })
-  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id) })
+  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id); remember(OUTPUT_KEY, id) })
   const findChannel = () =>
     run('listening', async () => {
       if (!(await studio.detectInputChannel())) setMessage('No input stood out. Check the gain on your interface, then sing a little louder.')
@@ -118,99 +118,104 @@ export function MicrophoneDialog({ onClose }: { onClose: () => void }) {
       targetMs: TARGET_MS, calibration, verification,
     }, null, 2)], 'melo-latency.json', { type: 'application/json' }))
 
-  if (!microphone) {
-    return (
-      <Dialog title="Microphone" onClose={onClose}>
-        <h2>Microphone</h2>
-        <p>Connect your microphone or audio interface first. Use wired headphones: Bluetooth adds a long, variable delay.</p>
-        <button className="button main" disabled={locked} onClick={() => open()}>{working ? 'Opening…' : 'Allow microphone'}</button>
-        {message && <p className="error" role="alert">{message}</p>}
-        <div className="dialog-actions"><button className="button" onClick={onClose}>Done</button></div>
-      </Dialog>
-    )
-  }
-
   const current = inputs.find((d) => d.name === microphone)
+  const systemOutput = outputs.find((d) => d.id === 'default')
   const delay = studio.monitoringDelayMs
   return (
-    <Dialog title="Microphone" onClose={onClose}>
-      <h2>Microphone</h2>
-      <Field label="Microphone or interface">
-        <select value={current?.id ?? ''} disabled={locked} onChange={(e) => open(e.target.value)}>
-          {!current && <option value="">{microphone}</option>}
-          {inputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-      </Field>
-      {inputChannels > 1 && (
-        <Field label="Input on the interface">
-          <span className="with-button">
-            <select value={inputChannel ?? ''} disabled={locked} onChange={(e) => run('channel', () => studio.setInputChannel(e.target.value === '' ? null : (+e.target.value as 0 | 1)))}>
-              <option value="">All inputs</option>
-              {Array.from({ length: inputChannels }, (_, i) => <option key={i} value={i}>Input {i + 1}</option>)}
-            </select>
-            <button className="button" disabled={locked} onClick={(e) => { e.preventDefault(); void findChannel() }}>
-              {working === 'listening' ? 'Sing now…' : 'Find it for me'}
-            </button>
-          </span>
+    <Dialog title="Audio" onClose={onClose}>
+      <h2>Audio</h2>
+      <div className="in-out">
+        <Field label="Input">
+          <select value={current?.id ?? ''} disabled={locked || !inputs.length} onChange={(e) => open(e.target.value)}>
+            {!current && <option value="">{microphone ?? 'No microphone yet'}</option>}
+            {inputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
         </Field>
-      )}
-      <div className="level" title="Input level"><i ref={meter} /></div>
-
-      {studio.canChooseOutput && outputs.length > 0 && (
-        <Field label="Headphones">
-          <select value={outputId || outputs.find((d) => d.id === 'default')?.id || ''} disabled={locked} onChange={(e) => setOutput(e.target.value === 'default' ? '' : e.target.value)}>
-            {!outputs.some((d) => d.id === 'default') && <option value="">Computer default</option>}
+        <Field label="Output">
+          <select
+            value={outputId || systemOutput?.id || ''} disabled={locked || !studio.canChooseOutput || !outputs.length}
+            onChange={(e) => setOutput(e.target.value === 'default' ? '' : e.target.value)}
+          >
+            {!systemOutput && <option value="">Computer default</option>}
             {outputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </Field>
-      )}
-      {suggestedOutput && (
-        <div className="advice">
-          <p>Your microphone has its own headphone output. Plug your headphones into it: your voice and the music then stay in time.</p>
-          <button className="button small" disabled={locked} onClick={() => setOutput(suggestedOutput.id)}>Use it</button>
-        </div>
-      )}
-      <div className="option">
-        <div>
-          <b>Hear yourself with effects</b>
+      </div>
+      {!studio.canChooseOutput && <p className="quiet">This browser plays through the output chosen in the sound settings of your computer.</p>}
+      {!microphone && (
+        <>
           <p className="quiet">
-            Headphones only. {delay !== null && `Your voice comes back about ${Math.round(delay)} ms late. `}
-            If your microphone has a direct monitor button, prefer it.
+            {inputs.length ? '' : 'Your browser lists your devices once you allow the microphone. '}
+            Use wired headphones: Bluetooth adds a long, variable delay.
           </p>
-        </div>
-        <Switch
-          label="Hear yourself with effects" on={monitoringTrackId !== null} disabled={locked || !target}
-          onChange={(on) => run('monitoring', () => studio.setMonitoring(on && target ? target : null))}
-        />
-      </div>
+          <button className="button main" disabled={locked} onClick={() => open()}>{working === 'opening' ? 'Opening…' : 'Allow microphone'}</button>
+        </>
+      )}
+      {microphone && (
+        <>
+          <div className="level" title="Input level"><i ref={meter} /></div>
+          {inputChannels > 1 && (
+            <Field label="Which input of the interface?">
+              <span className="with-button">
+                <select value={inputChannel ?? ''} disabled={locked} onChange={(e) => run('channel', () => studio.setInputChannel(e.target.value === '' ? null : (+e.target.value as 0 | 1)))}>
+                  <option value="">All inputs</option>
+                  {Array.from({ length: inputChannels }, (_, i) => <option key={i} value={i}>Input {i + 1}</option>)}
+                </select>
+                <button className="button" disabled={locked} onClick={(e) => { e.preventDefault(); void findChannel() }}>
+                  {working === 'listening' ? 'Sing now…' : 'Find it for me'}
+                </button>
+              </span>
+            </Field>
+          )}
+          {suggestedOutput && (
+            <div className="advice">
+              <p>Your microphone has its own headphone output. Plug your headphones into it: your voice and the music then stay in time.</p>
+              <button className="button small" disabled={locked} onClick={() => setOutput(suggestedOutput.id)}>Use it</button>
+            </div>
+          )}
+          <div className="option">
+            <div>
+              <b>Hear yourself with effects</b>
+              <p className="quiet">
+                Headphones only. {delay !== null && `Your voice comes back about ${Math.round(delay)} ms late. `}
+                If your microphone has a direct monitor button, prefer it.
+              </p>
+            </div>
+            <Switch
+              label="Hear yourself with effects" on={monitoringTrackId !== null} disabled={locked || !target}
+              onChange={(on) => run('monitoring', () => studio.setMonitoring(on && target ? target : null))}
+            />
+          </div>
 
-      <h3>Timing</h3>
-      <p className="quiet">
-        Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures
-        the delay with a few short sounds. Do it again each time you open the studio.
-      </p>
-      <dl>
-        <div><dt>Measured delay</dt><dd data-testid="latency">{calibration ? ms(calibration.latencyMs) : 'Not measured'}</dd></div>
-        <div>
-          <dt>Largest error left</dt>
-          <dd data-testid="verification">
-            {verification ? `${ms(verification.maxErrorMs)}, ${verification.passed ? 'on target' : `target: under ${TARGET_MS} ms`}` : 'Not checked'}
-          </dd>
-        </div>
-      </dl>
-      <div className="buttons">
-        <button className={calibration ? 'button' : 'button main'} disabled={locked} onClick={() => run('calibrating', async () => { setVerification(null); await studio.calibrate() })}>
-          {working === 'calibrating' ? 'Measuring…' : calibration ? 'Measure again' : 'Measure delay'}
-        </button>
-        <button className="button" disabled={locked || !calibration} onClick={() => run('checking', async () => {
-          const result = await studio.verifyCalibration()
-          setVerification(result)
-          if (!result.passed) setMessage('The delay moved. Click Measure again, then Check.')
-        })}>
-          {working === 'checking' ? 'Checking (15 s)…' : 'Check'}
-        </button>
-        <button className="button" disabled={!calibration} onClick={report}>Download report</button>
-      </div>
+          <h3>Timing</h3>
+          <p className="quiet">
+            Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures
+            the delay with a few short sounds. Do it again each time you open the studio.
+          </p>
+          <dl>
+            <div><dt>Measured delay</dt><dd data-testid="latency">{calibration ? ms(calibration.latencyMs) : 'Not measured'}</dd></div>
+            <div>
+              <dt>Largest error left</dt>
+              <dd data-testid="verification">
+                {verification ? `${ms(verification.maxErrorMs)}, ${verification.passed ? 'on target' : `target: under ${TARGET_MS} ms`}` : 'Not checked'}
+              </dd>
+            </div>
+          </dl>
+          <div className="buttons">
+            <button className={calibration ? 'button' : 'button main'} disabled={locked} onClick={() => run('calibrating', async () => { setVerification(null); await studio.calibrate() })}>
+              {working === 'calibrating' ? 'Measuring…' : calibration ? 'Measure again' : 'Measure delay'}
+            </button>
+            <button className="button" disabled={locked || !calibration} onClick={() => run('checking', async () => {
+              const result = await studio.verifyCalibration()
+              setVerification(result)
+              if (!result.passed) setMessage('The delay moved. Click Measure again, then Check.')
+            })}>
+              {working === 'checking' ? 'Checking (15 s)…' : 'Check'}
+            </button>
+            <button className="button" disabled={!calibration} onClick={report}>Download report</button>
+          </div>
+        </>
+      )}
       {message && <p className="error" role="alert">{message}</p>}
       <div className="dialog-actions"><button className="button" onClick={onClose}>Done</button></div>
     </Dialog>
@@ -220,22 +225,37 @@ export function MicrophoneDialog({ onClose }: { onClose: () => void }) {
 export function TempoDialog({ onClose }: { onClose: () => void }) {
   const { studio, state } = useSession()
   const { tempo, beatsPerBar } = state.project
-  const set = (change: { tempo?: number; beatsPerBar?: number }) => studio.edit((p) => ({ ...p, ...change }))
+  const taps = useRef<number[]>([])
+  const input = useRef<HTMLInputElement>(null)
+  const setTempo = (bpm: number) => studio.edit((p) => withTempo(p, bpm), 'tempo')
+  const tap = (now: number) => {
+    // After a pause, a new count starts.
+    if (now - (taps.current.at(-1) ?? 0) > 2000) taps.current = []
+    taps.current = [...taps.current, now].slice(-8)
+    const bpm = tappedTempo(taps.current)
+    if (!bpm) return
+    setTempo(bpm)
+    input.current!.value = String(bpm)
+  }
+  useEffect(() => () => studio.endGesture(), [studio])
   return (
     <Dialog title="Tempo" onClose={onClose}>
       <h2>Tempo</h2>
-      <Field label="Beats per minute">
-        <input
-          type="number" min="20" max="300" step="0.1" defaultValue={tempo}
-          onChange={(e) => { if (e.target.validity.valid && e.target.value) set({ tempo: +e.target.value }) }}
-        />
+      <Field label="Beats per minute (BPM)">
+        <span className="with-button">
+          <input
+            ref={input} type="number" min="20" max="300" step="0.1" defaultValue={tempo}
+            onChange={(e) => { if (e.target.validity.valid && e.target.value) setTempo(+e.target.value) }}
+          />
+          <button className="button" title="Click in time with the song, at least four times" onClick={(e) => { e.preventDefault(); tap(e.timeStamp) }}>Tap</button>
+        </span>
       </Field>
       <Field label="Beats per bar">
-        <select value={beatsPerBar} onChange={(e) => set({ beatsPerBar: +e.target.value })}>
+        <select value={beatsPerBar} onChange={(e) => { const beats = +e.target.value; studio.edit((p) => ({ ...p, beatsPerBar: beats })) }}>
           {[2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => <option key={n}>{n}</option>)}
         </select>
       </Field>
-      <p className="quiet">The grid and the metronome follow. Audio already on the timeline keeps its speed.</p>
+      <p className="quiet">Not sure? Click Tap in time with the song. The grid, the metronome and the echo follow. Audio already on the timeline keeps its speed.</p>
       <div className="dialog-actions"><button className="button main" onClick={onClose}>Done</button></div>
     </Dialog>
   )
@@ -304,7 +324,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
-      { name: 'Microphone and timing', run: () => setDialog('microphone') },
+      { name: 'Audio input and output', run: () => setDialog('audio') },
       { name: 'Tempo', run: () => setDialog('tempo') },
       { name: 'Projects', run: session.goHome },
       { name: 'Show the arrangement', shortcut: '1', run: () => setView('arrange') },
@@ -312,7 +332,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Show the stage', shortcut: '3', run: () => setView('stage') },
       { name: 'Day or night', run: () => setAppearance({ ...appearance, theme: appearance.theme === 'dark' ? 'light' : 'dark' }) },
       ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: `Look: ${LOOKS[look].label}`, run: () => setAppearance({ ...appearance, look }) })),
-      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => studio.edit((p) => edit.updateTrack(p, track.id, { effects: s.effects })) })) : []),
+      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => studio.edit((p) => edit.updateTrack(p, track.id, { effects: styleEffects(s, state.project.tempo) })) })) : []),
       ...state.project.tracks.flatMap((t) => [
         { name: `${t.solo ? 'Unsolo' : 'Solo'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { solo: !t.solo })) },
         { name: `${t.muted ? 'Unmute' : 'Mute'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { muted: !t.muted })) },

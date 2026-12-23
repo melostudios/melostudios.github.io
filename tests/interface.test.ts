@@ -3,7 +3,7 @@ import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
 import {
-  compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, unit, unitAmount,
+  compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, tappedTempo, unit, unitAmount, withTempo,
 } from '../src/ui/presets'
 
 describe('faders', () => {
@@ -41,12 +41,12 @@ describe('voice styles', () => {
     for (const style of STYLES) {
       const track = { ...newTrack('Voice'), effects: style.effects }
       const [saved] = parseProject(JSON.parse(JSON.stringify({ ...newProject(), tracks: [track] }))).tracks
-      expect(matchStyle(saved.effects)).toBe(style.name)
+      expect(matchStyle(saved.effects, 120)).toBe(style.name)
     }
   })
   it('tells apart two sounds that differ by a single effect', () => {
     const [style] = STYLES
-    expect(matchStyle({ ...style.effects, delay: { ...style.effects.delay, on: true } })).toBeUndefined()
+    expect(matchStyle({ ...style.effects, delay: { ...style.effects.delay, on: true } }, 120)).toBeUndefined()
   })
   it('reads every knob back, and switches the effect off at zero', () => {
     for (const amount of [0, 33, 100]) {
@@ -72,5 +72,24 @@ describe('track icons', () => {
       parseProject(JSON.parse(JSON.stringify({ ...newProject(), tracks: [{ ...newTrack('A'), icon }] }))).tracks[0].icon
     expect(load('guitar')).toBe('guitar')
     expect(load('<b>')).toBeUndefined()
+  })
+})
+
+describe('tempo', () => {
+  it('is found from taps, once there are enough of them', () => {
+    expect(tappedTempo([0, 500, 1000])).toBeNull()
+    expect(tappedTempo([0, 490, 1010, 1500])).toBe(120)
+  })
+  it('keeps the voice style recognizable when it changes', () => {
+    const dream = STYLES.find((s) => s.name === 'Dream')!
+    const project = { ...newProject(), tracks: [{ ...newTrack('Voice', 0), effects: dream.effects }] }
+    const next = withTempo(project, 93)
+    expect(matchStyle(next.tracks[0].effects, 93)).toBe('Dream')
+  })
+  it('keeps echoes on the beat', () => {
+    const project = { ...newProject(), tempo: 120, tracks: [newTrack('Voice', 0), newTrack('Free', 1)] }
+    project.tracks[0].effects.delay.seconds = 0.5
+    project.tracks[1].effects.delay.seconds = 0.33
+    expect(withTempo(project, 60).tracks.map((t) => t.effects.delay.seconds)).toEqual([1, 0.33])
   })
 })

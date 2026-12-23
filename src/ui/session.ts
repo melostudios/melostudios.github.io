@@ -4,7 +4,7 @@ import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'microphone' | 'commands' | 'tempo' | 'track'
+export type DialogName = 'export' | 'audio' | 'commands' | 'tempo' | 'track'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -68,6 +68,23 @@ export function useFrame(callback: () => void) {
     }
     return () => void frameCallbacks.delete(run)
   }, [])
+}
+
+export const MICROPHONE_KEY = 'melo:microphone'
+export const OUTPUT_KEY = 'melo:output'
+
+/** Audio devices last until the next visit. The browser may refuse to store anything. */
+export function remember(key: string, id: string) {
+  try {
+    localStorage.setItem(key, id)
+  } catch { /* Asked again next time. */ }
+}
+export function remembered(key: string): string | undefined {
+  try {
+    return localStorage.getItem(key) || undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Turns browser errors into something a musician can act on. */

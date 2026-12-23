@@ -13,6 +13,7 @@ const CONTROLS = {
   metronome: 'M9 4h6l3 16H6zM12 15l6-9',
   file: 'M7 3h7l4 4v14H7zM14 3v4h4',
   folder: 'M3 6h6l2 2.5h10V19H3z',
+  headphones: 'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z',
   plus: 'M12 5v14M5 12h14',
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
