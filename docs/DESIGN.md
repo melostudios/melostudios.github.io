@@ -23,7 +23,7 @@ Melo Studios should feel obvious to somebody who has never opened a studio, and 
 
 ## Looks
 
-Four looks share the same layout, each with a day and a night mode. **Minimal** is the default; the others are there to collect opinions.
+Four looks share the same layout, each with a day and a night mode. One icon in the top bar, on every screen, goes from day (the default) to night, then to the mode of the computer. **Minimal** is the default; the others are there to collect opinions.
 
 | Look | Character | Fonts |
 | --- | --- | --- |
@@ -38,14 +38,14 @@ Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/
 
 The home page is a tool first: somebody who comes back sees their projects before anything else. Somebody new sees one sentence, one main button, and the song "Night Bus" drawn as a wave.
 
-- White by default, black at night. It always uses the Minimal look, and its day or night choice is separate from the one of the studio.
+- White by day, black at night. It always uses the Minimal look.
 - **One strong moment.** Scrolling takes the wave apart until each bar sits on its track in a picture of the studio. Everything else stays still. People who ask their device to reduce motion see the wave and the picture, without movement.
 - Show the real studio, and only announce what is online. `node design/home-images.mjs` makes the pictures again, along with the data of the wave: run it when the studio changes.
 - No invented numbers, quotes or logos.
 
 ## Languages
 
-The studio speaks French and English. It starts in the language of the browser, and the FRA / ENG switch changes everything at once. The code and the documentation stay in English.
+The studio speaks French and English. It starts in the language of the browser, and a quiet “FR” or “EN”, always the other language, changes everything at once. The code and the documentation stay in English.
 
 ```tsx
 import { mark, t, useLanguage } from '../i18n'

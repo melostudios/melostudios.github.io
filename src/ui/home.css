@@ -18,14 +18,14 @@
 .home-bar .mark svg { width: 100%; }
 .home-bar nav { display: flex; align-items: center; gap: 22px; color: var(--quiet); font-size: 12.5px; }
 .home-bar .icon-button { width: 24px; height: 24px; margin: 0 -4px; color: inherit; }
-.home-bar .icon-button[aria-pressed='true'] { color: inherit; }
 .home-bar .icon-button .icon { width: 16px; height: 16px; stroke-width: 1.5; }
 .home-bar .icon-button:hover:not(:disabled) { background: none; }
-.home-bar :is(a, .icon-button) { transition: color 0.2s; }
-.home-bar :is(a, .icon-button, .icon-button[aria-pressed='true']):hover { color: var(--ink); }
+.home-bar .language { min-width: 0; min-height: 0; padding: 0; color: inherit; font-size: inherit; }
+.home-bar :is(a, button) { transition: color 0.2s; }
+.home-bar :is(a, button):hover { color: var(--ink); }
 /* Small to look at, easy to touch. */
 .home-bar nav > * { position: relative; }
-.home-bar nav > :is(a, .icon-button)::after { content: ''; position: absolute; inset: -10px -8px; }
+.home-bar nav > *::after { content: ''; position: absolute; inset: -10px -8px; }
 .home-bar a, .home footer a { text-decoration: none; }
 .home footer a:hover { text-decoration: underline; }
 .home .advice { margin: 12px clamp(20px, 4vw, 56px); }

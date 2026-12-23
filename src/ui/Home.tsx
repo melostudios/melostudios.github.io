@@ -4,7 +4,8 @@ import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { formatDate } from './format'
 import { Icon } from './icons'
-import { Mark, trackColor, withColor, type Theme } from './look'
+import { Mark, trackColor, withColor, type Appearance, type Theme } from './look'
+import { ModeSwitch } from './ModeSwitch'
 import { LanguageSwitch } from './LanguageSwitch'
 import { explain } from './session'
 import { Wave } from './Wave'
@@ -13,13 +14,14 @@ import './home.css'
 const REPO = 'https://github.com/melostudios/melostudios.github.io'
 
 /** First screen: pick up a project, or discover the studio and create one. */
-export function Home({ studio, theme, setTheme, onOpen, notify }: {
+export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   studio: Studio
-  theme: Theme
-  setTheme: (theme: Theme) => void
+  appearance: Appearance
+  setAppearance: (appearance: Appearance) => void
   onOpen: () => void
   notify: (message: string) => void
 }) {
+  const { theme } = appearance
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -101,12 +103,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
         <nav aria-label={t('Settings')}>
           <a className="wide-only" href={REPO}>{t('Source code')}</a>
           <LanguageSwitch />
-          <button
-            className="icon-button" aria-label={t('Night mode')} aria-pressed={theme === 'dark'} title={theme === 'dark' ? t('Day') : t('Night')}
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
+          <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
         </nav>
       </div></header>
       <input
@@ -197,7 +194,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
 function Cover({ id, theme }: { id: string; theme: Theme }) {
   let seed = [...id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7)
   const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
-  const color = trackColor({ look: 'minimal', theme, icons: 'solid' }, Math.floor(next() * 6))
+  const color = trackColor({ look: 'minimal', theme }, Math.floor(next() * 6))
   const slow = 0.12 + next() * 0.2
   const phase = next() * 6
   return (

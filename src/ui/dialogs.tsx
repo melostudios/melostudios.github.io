@@ -337,7 +337,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Show the arrangement', shortcut: '1', run: () => setView('arrange') },
       { name: 'Show the mixer', shortcut: '2', run: () => setView('mix') },
       { name: 'Show the stage', shortcut: '3', run: () => setView('stage') },
-      { name: 'Day or night', run: () => setAppearance({ ...appearance, theme: appearance.theme === 'dark' ? 'light' : 'dark' }) },
+      { name: 'Day or night', run: () => setAppearance({ ...appearance, mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
       ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: `Look: ${LOOKS[look].label}`, run: () => setAppearance({ ...appearance, look }) })),
       ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => studio.edit((p) => edit.updateTrack(p, track.id, { effects: styleEffects(s, state.project.tempo) })) })) : []),
       ...state.project.tracks.flatMap((t) => [
