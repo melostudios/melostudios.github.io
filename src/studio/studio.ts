@@ -23,6 +23,7 @@ import { listenForKey, toMono } from './listen'
 
 const SAVE_DELAY_MS = 400
 const FOLDER_SETTING = 'folder'
+const HEAVY = 'This project takes a lot of memory, and this page could close by itself. Close other tabs and programs, or delete the tracks you no longer need.'
 /** Time without renaming before the folder follows. */
 const RENAME_DELAY_MS = 1500
 /** Below this, warn before recording: about ten minutes of voice. */
@@ -841,8 +842,19 @@ export class Studio {
           return edits.addClip(edits.addTrack(edits.addAsset(next, asset), track), track.id, { assetId: asset.id, start })
         }, p),
       )
+      if (this.isHeavy()) this.set({ problem: HEAVY })
     }
     return { imported: assets.length, failed }
+  }
+
+  /** Whether the sounds of the project, kept ready to play, may be too much for this computer. */
+  private isHeavy(): boolean {
+    let bytes = 0
+    for (const id of usedAssets(this.project)) {
+      const buffer = this.buffers.get(id)
+      if (buffer) bytes += buffer.length * buffer.numberOfChannels * 4
+    }
+    return bytes > memoryLimit((navigator as { deviceMemory?: number }).deviceMemory)
   }
 
   // --- Export ----------------------------------------------------------------------------------
@@ -1213,6 +1225,7 @@ export class Studio {
       if (this.project !== before) recovered++
     }
     if (recovered) this.set({ recovered })
+    if (this.isHeavy()) this.set({ problem: [this.current.problem, HEAVY].filter(Boolean).join(' ') })
   }
 
   // --- Saving ----------------------------------------------------------------------------------
@@ -1315,6 +1328,9 @@ export function suggestOutput(microphone: AudioDevice | undefined, outputs: Audi
   if (current && own(current)) return null
   return outputs.find((d) => d.id !== 'default' && own(d)) ?? null
 }
+
+/** Bytes of sound beyond which the artist is warned. Browsers report 8 GB at most, and some say nothing. */
+export const memoryLimit = (deviceGb = 8) => (Math.min(8, deviceGb) / 4) * 1e9
 
 /** The channel at least 12 dB above all the others, if there is one. */
 export function loudestChannel(peaks: number[]): number | null {

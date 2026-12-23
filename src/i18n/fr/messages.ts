@@ -47,6 +47,9 @@ export default {
   'There is nothing to export yet.': 'Il n’y a encore rien à exporter.',
   'This backup lacks audio that could not be read: {names}.': 'Il manque à cette copie des sons illisibles : {names}.',
 
+  'This project takes a lot of memory, and this page could close by itself. Close other tabs and programs, or delete the tracks you no longer need.':
+    'Ce projet prend beaucoup de mémoire, et cette page pourrait se fermer d’elle-même. Ferme d’autres onglets et programmes, ou supprime les pistes dont tu n’as plus besoin.',
+
   // Saving
   'There is no space left on this device to save the project.': 'Il n’y a plus de place sur cet appareil pour sauvegarder le projet.',
   'There is no space left on this disk to save the project.': 'Il n’y a plus de place sur ce disque pour sauvegarder le projet.',

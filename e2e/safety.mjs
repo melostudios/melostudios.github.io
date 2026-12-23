@@ -163,7 +163,11 @@ try {
     await s.createProject('Long')
     await s.importFiles([tone('concert.wav', 65 * 60, 8000)])
     await s.importFiles([tone('late.wav', 2)], 62 * 60)
+    const warned = [s.state.problem]
+    Object.defineProperty(navigator, 'deviceMemory', { value: 2, configurable: true }) // A small computer.
     await s.importFiles([tone('later.wav', 2)], 63 * 60)
+    warned.push(s.state.problem)
+    delete navigator.deviceMemory
     const layout = () => s.project.tracks.map((t) => t.clips.map((c) => [c.start, Math.round(c.duration)]).join())
     const before = layout().join(' ')
     await s.flush()
@@ -184,9 +188,10 @@ try {
     await s.storage.pruneAudio(id, used)
     const kept = await files()
     await s.storage.pruneAudio(id, used, Date.now() + 15 * 864e5)
-    return { before, after, dropped, kept, pruned: await files(), tooLong: (await s.importFiles([tone('x.wav', 1)], 24 * 3600)).failed[0]?.reason }
+    return { warned, before, after, dropped, kept, pruned: await files(), tooLong: (await s.importFiles([tone('x.wav', 1)], 24 * 3600)).failed[0]?.reason }
   })
   console.log(JSON.stringify(long))
+  check(long.warned[0] === null && long.warned[1]?.includes('memory'), 'a project too large for the memory of the computer says so')
   check(long.before === long.after && long.dropped === 3 && long.kept === 3 && long.pruned === 1 && long.tooLong, 'long projects reopen whole, and audio is not deleted in haste')
 
   const hurt = await page.evaluate(async () => {
