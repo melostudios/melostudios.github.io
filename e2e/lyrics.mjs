@@ -14,7 +14,7 @@ wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28); wav.writeUInt16LE(2,
 for (let i = 0; i < 48000 * 12; i++) wav.writeInt16LE(Math.round(3000 * Math.sin(i / 20)), 44 + i * 2)
 writeFileSync(song, wav)
 
-const server = await preview({ preview: { port: 4191, strictPort: true } })
+const server = await preview({ preview: { port: 4194, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--lang=en-US', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] })
 let failed = false
 const check = (ok, message) => {
@@ -48,7 +48,7 @@ try {
     await click('Done')
   }
 
-  await page.goto('http://localhost:4191/')
+  await page.goto('http://localhost:4194/')
   await click('New project')
   await (await page.waitForSelector('input[aria-label="Audio files"]')).uploadFile(song)
   await page.waitForFunction(() => document.querySelectorAll('.clip').length === 1)

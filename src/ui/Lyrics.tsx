@@ -9,10 +9,11 @@ import { pronounce } from '../lyrics/pronounce'
 import { projectDuration } from '../studio/model'
 import { Field, IconButton, Segments, Switch } from './controls'
 import { formatTime } from './format'
-import { remember, remembered, useFrame, useSession } from './session'
+import { useFrame, useSession } from './session'
 
 type Mode = 'sing' | 'words' | 'sounds' | 'timing'
-const SOUNDS_KEY = 'melo:lyrics-sounds'
+/** The name of our setting, as people read it in the file of settings. */
+const PRONUNCIATION = 'Pronunciation'
 const EMPTY: Lyrics = { lines: [], language: 'auto' }
 
 /** The words of the song. They follow the music, with a line below that tells how to pronounce them. */
@@ -21,7 +22,7 @@ export function LyricsPanel({ onClose }: { onClose: () => void }) {
   const lyrics = state.project.lyrics ?? EMPTY
   const [mode, setMode] = useState<Mode>(lyrics.lines.length ? 'sing' : 'words')
   const [large, setLarge] = useState(false)
-  const [sounds, setSounds] = useState(remembered(SOUNDS_KEY) !== 'off')
+  const sounds = state.settings[PRONUNCIATION]?.trim().toLowerCase() !== 'hidden'
   const reader: Reader = useLanguage()
   const { written, note, problem, retry } = useSounds(lyrics, reader)
   const soundOf = (line: LyricLine) => line.sounds?.[reader] ?? written.get(line.text)
@@ -51,7 +52,7 @@ export function LyricsPanel({ onClose }: { onClose: () => void }) {
       {mode === 'words' || !lyrics.lines.length ? (
         <Words lyrics={lyrics} save={save} onDone={() => setMode('sing')} />
       ) : mode === 'sounds' ? (
-        <Sounds lyrics={lyrics} save={save} reader={reader} soundOf={soundOf} shown={sounds} show={(on) => { setSounds(on); remember(SOUNDS_KEY, on ? 'on' : 'off') }} />
+        <Sounds lyrics={lyrics} save={save} reader={reader} soundOf={soundOf} shown={sounds} show={(on) => studio.saveSettings({ [PRONUNCIATION]: on ? 'Shown' : 'Hidden' })} />
       ) : mode === 'timing' ? (
         <Timing lyrics={lyrics} onDone={() => setMode('sing')} />
       ) : (

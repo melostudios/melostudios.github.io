@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { newBeat } from '../src/studio/beat'
 import * as edit from '../src/studio/edit'
 import { newProject, newTrack } from '../src/studio/model'
 import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings } from '../src/studio/markdown'
+import { addNotes, newPart } from '../src/studio/notes'
 import { deviceName } from '../src/studio/studio'
 
 describe('settings file', () => {
@@ -36,6 +38,13 @@ describe('project summary', () => {
     for (const part of ['# My \\*song\\*\n', '### 1. Lead \\| voice \\# x\n', '120 BPM', 'Key: D minor', '-6.0 dB, 30 % left', 'pitch correction (D minor, 100 %)', '0:01.5 to 1:01.5: Take \\<1\\>']) {
       expect(text).toContain(part)
     }
+  })
+
+  it('names the beats and the instruments', () => {
+    let p = edit.addPattern(newProject(), newTrack('Drums'), { beat: newBeat() })
+    p = edit.addPattern(p, newTrack('Piano'), { part: addNotes(newPart(), [{ pitch: 60, start: 0, length: 1, strength: 1 }]) })
+    expect(summarize(p)).toContain('- Plays: beat machine, punch kit\n')
+    expect(summarize(p)).toContain('- Plays: keys, 1 note\n')
   })
 
   it('knows whether somebody has changed it', () => {
