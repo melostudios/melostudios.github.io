@@ -32,9 +32,9 @@ self.addEventListener('fetch', (event) => {
   const home = new URL('./', self.registration.scope).pathname
   if (request.method !== 'GET' || url.origin !== location.origin) return
   if (request.mode === 'navigate') {
-    // Always the latest version when there is a network. Other pages of the site are left alone.
+    // Always the latest version when there is a network, even if the browser kept a recent copy of the page.
+    // Other pages of the site are left alone.
     if (url.pathname !== home && url.pathname !== `${home}index.html`) return
-    // The server lets the browser keep the page for a while: ask again, or a new version would come late.
     event.respondWith(fetch(request.url, { cache: 'no-cache' }).catch(async () => (await find('./')) ?? Response.error()))
   } else {
     event.respondWith((async () => (await find(request)) ?? fetch(request))())

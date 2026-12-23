@@ -59,7 +59,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 
 - **French or English**, day or night, four looks and four icon sets. Tell us which ones you prefer.
 
-What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try the design preview](https://melostudios.github.io/mockup/).
+What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Browser support
 
@@ -158,7 +158,7 @@ The target is an error under 10 ms after correction. The report contains your br
 | `src/audio/wav.ts` | 24-bit WAV export |
 | `src/App.tsx`, `src/ui/` | User interface ([design guide](docs/DESIGN.md)) |
 | `src/i18n/` | French and English ([how to translate](docs/DESIGN.md#languages)) |
-| `public/mockup/` | Interactive design preview, separate from the studio |
+| `public/mockup/` | The demo song of the pictures, and a redirect from the address of the first design |
 
 The app plays short sounds, finds them again in the microphone signal and works out the total delay. Each take is then moved earlier by that amount. The delay can change every time audio starts, so measure it again in each session.
 

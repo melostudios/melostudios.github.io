@@ -28,8 +28,8 @@ export const LOOKS: Record<LookName, { label: string; dark: string[]; light: str
   },
   wave: {
     label: 'Wave',
-    dark: ['#e6f05a', '#8d97ff', '#b3baff', '#8d97ff', '#b3baff', '#8d97ff'],
-    light: ['#8f9a00', '#2f3be8', '#5964f0', '#2f3be8', '#5964f0', '#2f3be8'],
+    dark: ['#ff9d85', '#8d97ff', '#b3baff', '#8d97ff', '#b3baff', '#8d97ff'],
+    light: ['#e2603f', '#2f3be8', '#5964f0', '#2f3be8', '#5964f0', '#2f3be8'],
   },
   reel: {
     label: 'Reel',
