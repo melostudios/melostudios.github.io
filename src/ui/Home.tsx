@@ -3,7 +3,6 @@ import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { Beta } from './Beta'
-import { Feedback } from './Feedback'
 import { formatDate } from './format'
 import { Icon } from './icons'
 import { Mark, trackColor, withColor, type Appearance, type Theme } from './look'
@@ -37,7 +36,6 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
-  const [writing, setWriting] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -198,10 +196,9 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
         )}
         {ready && <Tour theme={theme} />}
       </main>
-      {writing && <Feedback onClose={() => setWriting(false)} />}
       <footer>
         <nav aria-label={t('About')}>
-          <a href={REPO}>{t('Source code')}</a><button onClick={() => setWriting(true)}>{t('Report a problem')}</button>
+          <a href={REPO}>{t('Source code')}</a>
           <a href="./third-party-licenses.txt">{t('Licenses')}</a>
         </nav>
         <p>© 2026 {t('Melo Studios contributors')} · {before}<span role="img" aria-label={t('love')}>❤️</span>{after}</p>

@@ -274,7 +274,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** The level of the microphone, in every view. It lights up when the sound is too loud to be recorded cleanly. */
-export function InputMeter() {
+export function AudioButton() {
   const { studio, state, setDialog } = useSession()
   const bar = useRef<HTMLElement>(null)
   const clippedAt = useRef(-Infinity)
@@ -288,18 +288,18 @@ export function InputMeter() {
       return level
     },
     (level) => {
-      if (bar.current) bar.current.style.transform = `scaleY(${level})`
+      if (bar.current) bar.current.style.transform = `scaleX(${level})`
     },
   )
-  if (!state.microphone) return null
   const loud = clipped || (state.inputClipped && state.recordingTrackId !== null)
+  const label = loud ? t('Too loud: turn down the gain of your microphone') : t('Audio input and output')
   return (
     <button
-      className={loud ? 'input-meter clipped' : 'input-meter'} aria-label={loud ? t('Microphone level: too loud') : t('Microphone level')}
-      title={loud ? t('Too loud: turn down the gain of your microphone') : t('{microphone}. Click for the audio settings.', { microphone: state.microphone })}
+      className={`icon-button audio-button ${state.microphone ? 'on' : 'wide-only'} ${loud ? 'clipped' : ''}`} aria-label={label} title={label} aria-haspopup="dialog"
       onClick={() => setDialog('audio')}
     >
-      <span><i ref={bar} /></span>
+      <Icon name="headphones" />
+      {state.microphone && <span className="input-meter"><i ref={bar} /></span>}
     </button>
   )
 }

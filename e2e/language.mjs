@@ -71,7 +71,7 @@ function cutTexts() {
     const style = getComputedStyle(menu)
     pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     const room = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 16
-    if (menu.clientWidth && !menu.closest('.in-out') && pen.measureText(text).width > room) cut.push(text)
+    if (menu.clientWidth && pen.measureText(text).width > room) cut.push(text)
   }
   return [...new Set(cut)]
 }

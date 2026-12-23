@@ -55,10 +55,8 @@ export function Start() {
           <rect key={i} x={x} y={y} width={width} height="8" rx="4" style={{ transitionDelay: `${x * 2}ms` }} />
         )), addInstrument)}
       </div>
-      <div className="start-more">
-        <button className="drop" onClick={() => setDialog('library')}><Icon name="search" />{t('Find free music')}</button>
-        <button className="drop" onClick={pickFiles}><Icon name="file" />{t('You can also drop audio or MIDI files here.')}</button>
-      </div>
+      <button className="button" onClick={() => setDialog('library')}><Icon name="search" />{t('Find free music')}</button>
+      <p className="quiet">{t('You can also drop audio or MIDI files here.')}</p>
     </div>
   )
 }
