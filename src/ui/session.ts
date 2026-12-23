@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { t, translateMessage } from '../i18n'
+import type { Credit } from '../studio/credit'
 import type { KeyResult } from '../studio/key'
 import type { Project, Track } from '../studio/model'
 import type { Studio, StudioState } from '../studio/studio'
@@ -7,7 +8,7 @@ import type { Appearance } from './look'
 import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'add' | 'tempo' | 'track'
+export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'add' | 'tempo' | 'track' | 'library'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -31,6 +32,8 @@ export interface Session {
   setAdjusting: (adjusting: boolean) => void
   /** Listens to the song, or to the voice when it is alone, and finds its key. Null if there are too few notes. */
   findKey: (trackId: string) => Promise<KeyResult | null>
+  /** Adds an instrument that plays what is sung on a track, or in its selected clips. */
+  writeNotes: (trackId: string) => Promise<void>
   /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
   setStyle: (trackId: string, style: Style) => void
   /** Like `studio.edit`, for what must not change under a take in progress. */
@@ -49,7 +52,8 @@ export interface Session {
   addBeat: () => void
   addInstrument: () => void
   removeTrack: (trackId: string) => void
-  importFiles: (files: File[]) => void
+  /** `credit` is for music by somebody else. */
+  importFiles: (files: File[], credit?: Credit) => void
   pickFiles: () => void
   splitClips: () => void
   duplicateClips: () => void

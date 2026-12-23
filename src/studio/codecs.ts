@@ -1,4 +1,5 @@
 import { encodeWav } from '../audio/wav'
+import { licenseIn, type Credit } from './credit'
 
 export type ExportFormat = 'wav16' | 'wav24' | 'wav32' | 'flac' | 'mp3' | 'opus' | 'm4a'
 
@@ -140,4 +141,22 @@ function collapseMono(buffer: AudioBuffer): AudioBuffer {
   const mono = new AudioBuffer({ length: buffer.length, numberOfChannels: 1, sampleRate: buffer.sampleRate })
   mono.copyToChannel(left, 0)
   return mono
+}
+
+/** What a downloaded file says about its author and license. Only a proposal: the artist checks it. */
+export async function readCredit(file: File): Promise<Partial<Credit>> {
+  const title = file.name.replace(/\.[^.]+$/, '')
+  try {
+    const lib = await prepareCodecs()
+    const input = new lib.Input({ source: new lib.BlobSource(file), formats: lib.ALL_FORMATS })
+    try {
+      const tags = await input.getMetadataTags()
+      const texts = [tags.comment, tags.description, ...Object.values(tags.raw ?? {})].filter((t) => typeof t === 'string')
+      return { title: tags.title?.trim() || title, author: tags.artist?.trim(), ...licenseIn(texts.join('\n')) }
+    } finally {
+      input.dispose()
+    }
+  } catch {
+    return { title } // Many files say nothing about themselves.
+  }
 }

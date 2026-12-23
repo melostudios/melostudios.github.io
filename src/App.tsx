@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { t, translateMessage, useLanguage } from './i18n'
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
+import type { Credit } from './studio/credit'
 import * as edit from './studio/edit'
 import { readMidi } from './studio/midi'
 import { newTrack, patternOf } from './studio/model'
@@ -15,13 +16,18 @@ import { formatBar, formatTime, shortcut } from './ui/format'
 import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
+import { LibraryDialog } from './ui/Library'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
+import { LyricsPanel } from './ui/Lyrics'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { SeparationStatus } from './ui/Separate'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
+
+/** Below this share of sound with a clear pitch, a melody was probably mixed with something else. */
+const UNCLEAR = 0.5
 
 export function App() {
   useLanguage() // Draws everything again when it changes.
@@ -113,9 +119,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
+  const [lyrics, showLyrics] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
+  const listening = useRef(false)
 
   const session = useMemo<Session>(() => {
     const track = project.tracks.find((t) => t.id === selection.trackId) ?? project.tracks[0]
@@ -151,7 +159,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       setView('arrange')
       setAdjusting(true)
     })
-    const importMidi = async (file: File) => {
+    const importMidi = async (file: File, credit?: Credit) => {
       const { tempo, tracks } = readMidi(await file.arrayBuffer())
       const played = tracks.filter((t) => t.notes.length)
       if (!played.length) throw new Error(`${file.name}: there are no notes in this file.`)
@@ -164,6 +172,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           const track = { ...newTrack((name || (drums ? t('Beat') : t('Keys'))).slice(0, 200), next.tracks.length), ...(drums && { icon: 'drums' }) }
           const pattern = drums ? { beat: drumBeat(notes, beats) } : { part: addNotes(newPart(beats), notes) }
           next = edit.addPattern(next, track, pattern, { times: 1 })
+          if (credit) next = edit.setCredit(next, next.tracks.at(-1)!.clips[0].assetId, credit)
         }
         return next
       })
@@ -181,7 +190,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
-      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error(t('Wait for the import to finish.'))
         await studio.stop()
@@ -214,6 +223,30 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }),
       addTrack: () => attempt(() => createTrack(numbered(t('Voice')))),
       findKey,
+      writeNotes: async (trackId) => {
+        if (listening.current) return notify(t('Already listening. The notes will be there in a moment.'))
+        listening.current = true
+        try {
+          const from = studio.project
+          const { notes, clarity } = await studio.findMelody(trackId, clipIds)
+          const sung = studio.project.tracks.find((t) => t.id === trackId)
+          if (studio.project.id !== from.id || !sung) return // Another project was opened, or the track was removed.
+          if (!notes.length) return notify(t('No melody found. This works with one voice or one instrument at a time, not with a full song.'))
+          if (studio.state.recordingTrackId) return notify(t('The notes were not added because you are recording. Try again after the take.'))
+          const added = { ...newTrack(numbered(t('{name} notes', { name: sung.name.slice(0, 180) })), studio.project.tracks.length), icon: 'keys' }
+          studio.edit((p) => edit.addMelody(p, trackId, notes, added))
+          select(added.id)
+          setView('arrange')
+          setAdjusting(true)
+          notify(clarity < UNCLEAR
+            ? t('Some notes were hard to hear, so check them. It works best with one voice or one instrument at a time.')
+            : notes.length === 1
+              ? t('1 note written, with the timing of {name}. Choose an instrument, or change any note.', { name: sung.name })
+              : t('{n} notes written, with the timing of {name}. Choose an instrument, or change any note.', { n: notes.length, name: sung.name }))
+        } finally {
+          listening.current = false
+        }
+      },
       setStyle: (trackId, style) => attempt(async () => {
         // The key of another voice is the key of the song.
         const known = studio.project.tracks.find((t) => t.tune.on)?.tune
@@ -234,14 +267,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       addInstrument: unlessRecording(() => addPattern(t('Keys'), { part: newPart(4 * studio.project.beatsPerBar) }, 2)),
       removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
       pickFiles: unlessRecording(() => picker.current!.click()),
-      importFiles: unlessRecording((files) => attempt(async () => {
+      importFiles: unlessRecording((files, credit) => attempt(async () => {
         const midi = files.filter((f) => /\.midi?$/i.test(f.name))
-        for (const file of midi) await importMidi(file)
+        for (const file of midi) await importMidi(file, credit)
         files = files.filter((f) => !midi.includes(f))
         if (!files.length) return
         const empty = studio.project.tracks.length === 0
         setImporting((n) => n + files.length)
-        const { imported, failed } = await studio.importFiles(files).finally(() => setImporting((n) => n - files.length))
+        const { imported, failed } = await studio.importFiles(files, 0, credit).finally(() => setImporting((n) => n - files.length))
         if (empty && imported === 1) {
           // One song in an empty project: get ready to sing over it.
           const id = createTrack(t('Voice'))
@@ -351,7 +384,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           session.importFiles([...e.dataTransfer.files])
         }}
       >
-        <TopBar />
+        <TopBar lyrics={lyrics} showLyrics={showLyrics} />
         <SeparationStatus />
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
@@ -368,6 +401,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         )}
         <main className="workspace">
           {project.tracks.length === 0 ? <EmptyProject /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
+          {lyrics && <LyricsPanel onClose={() => showLyrics(false)} />}
           <TransportBar />
         </main>
         <Channel />
@@ -386,6 +420,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
+      {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
       {dialog === 'feedback' && <Feedback onClose={close} />}
     </SessionContext>
@@ -393,7 +428,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
 }
 
 function EmptyProject() {
-  const { record, pickFiles, addBeat, addInstrument, appearance } = useSession()
+  const { record, pickFiles, addBeat, addInstrument, setDialog, appearance } = useSession()
   return (
     <div className="empty">
       <h1>{t('How do you want to start?')}</h1>
@@ -403,12 +438,12 @@ function EmptyProject() {
         <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />{t('Make a beat')}</button>
         <button className="button" onClick={addInstrument}><TrackIcon name="keys" style={appearance.icons} />{t('Play an instrument')}</button>
       </div>
-      <p className="quiet">{t('You can also drop audio or MIDI files here.')}</p>
+      <p className="quiet">{t('You can also drop audio or MIDI files here.')} <button className="link" onClick={() => setDialog('library')}>{t('Find free music')}</button></p>
     </div>
   )
 }
 
-function TopBar() {
+function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: boolean) => void }) {
   const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance, setAppearance } = useSession()
   const { project } = state
   const busy = state.recordingTrackId !== null
@@ -436,6 +471,7 @@ function TopBar() {
       <div className="actions">
         <IconButton icon="undo" label={t('Undo')} shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
         <IconButton icon="redo" label={t('Redo')} shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
+        <IconButton icon="lyrics" label={t('Lyrics')} pressed={lyrics} onClick={() => showLyrics(!lyrics)} />
         <IconButton icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />

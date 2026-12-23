@@ -22,14 +22,15 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 16 | Automation of volume and effects | Planned | No |
 | 17 | Beat machine | Yes | Yes |
 | 18 | Instruments and note editor | Yes | Yes |
-| 19 | Library of free loops | Planned | Yes |
+| 19 | Free music: sites to search, license and author kept with the song | Yes | No |
+| 19b | Built-in library of free instrumentals and loops | The first eight | Yes |
 | 20 | MIDI keyboards and files | Yes | No |
-| 21 | Lyrics on screen while recording | Planned | Yes |
+| 21 | Lyrics on screen while recording, with pronunciation | Yes | Without pronunciation |
 | 22 | Guitar and bass amps | Planned | No |
 | 23 | Sampler | Planned | No |
 | 24 | One-click mastering | Planned | Four simple settings |
 | 25 | Separate the voice and the instruments of a finished song | Yes (drums and bass are planned) | No |
-| 26 | Turn a melody into notes | Planned | No |
+| 26 | Turn a melody into notes | Yes, one voice or instrument at a time | No |
 | 27 | Work together, online storage | Later, with the iOS app | No |
 
 Missing something? Open an issue and describe the musical need before the solution.
