@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { mark, t, translateMessage, useLanguage } from '../i18n'
-import { findLyrics, type FoundLyrics } from '../lyrics/find'
+import { findLyrics, songWords, type FoundLyrics } from '../lyrics/find'
 import { isJapanese } from '../lyrics/japanese'
 import {
   LANGUAGES, lineAt, setSound, setTime, shiftTimes, withText, writeText, type Language, type LyricLine, type Lyrics, type Reader,
 } from '../lyrics/lyrics'
 import { pronounce } from '../lyrics/pronounce'
-import { projectDuration } from '../studio/model'
+import { readCredit } from '../studio/codecs'
+import { projectDuration, usedAssets, type Asset, type Project } from '../studio/model'
 import { Field, IconButton, Segments, Switch } from './controls'
 import { formatTime } from './format'
 import { useFrame, useSession } from './session'
@@ -182,9 +183,21 @@ function Words({ lyrics, save, onDone }: EditorProps & { onDone: () => void }) {
 
 /** Looks up a released song. Nothing leaves the device before the button is pressed. */
 function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
-  const { state } = useSession()
-  const [title, setTitle] = useState('')
-  const [artist, setArtist] = useState('')
+  const { studio, state } = useSession()
+  const song = importedSong(state.project)
+  const [typed, setTyped] = useState<string>()
+  const [tags, setTags] = useState('')
+  const text = typed ?? (tags || songWords(song?.name ?? ''))
+  // The file often says better than its name which song it is. It is read on this device.
+  useEffect(() => {
+    if (!song) return
+    let open = true
+    studio.audioFile(song.id).then(readCredit).then(({ title, author }) => open && author && title && setTags(songWords(`${author} - ${title}`)), () => {})
+    return () => {
+      open = false
+      setTags('')
+    }
+  }, [studio, song?.id])
   const [found, setFound] = useState<FoundLyrics[] | null>(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -193,9 +206,7 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
     setMessage('')
     setFound(null)
     try {
-      const length = projectDuration(state.project)
-      // Several versions of a song exist: the one that lasts as long as this one comes first.
-      const all = (await findLyrics(title, artist)).sort((a, b) => Math.abs(a.duration - length) - Math.abs(b.duration - length))
+      const all = await findLyrics(text, projectDuration(state.project))
       setFound(all)
       if (!all.length) setMessage(mark('No lyrics found. Check the spelling, or paste them below.'))
     } catch (e) {
@@ -206,11 +217,10 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
   return (
     <form className="finder" onSubmit={(e) => { e.preventDefault(); void search() }}>
       <div className="finder-fields">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Song')} aria-label={t('Song title')} maxLength={200} />
-        <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder={t('Artist')} aria-label={t('Artist')} maxLength={200} />
-        <button className="button" disabled={busy || !title.trim()}>{busy ? t('Finding…') : t('Find')}</button>
+        <input type="search" value={text} onChange={(e) => setTyped(e.target.value)} placeholder={t('Song and artist')} aria-label={t('Song and artist')} maxLength={200} />
+        <button className="button" disabled={busy || !text.trim()}>{busy ? t('Finding…') : t('Find')}</button>
       </div>
-      <p className="quiet">{t('Find sends the song and the artist to this public database:')} <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>. {t('Lyrics belong to their authors: get their permission before you publish them.')}</p>
+      <p className="quiet">{t('Find sends these words to this public database:')} <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>. {t('Lyrics belong to their authors: get their permission before you publish them.')}</p>
       {message && <p role="alert">{translateMessage(message)}</p>}
       {found && found.length > 0 && (
         <div className="found">
@@ -222,8 +232,19 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
           ))}
         </div>
       )}
+      {(found || message) && text.trim() && (
+        <p className="quiet">
+          {t('Not there?')} <a href={`https://duckduckgo.com/?${new URLSearchParams({ q: `${songWords(text)} ${t('lyrics|web search')}` })}`} target="_blank" rel="noreferrer">{t('Search the web')}</a>{t(', then paste the words below.')}
+        </p>
+      )}
     </form>
   )
+}
+
+/** The longest file that was imported, which is often a whole song. */
+function importedSong(project: Project): Asset | undefined {
+  const songs = [...usedAssets(project)].map((id) => project.assets[id]).filter((a) => a && !a.beat && !a.part && !a.stem && a.duration > 60 && a.name !== 'Recording')
+  return songs.sort((a, b) => b.duration - a.duration)[0]
 }
 
 function Sounds({ lyrics, save, reader, soundOf, shown, show }: EditorProps & { reader: Reader; soundOf: SoundOf; shown: boolean; show: (on: boolean) => void }) {
