@@ -27,7 +27,8 @@ export function findClip(p: Project, clipId: string): { track: Track; clip: Clip
 /** Frees a stretch of a track, shortening or splitting the clips that cross it. */
 export function carve(clips: Clip[], from: number, to: number): Clip[] {
   return clips.flatMap((c) => {
-    if (clipEnd(c) <= from || c.start >= to) return [c]
+    // Rounding can make two clips that touch overlap by next to nothing.
+    if (clipEnd(c) <= from + 1e-6 || c.start >= to - 1e-6) return [c]
     const parts: Clip[] = []
     if (from - c.start >= MIN_CLIP) parts.push(fitFades({ ...c, duration: from - c.start, fadeOut: 0 }))
     if (clipEnd(c) - to >= MIN_CLIP) {

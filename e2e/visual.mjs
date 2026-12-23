@@ -99,6 +99,7 @@ function inspect() {
 
 const context = await browser.createBrowserContext()
 const page = await context.newPage()
+await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker }) // The settings are then easy to change.
 page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
 page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))
 

@@ -1,5 +1,19 @@
 // Noise gate, de-esser, compressor and saturation. The browser's own compressor delays the signal by about 6 ms, which
 // would put a compressed track out of time with the others: these add no delay.
+// log(cosh(x)), the integral of tanh, without overflow.
+const area = (x) => {
+  const size = Math.abs(x)
+  return size + Math.log1p(Math.exp(-2 * size)) - Math.LN2
+}
+
+const alike = (a, b) => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+// Frames between two computations of the volume of the compressor, which moves in a straight line in between.
+const STEP = 8
+
 class Dynamics extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     const p = (name, defaultValue, minValue, maxValue) => ({ name, defaultValue, minValue, maxValue, automationRate: 'k-rate' })
@@ -22,10 +36,12 @@ class Dynamics extends AudioWorkletProcessor {
   constructor() {
     super()
     this.reset()
+    this.port.postMessage('ready')
   }
 
   reset() {
     this.envelope = 0
+    this.volume = 1
     this.gateLevel = 0
     this.gateGain = 1
     this.gateHold = 0
@@ -56,8 +72,8 @@ class Dynamics extends AudioWorkletProcessor {
   // High shelf at 5.5 kHz whose gain can change on every sample (state-variable filter).
   shelf(channel, x, gain) {
     const s = this.shelfState[channel]
-    const a = Math.sqrt(gain)
-    const g = this.shelfG * Math.sqrt(a)
+    const a = gain === 1 ? 1 : Math.sqrt(gain)
+    const g = gain === 1 ? this.shelfG : this.shelfG * Math.sqrt(a)
     const k = Math.SQRT2
     const v3 = x - s[1]
     const band = (s[0] + g * v3) / (1 + g * (g + k))
@@ -92,27 +108,29 @@ class Dynamics extends AudioWorkletProcessor {
     const rest = Math.tanh(bias)
     // Same loudness for a voice around -12 dB, whatever the drive.
     const level = 0.25 / (Math.tanh(0.25 * push + bias) - rest)
-    // log(cosh(x)), the integral of tanh, without overflow.
-    const integral = (x) => Math.abs(x) + Math.log1p(Math.exp(-2 * Math.abs(x))) - Math.LN2
     let last = this.previous[channel]
+    let lastArea = area(last)
     for (let i = 0; i < samples.length; i++) {
       const x = samples[i] * push + bias
-      const curve = Math.abs(x - last) > 1e-4 ? (integral(x) - integral(last)) / (x - last) : Math.tanh((x + last) / 2)
+      const nextArea = area(x)
+      const curve = Math.abs(x - last) > 1e-4 ? (nextArea - lastArea) / (x - last) : Math.tanh((x + last) / 2)
       last = x
+      lastArea = nextArea
       samples[i] = (curve - rest) * level
     }
     this.previous[channel] = last
   }
 
   // Lowers only the high band, and only while it dominates the voice.
-  deEss(left, right, amount) {
+  deEss(left, right, amount, same) {
+    const mono = same && alike(this.hpState[0], this.hpState[1]) && alike(this.shelfState[0], this.shelfState[1])
     const attack = Math.exp(-1 / (0.001 * sampleRate))
     const release = Math.exp(-1 / (0.06 * sampleRate))
     const limit = 0.7 - 0.5 * amount
     const floor = 1 - 0.85 * amount
     for (let i = 0; i < left.length; i++) {
       const hl = this.highPass(0, left[i])
-      const hr = this.highPass(1, right[i])
+      const hr = mono ? hl : this.highPass(1, right[i])
       const high = Math.max(Math.abs(hl), Math.abs(hr))
       const full = Math.max(Math.abs(left[i]), Math.abs(right[i]))
       this.sibilance = high + (high > this.sibilance ? attack : release) * (this.sibilance - high)
@@ -120,7 +138,11 @@ class Dynamics extends AudioWorkletProcessor {
       const share = this.sibilance / (this.body + 1e-6)
       const keep = share > limit ? Math.max(floor, limit / share) : 1
       left[i] = this.shelf(0, left[i], keep)
-      right[i] = this.shelf(1, right[i], keep)
+      right[i] = mono ? left[i] : this.shelf(1, right[i], keep)
+    }
+    if (mono) {
+      this.hpState[1].set(this.hpState[0])
+      this.shelfState[1].set(this.shelfState[0])
     }
   }
 
@@ -129,12 +151,19 @@ class Dynamics extends AudioWorkletProcessor {
     const [left, right] = output
     left.set(input[0])
     right.set(input[1] ?? input[0])
+    // Most voices are mono: the costly parts then need to be done only once.
+    const same = alike(left, right)
     if (params.gateOn[0] > 0.5) this.gate(left, right, params)
-    if (params.deEss[0] > 0) this.deEss(left, right, params.deEss[0])
+    if (params.deEss[0] > 0) this.deEss(left, right, params.deEss[0], same)
     if (params.on[0] > 0.5) this.compress(left, right, params)
+    else this.volume = 1
     if (params.drive[0] > 0) {
+      const mono = same && this.previous[0] === this.previous[1]
       this.saturate(left, 0, params.drive[0])
-      this.saturate(right, 1, params.drive[0])
+      if (mono) {
+        right.set(left)
+        this.previous[1] = this.previous[0]
+      } else this.saturate(right, 1, params.drive[0])
     }
     // An invalid number in the sound must not stay in the memory of the effects.
     if (!Number.isFinite(left[left.length - 1] + right[right.length - 1] + this.envelope + this.gateLevel + this.body)) {
@@ -153,17 +182,24 @@ class Dynamics extends AudioWorkletProcessor {
     const release = Math.exp(-1 / (params.release[0] * sampleRate))
     const makeup = params.makeup[0]
 
-    for (let i = 0; i < left.length; i++) {
-      const peak = Math.max(Math.abs(left[i]), Math.abs(right[i]))
-      const k = peak > this.envelope ? attack : release
-      this.envelope = peak + k * (this.envelope - peak)
+    for (let from = 0; from < left.length; from += STEP) {
+      const to = Math.min(left.length, from + STEP)
+      for (let i = from; i < to; i++) {
+        const peak = Math.max(Math.abs(left[i]), Math.abs(right[i]))
+        this.envelope = peak + (peak > this.envelope ? attack : release) * (this.envelope - peak)
+      }
       const over = 20 * Math.log10(this.envelope + 1e-9) - threshold
       let reduction = 0
       if (2 * over >= knee) reduction = slope * over
       else if (2 * over > -knee) reduction = (slope * (over + knee / 2) ** 2) / (2 * knee)
-      const gain = 10 ** ((makeup - reduction) / 20)
-      left[i] *= gain
-      right[i] *= gain
+      const next = 10 ** ((makeup - reduction) / 20)
+      const change = (next - this.volume) / (to - from)
+      for (let i = from; i < to; i++) {
+        this.volume += change
+        left[i] *= this.volume
+        right[i] *= this.volume
+      }
+      this.volume = next
     }
   }
 }

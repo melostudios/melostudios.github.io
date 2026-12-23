@@ -1,8 +1,9 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
-import { concat, Microphone, type InputChannel } from '../audio/microphone'
+import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
-import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, zipFiles } from './archive'
+import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
+import { zipFiles } from './zip'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
@@ -368,11 +369,15 @@ export class Studio {
   /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
   pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
     void this.ctx.resume()
-    const { sampleRate } = this.ctx
-    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, LONGEST_KEY * sampleRate, sampleRate), loudness(strength))
+    const { currentTime, sampleRate } = this.ctx
+    const release = releaseOf(instrument)
+    const samples = Math.ceil((LONGEST_KEY + release * 8) * sampleRate)
+    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, samples, sampleRate), loudness(strength))
+    // A key that nobody lets go of fades out as well, instead of stopping with a click.
+    gain.gain.setTargetAtTime(0, currentTime + LONGEST_KEY, release)
     return () => {
       const now = this.ctx.currentTime
-      const release = releaseOf(instrument)
+      gain.gain.cancelScheduledValues(now)
       gain.gain.setTargetAtTime(0, now, release)
       source.stop(now + release * 8)
     }
@@ -642,6 +647,7 @@ export class Studio {
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
     await this.wake()
+    mic.balance()
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
     const from = looping ? loop.start : this.transport.stop()
@@ -699,11 +705,19 @@ export class Studio {
       if (waiting.reduce((n, c) => n + c.length, 0) >= sr) write()
     })
 
+    // Kept with the take, in case it has to be recovered after a crash.
+    mic.onSlip = (slip) => {
+      session.slips = [...(session.slips ?? []), slip]
+      void this.storage.startSession({ ...session }).catch(() => {})
+    }
+
     this.stopTake = () => {
       this.stopTake = null
       this.transport.stop()
       // The last notes are still on their way in: wait for them.
-      mic.stop(Math.round((Math.max(this.ctx.currentTime, at) + this.latencyMs(mic) / 1000) * sr) + mixDelay(sr))
+      const { currentTime: now } = this.ctx
+      // During the count-in, there is nothing to wait for, and nothing to keep.
+      mic.stop(Math.round((now < at ? now : now + this.latencyMs(mic) / 1000) * sr) + mixDelay(sr))
     }
     this.take = (async () => {
       try {
@@ -712,6 +726,7 @@ export class Studio {
         await writes
         if (missing > sr / 100) this.set({ problem: 'The microphone signal dropped out during this take.' })
         // The delay may have grown during the count-in.
+        mic.onSlip = () => {}
         await this.keepTake({ ...session, latency: latency + (slippedBefore - slipped) / sr }, samples)
       } catch (e) {
         this.fail(e)
@@ -1229,9 +1244,12 @@ export class Studio {
 
     let recovered = 0
     for (const session of sessions) {
-      const samples = concat(await this.storage.loadChunks(session.id))
+      const recorded = concat(await this.storage.loadChunks(session.id))
+      const slips = session.slips ?? []
+      const samples = cutSlips(recorded, slips.filter((s) => s.frame >= 0), 0)
+      const late = slips.filter((s) => s.frame < 0).reduce((n, s) => n + s.frames, 0) / session.sampleRate
       const before = this.project
-      await this.keepTake(session, samples)
+      await this.keepTake({ ...session, latency: session.latency + late }, samples)
       if (this.project !== before) recovered++
     }
     if (recovered) this.set({ recovered })
