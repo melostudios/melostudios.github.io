@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
+import { Beta } from './Beta'
 import { formatDate } from './format'
 import { Icon } from './icons'
 import { Mark, trackColor, withColor, type Appearance, type Theme } from './look'
@@ -94,7 +95,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
     <button className={className} disabled={busy} onClick={() => run(async () => setRefused(!(await studio.chooseFolder()) && !folder))}>{label}</button>
   )
   const note = (
-    <p className="note" role="status">
+    <p className="where" role="status">
       {folder ? t('Saved in “{folder}”.', { folder })
         : !studio.folderSupported ? t('Saved in this browser. Export a .melo file to keep a copy.')
           : folderNeedsPermission ? ''
@@ -109,7 +110,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   return (
     <div className="home">
       <header className="home-bar"><div>
-        <span className="brand"><Mark look="minimal" />Melo Studios</span>
+        <div className="brand"><Mark look="minimal" />Melo Studios<Beta /></div>
         <nav aria-label={t('Settings')}>
           <a className="wide-only" href={REPO}>{t('Source code')}</a>
           <LanguageSwitch />

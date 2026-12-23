@@ -85,6 +85,11 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .menu { position: relative; }
 .menu > .icon-button .icon { stroke-width: 3; }
 .menu-panel { position: absolute; top: 44px; right: 0; z-index: 20; width: 280px; padding: 8px; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow), 0 0 0 1px var(--line-strong); }
+.beta { position: relative; flex: none; padding-top: 1px; color: var(--quiet); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+.beta::after { content: ''; position: absolute; inset: -12px -8px; }
+.beta:hover { color: var(--ink); }
+.beta-panel { position: fixed; inset: auto; width: 280px; margin: 0; padding: 16px; border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line-strong); font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 1.45; }
+.beta-panel a { display: inline-block; margin-top: 10px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .menu-panel .item { width: 100%; display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 10px; }
 .menu-panel .item:hover:not(:disabled) { background: var(--raised); }
 .menu-panel hr { border: 0; border-top: 1px solid var(--line-strong); margin: 8px 4px; }

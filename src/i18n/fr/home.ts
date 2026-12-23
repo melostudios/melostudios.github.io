@@ -31,6 +31,10 @@ export default {
   'About': 'À propos',
   'Source code': 'Code source',
   'Report a problem': 'Signaler un problème',
+  'Beta': 'Bêta',
+  'About this version': 'À propos de cette version',
+  'This is a beta version: some things may not work yet. Keep a copy of the songs that matter to you.':
+    'C’est une version bêta : des défauts sont possibles. Garde une copie des morceaux qui comptent pour toi.',
   'Design preview': 'Aperçu du design',
   'Licenses': 'Licences',
   'Melo Studios contributors': 'Les contributeurs de Melo Studios',
