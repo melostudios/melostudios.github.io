@@ -99,8 +99,9 @@ export class FolderStore implements ProjectStore {
     return this.alone(async () => {
       const place = await this.placeFor(project)
       if (Date.now() - (this.backedUp.get(project.id) ?? 0) > BACKUP_EVERY_MS) await this.backUp(project.id, place)
+      const before = place.file
       await this.writeProject(place, toStored(project))
-      await this.writeSummary(place.folder, project).catch(() => {}) // The project is saved: that is what matters.
+      await this.writeSummary(place.folder, project, before).catch(() => {}) // The project is saved: that is what matters.
     })
   }
 
@@ -143,9 +144,9 @@ export class FolderStore implements ProjectStore {
     })
   }
 
-  private async writeSummary(folder: FileSystemDirectoryHandle, project: Project) {
+  private async writeSummary(folder: FileSystemDirectoryHandle, project: Project, previousFile = '') {
     const text = summarize(project)
-    const ours = await summaries(folder)
+    const ours = await summaries(folder, previousFile)
     for (const ending of SUMMARIES) {
       const name = folder.name + ending
       const known = ours.get(name)
@@ -199,7 +200,7 @@ export class FolderStore implements ProjectStore {
         await optional(backup.removeEntry(BACKUP_FILE))
         await removeIfEmpty(folder, backup)
       }
-      for (const name of (await summaries(folder)).keys()) await optional(folder.removeEntry(name))
+      for (const name of (await summaries(folder, place.file)).keys()) await optional(folder.removeEntry(name))
       await optional(folder.removeEntry(place.file))
       this.places.delete(id)
       await removeIfEmpty(this.root, folder)
@@ -242,17 +243,17 @@ export class FolderStore implements ProjectStore {
       const follows = [old.name, base].some((n) => n === fileSafe(place.followed ?? place.name) || n === 'Untitled')
       if (!follows || old.name.toLowerCase() === wanted.toLowerCase() || base.toLowerCase() === wanted.toLowerCase()) return
 
-      const written = await summaries(old)
+      const written = await summaries(old, place.file)
       const folder = await this.newFolder(wanted, project.id)
       try {
         await copyFolder(old, folder, (path) => path === place.file || written.has(path))
         const next: Place = { ...place, folder, file: '', followed: project.name }
-        await this.writeProject(next, project)
+        await this.writeProject(next, toStored(project))
         await folder.removeEntry(UNFINISHED)
         this.places.set(project.id, next)
       } catch (e) {
         // Everything in the new folder is a copy we have just made.
-        await this.root.removeEntry(folder.name, { recursive: true }).catch(() => {})
+        await removeSoon(this.root, folder.name)
         this.places.set(project.id, place)
         throw e
       }
@@ -306,7 +307,7 @@ export class FolderStore implements ProjectStore {
     const folder = await this.newFolder(fileSafe(project.name), project.id)
     const place: Place = { folder, file: '', name: project.name, modified: 0, damaged: false }
     // Written first, so that the folder is recognised even if we are interrupted right after.
-    await this.writeProject(place, project)
+    await this.writeProject(place, toStored(project))
     await folder.removeEntry(UNFINISHED)
     this.places.set(project.id, place)
     return place
@@ -346,6 +347,15 @@ export class FolderStore implements ProjectStore {
   }
 }
 
+/** Removes a folder we have just written to. A file can stay locked for a moment after a failed writing. */
+async function removeSoon(parent: FileSystemDirectoryHandle, name: string) {
+  for (const wait of [0, 50, 200, 800]) {
+    await new Promise((done) => setTimeout(done, wait))
+    const removed = await parent.removeEntry(name, { recursive: true }).then(() => true, (e) => e?.name === 'NotFoundError')
+    if (removed) return
+  }
+}
+
 /** The project file of a folder. `data` is missing if the file is there but damaged. */
 async function findProjectFile(folder: FileSystemDirectoryHandle) {
   if (await optional(folder.getFileHandle(UNFINISHED))) return null
@@ -371,11 +381,15 @@ async function readProject(folder: FileSystemDirectoryHandle, file: string) {
   return isIdentifier(data?.id) ? data : undefined
 }
 
-/** The summaries we wrote in a folder and that nobody has changed, by name. */
-async function summaries(folder: FileSystemDirectoryHandle): Promise<Map<string, string>> {
+/**
+ * The summaries we wrote for a project and that nobody has changed, by name. A copy made by the
+ * artist under another name is theirs.
+ */
+async function summaries(folder: FileSystemDirectoryHandle, projectFile: string): Promise<Map<string, string>> {
   const found = new Map<string, string>()
-  for (const name of await names(folder)) {
-    const text = name.endsWith('.md') ? await readText(folder, name) : undefined
+  const bases = new Set([folder.name, projectFile.replace(/\.[^.]*$/, '') || folder.name])
+  for (const name of [...bases].flatMap((base) => SUMMARIES.map((ending) => base + ending))) {
+    const text = await readText(folder, name)
     if (text !== undefined && isOurSummary(text)) found.set(name, text)
   }
   return found

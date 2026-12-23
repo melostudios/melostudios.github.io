@@ -168,6 +168,7 @@ try {
     await s.flush()
     const folder = await music.getDirectoryHandle('Notes')
     const first = await read(folder, 'Notes.md')
+    await put(folder, 'Copy for a friend.md', first)
     await put(folder, 'Notes.md', first + 'Call the drummer!') // Now it belongs to the artist.
     s.edit((p) => ({ ...p, tempo: 93 }))
     await s.flush()
@@ -188,7 +189,7 @@ try {
   })
   console.log(JSON.stringify(pages, null, 1))
   check(pages.first.includes('Voice') && pages.theirs.includes('Call the drummer!') && !pages.theirs.includes('93') && pages.ours.includes('93 BPM'), 'each project has a summary, which never replaces a page of the artist')
-  check(pages.exported.join() === 'music/Notes/exports/Notes.mp3,music/Notes/exports/Notes 2.mp3' && pages.left.join() === 'Notes/Notes.md,Notes/exports/Notes 2.mp3,Notes/exports/Notes.mp3', 'exports are kept with their project, and never overwritten')
+  check(pages.exported.join() === 'music/Notes/exports/Notes.mp3,music/Notes/exports/Notes 2.mp3' && pages.left.join() === 'Notes/Copy for a friend.md,Notes/Notes.md,Notes/exports/Notes 2.mp3,Notes/exports/Notes.mp3', 'exports are kept with their project, and never overwritten')
 
   const damaged = await page.evaluate(async (id) => {
     const s = window.studio
