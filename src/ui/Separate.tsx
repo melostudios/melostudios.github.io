@@ -1,0 +1,51 @@
+import { t } from '../i18n'
+import type { NamePart } from '../studio/edit'
+import { isPattern, type Track } from '../studio/model'
+import { useSession } from './session'
+
+const nameOf: NamePart = (name, part) => (part === 'voice' ? t('{name} (voice)', { name }) : t('{name} (instruments)', { name }))
+
+/** Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
+export function SeparateButton({ track }: { track: Track }) {
+  const { studio, state, attempt, notify, select } = useSession()
+  const takes = new Set(track.takes.map((k) => k.assetId))
+  const whole = (assetId: string) => {
+    const asset = state.project.assets[assetId]
+    return !asset.stem && !isPattern(asset) && !takes.has(assetId)
+  }
+  if (!track.clips.some((c) => whole(c.assetId))) return null
+  return (
+    <button
+      className="button small" disabled={state.separation !== null || state.recordingTrackId !== null}
+      title={t('Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere.')}
+      onClick={() => attempt(async () => {
+        const made = await studio.separateVoice(track.id, nameOf)
+        if (!made) return
+        select(made.voice)
+        notify(t('The voice and the instruments are on two new tracks. The original is muted.'))
+      })}
+    >
+      {t('Separate voice')}
+    </button>
+  )
+}
+
+/** Separating takes a while: shows where it is, whatever is on screen. */
+export function SeparationStatus() {
+  const { studio, state } = useSession()
+  const { separation, project } = state
+  if (!separation) return null
+  const { step, progress, trackId } = separation
+  const name = project.tracks.find((k) => k.id === trackId)?.name
+  const label = state.recordingTrackId ? t('Paused while you record')
+    : step === 'loading' ? t('Getting the separation tool, only the first time')
+    : name === undefined ? t('Separating the voice')
+    : t('Separating the voice of “{name}”', { name })
+  return (
+    <div className="work" role="status" aria-live="off">
+      <span>{label}</span>
+      <progress aria-label={label} value={progress} max={1} />
+      <button className="button small" onClick={() => studio.cancelSeparation()}>{t('Cancel')}</button>
+    </div>
+  )
+}
