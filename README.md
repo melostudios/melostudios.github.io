@@ -44,7 +44,7 @@ Saving straight into a folder of your computer works in Chrome and Edge only, be
 
 While you record, takes are written about once per second, so a crash costs a second at most.
 
-In Chrome and Edge, you can install the studio as an app from the address bar.
+In Chrome and Edge, you can install the studio as an app from the address bar. After the first visit, it also opens without a network.
 
 ## About
 
