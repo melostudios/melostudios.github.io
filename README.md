@@ -57,7 +57,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 
 ### Make it yours
 
-- **French or English**, day or night, four looks and four icon sets. Tell us which ones you prefer.
+- **French or English**, day or night, and a color and an icon for each track.
 
 What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try the design preview](https://melostudios.github.io/mockup/).
 

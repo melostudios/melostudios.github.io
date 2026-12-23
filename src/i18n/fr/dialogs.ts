@@ -99,7 +99,6 @@ export default {
   'Show the arrangement': 'Afficher l’arrangement',
   'Show the mixer': 'Afficher le mix',
   'Show the stage': 'Afficher la scène',
-  'Look: {name}': 'Style : {name}',
   'Voice style: {name}': 'Style de voix : {name}',
   'Unsolo {name}': 'Retirer le solo de {name}',
   'Unmute {name}': 'Remettre le son de {name}',

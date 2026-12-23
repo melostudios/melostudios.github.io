@@ -8,7 +8,7 @@ import { Field, Segments, Switch } from './controls'
 import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { PublishingConditions, TrackCredits } from './Library'
-import { LOOKS, trackColor, withColor, type LookName } from './look'
+import { TRACK_COLORS, trackColor, withColor } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
 import { explain, saveFile, useFrame, useSession } from './session'
 
@@ -268,7 +268,7 @@ export function AddDialog({ onClose }: { onClose: () => void }) {
       <div className="choices">
         {choices.map(([icon, name, hint, run], i) => (
           <button key={name} style={withColor(trackColor(appearance, i))} onClick={() => { onClose(); run() }}>
-            <span className="choice-icon"><TrackIcon name={icon} style={appearance.icons} /></span>
+            <span className="choice-icon"><TrackIcon name={icon} /></span>
             <span><b>{name}</b><span className="quiet">{hint}</span></span>
           </button>
         ))}
@@ -320,7 +320,7 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
   const { studio, track, appearance } = useSession()
   if (!track) return null
   const set = (change: { name?: string; icon?: string; color?: number }) => studio.edit((p) => edit.updateTrack(p, track.id, change))
-  const colors = LOOKS[appearance.look][appearance.theme]
+  const colors = TRACK_COLORS[appearance.theme]
   const current = trackIcon(track)
   return (
     <Dialog title={t('Track')} onClose={onClose}>
@@ -339,7 +339,7 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
       <div className="icon-grid" role="group" aria-label={t('Icon')} style={withColor(trackColor(appearance, track.color))}>
         {(Object.keys(TRACK_ICONS) as TrackIconName[]).map((icon) => (
           <button key={icon} aria-pressed={current === icon} onClick={() => set({ icon })}>
-            <TrackIcon name={icon} style={appearance.icons} />{t(TRACK_ICONS[icon].label)}
+            <TrackIcon name={icon} />{t(TRACK_ICONS[icon].label)}
           </button>
         ))}
       </div>
@@ -390,8 +390,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: t('Show the arrangement'), shortcut: '1', run: () => setView('arrange') },
       { name: t('Show the mixer'), shortcut: '2', run: () => setView('mix') },
       { name: t('Show the stage'), shortcut: '3', run: () => setView('stage') },
-      { name: t('Day or night'), run: () => setAppearance({ ...appearance, mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
-      ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: t('Look: {name}', { name: LOOKS[look].label }), run: () => setAppearance({ ...appearance, look }) })),
+      { name: t('Day or night'), run: () => setAppearance({ mode: appearance.theme === 'dark' ? 'light' : 'dark' }) },
       ...(track ? STYLES.map((s) => ({ name: t('Voice style: {name}', { name: t(s.name) }), run: () => session.setStyle(track.id, s) })) : []),
       ...state.project.tracks.flatMap((track) => [
         { name: track.solo ? t('Unsolo {name}', { name: track.name }) : t('Solo {name}', { name: track.name }), run: () => studio.edit((p) => edit.updateTrack(p, track.id, { solo: !track.solo })) },
