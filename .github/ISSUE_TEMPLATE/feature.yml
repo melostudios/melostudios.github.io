@@ -1,0 +1,24 @@
+name: Feature idea
+description: Something you would like to do with your music
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: The [roadmap](https://github.com/melostudios/melostudios.github.io/blob/main/docs/ROADMAP.md) may already have it.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do, musically?
+      description: Describe the need before the solution.
+      placeholder: I sing the chorus twice and would like to...
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea, if you have one
+      description: In your own words or drawings. Please do not paste pictures, sounds or presets of another product.
