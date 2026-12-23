@@ -3,11 +3,14 @@ import type { Asset, Project } from './model'
 /** Everything stays on the device, in the browser's own database. */
 const NAME = 'melo-studios'
 const VERSION = 2
+const UNUSED_MS = 14 * 24 * 60 * 60 * 1000
 
 export interface ProjectSummary {
   id: string
   name: string
   modified: number
+  /** Its file cannot be read. Opening it brings back the previous version, if there is one. */
+  damaged?: boolean
 }
 
 /** Where projects live: the browser's database, or a folder of the computer (`folder.ts`). */
@@ -20,6 +23,8 @@ export interface ProjectStore {
   loadAudio(projectId: string, assetId: string): Promise<Blob | undefined>
   /** Deletes audio that no clip or take uses any more. Only safe when a project has just been opened. */
   pruneAudio(projectId: string, used: Set<string>): Promise<void>
+  /** Renames the place of a project after it, where that means something. */
+  followName?(project: Project): Promise<void>
 }
 
 /** A take being recorded. It outlives a crash until it has safely joined its project. */
@@ -105,7 +110,8 @@ export class Storage implements ProjectStore {
   }
 
   deleteProject(id: string): Promise<void> {
-    return this.run(['projects', 'audio'], 'readwrite', (tx) => {
+    return this.run(['projects', 'audio', 'settings'], 'readwrite', (tx) => {
+      tx.objectStore('settings').delete(`unused:${id}`)
       tx.objectStore('projects').delete(id)
       tx.objectStore('audio').delete(range(id))
     })
@@ -119,12 +125,23 @@ export class Storage implements ProjectStore {
     return this.run(['audio'], 'readonly', (tx) => wait(tx.objectStore('audio').get([projectId, assetId])))
   }
 
-  async pruneAudio(projectId: string, used: Set<string>): Promise<void> {
-    await this.run(['audio'], 'readwrite', async (tx) => {
+  /** Audio is only deleted after days without use, so that a mistake of ours can still be undone. */
+  async pruneAudio(projectId: string, used: Set<string>, now = Date.now()): Promise<void> {
+    await this.run(['audio', 'settings'], 'readwrite', async (tx) => {
       const store = tx.objectStore('audio')
+      const settings = tx.objectStore('settings')
+      const setting = `unused:${projectId}`
+      const before = ((await wait(settings.get(setting))) ?? {}) as Record<string, number>
+      const unused: Record<string, number> = {}
       for (const key of await wait(store.getAllKeys(range(projectId)))) {
-        if (!used.has((key as string[])[1])) store.delete(key)
+        const id = (key as string[])[1]
+        if (used.has(id)) continue
+        const since = before[id] ?? now
+        if (now - since > UNUSED_MS) store.delete(key)
+        else unused[id] = since
       }
+      if (Object.keys(unused).length) settings.put(unused, setting)
+      else settings.delete(setting)
     })
   }
 

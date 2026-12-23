@@ -112,8 +112,9 @@ describe('history', () => {
 describe('project files', () => {
   it('survives a round trip, dropping unused audio', async () => {
     const p = edit.addAsset(song(), { ...asset, id: 'unused' })
-    const file = await packProject(p, async (id) => new Blob([`sound of ${id}`]))
+    const { file, missing } = await packProject(p, async (id) => new Blob([`sound of ${id}`]))
     const { project, audio } = await unpackProject(file)
+    expect(missing).toEqual([])
     expect(project.id).not.toBe(p.id)
     expect(project.tracks).toEqual(p.tracks)
     expect(Object.keys(project.assets)).toEqual(['a'])

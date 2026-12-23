@@ -24,6 +24,8 @@ export type InputChannel = number | null
 export class Microphone {
   /** Called when the device is unplugged. */
   onLost: () => void = () => {}
+  /** Called once per recording, when the device was overloaded: the sound is damaged for good. */
+  onClipped: () => void = () => {}
   /** Frames of delay the browser has added since the device was opened. The latency grows with it. */
   slipped = 0
   private pending: Pending | null = null
@@ -59,7 +61,8 @@ export class Microphone {
       } else if (data.type === 'chunk') {
         this.pending?.chunks.push(data.chunk)
         this.pending?.onChunk?.(data.chunk)
-      } else if (data.type === 'done') this.finish(data.missing)
+      } else if (data.type === 'clipped') this.onClipped()
+      else if (data.type === 'done') this.finish(data.missing)
     }
   }
 
@@ -84,8 +87,7 @@ export class Microphone {
       source.channelCount = 1
       source.channelCountMode = 'explicit'
       const recorder = new AudioWorkletNode(ctx, 'melo-recorder', {
-        channelCount: 1,
-        channelCountMode: 'explicit',
+        numberOfInputs: 2,
         outputChannelCount: [1],
       })
       // The recorder outputs silence; it is connected only so that it keeps running.
@@ -107,8 +109,13 @@ export class Microphone {
     this.input.connect(this.splitter)
     this.splitter.disconnect()
     this.meters.forEach((meter, i) => this.splitter.connect(meter, i))
-    if (channel === null) this.input.connect(this.source)
-    else this.splitter.connect(this.source, channel)
+    if (channel === null) {
+      this.input.connect(this.source)
+      this.input.connect(this.recorder, 0, 1)
+    } else {
+      this.splitter.connect(this.source, channel)
+      this.splitter.connect(this.recorder, channel, 1)
+    }
   }
 
   /** Current peak of one channel of the device, whether or not it is the one recorded. */
