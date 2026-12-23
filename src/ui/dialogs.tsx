@@ -244,12 +244,23 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
 export function TrackDialog({ onClose }: { onClose: () => void }) {
   const { studio, track, appearance } = useSession()
   if (!track) return null
-  const set = (change: { icon?: string; color?: number }) => studio.edit((p) => edit.updateTrack(p, track.id, change))
+  const set = (change: { name?: string; icon?: string; color?: number }) => studio.edit((p) => edit.updateTrack(p, track.id, change))
   const colors = LOOKS[appearance.look][appearance.theme]
   const current = trackIcon(track)
   return (
-    <Dialog title="Icon and color" onClose={onClose}>
-      <h2>{track.name}</h2>
+    <Dialog title="Track" onClose={onClose}>
+      <h2>Track</h2>
+      <Field label="Name">
+        <input
+          key={track.name} defaultValue={track.name} maxLength={200} spellCheck={false}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+          onBlur={(e) => {
+            const name = e.target.value.trim()
+            if (!name) e.target.value = track.name
+            else if (name !== track.name) set({ name })
+          }}
+        />
+      </Field>
       <div className="icon-grid" role="group" aria-label="Icon" style={withColor(trackColor(appearance, track.color))}>
         {(Object.keys(TRACK_ICONS) as TrackIconName[]).map((icon) => (
           <button key={icon} aria-pressed={current === icon} onClick={() => set({ icon })}>
@@ -290,6 +301,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Duplicate clip', shortcut: '⌘D', run: session.duplicateClips },
       { name: 'Delete clip', shortcut: '⌫', run: session.removeClips },
       { name: 'Add track', run: session.addTrack },
+      ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
       { name: 'Microphone and timing', run: () => setDialog('microphone') },

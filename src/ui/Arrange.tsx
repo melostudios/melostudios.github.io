@@ -193,12 +193,12 @@ export function Arrange() {
 }
 
 function TrackHeader({ track }: { track: Track }) {
-  const { studio, select, setDialog, appearance } = useSession()
+  const { studio, select, setDialog, appearance, track: selected } = useSession()
   const [renaming, setRenaming] = useState(false)
   return (
     <div className="track-header">
       <button
-        className="track-icon" aria-label={`Icon and color of ${track.name}`} title="Change the icon and color"
+        className="track-icon" aria-label={`Name, icon and color of ${track.name}`} title="Change the name, icon and color"
         onClick={() => { select(track.id); setDialog('track') }}
       >
         <TrackIcon name={trackIcon(track)} style={appearance.icons} />
@@ -219,8 +219,9 @@ function TrackHeader({ track }: { track: Track }) {
         />
       ) : (
         <button
-          className="track-name" title="Double-click to rename"
-          onClick={() => select(track.id)} onDoubleClick={() => setRenaming(true)}
+          className="track-name" title={selected?.id === track.id ? 'Rename' : 'Double-click to rename'}
+          // Once the track is selected, a click or Enter on its name renames it.
+          onClick={() => { if (selected?.id === track.id) setRenaming(true); else select(track.id) }}
         >
           {track.name}
         </button>

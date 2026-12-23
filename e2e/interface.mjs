@@ -117,7 +117,7 @@ try {
     await page.waitForFunction((n) => window.saved.length > n && !document.querySelector('dialog'), { timeout: 60000 }, before)
   }
   // The buttons of a track show once it is selected.
-  const pick = async (index) => (await page.$$('.track-header .track-name'))[index].click()
+  const pick = async (index) => (await page.$$('.track-header .track-icon + .track-name'))[index].click()
   await pick(0)
   await click('Solo Voice')
   await wav()
@@ -140,12 +140,21 @@ try {
   })
   check(Math.abs(lagMs) < 10, `the take lines up with the song (${lagMs.toFixed(2)} ms)`)
 
-  await click('Icon and color of Song')
+  await click('Name, icon and color of Song')
   await click('Guitar')
   await click('Color 3')
   await shot('track')
   await click('Done')
   await pick(0)
+  await page.keyboard.press('Enter') // The name has the focus and its track is selected.
+  await page.waitForSelector('input[aria-label="Track name"]')
+  await page.keyboard.type('Lead')
+  await page.keyboard.press('Enter')
+  check((await text('.row .track-name')) === 'Lead', 'a track can be renamed from the keyboard')
+  await page.keyboard.down('Control')
+  await page.keyboard.press('z')
+  await page.keyboard.up('Control')
+  await page.waitForFunction(() => document.querySelector('.row .track-name').textContent === 'Voice')
   await click('Dream')
   await page.waitForFunction(() => document.querySelector('.styles [aria-pressed=true]')?.textContent === 'Dream')
   await click('Adjust')

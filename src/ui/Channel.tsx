@@ -18,7 +18,7 @@ type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Ef
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, clipIds, takesId, showTakes, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
+  const { studio, state, track, appearance, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [adjusting, setAdjusting] = useState(false)
   const [page, setPage] = useState<Page>('tone')
   if (!track) return null
@@ -53,7 +53,11 @@ export function Channel() {
   return (
     <section id="channel" aria-label="Selected track" className={adjusting ? 'open' : ''} style={withColor(trackColor(appearance, track.color))}>
       <div className="channel-row">
-        <h2><TrackIcon name={trackIcon(track)} style={appearance.icons} /><span className="track-name">{track.name}</span></h2>
+        <h2>
+          <button className="track-title" title="Change the name, icon and color" onClick={() => setDialog('track')}>
+            <TrackIcon name={trackIcon(track)} style={appearance.icons} /><span className="track-name">{track.name}</span>
+          </button>
+        </h2>
         {clipIds.length ? (
           <div className="buttons">
             <button className="button small" onClick={splitClips} title="Split at the playhead (T)">Split</button>
