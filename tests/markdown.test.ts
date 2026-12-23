@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as edit from '../src/studio/edit'
 import { newProject, newTrack } from '../src/studio/model'
-import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings } from '../src/studio/notes'
+import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings } from '../src/studio/markdown'
 import { deviceName } from '../src/studio/studio'
 
 describe('settings file', () => {

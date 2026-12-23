@@ -27,6 +27,7 @@ export default {
   'Unknown track.': 'Piste introuvable.',
   'Unknown clip.': 'Clip introuvable.',
   'Unknown audio.': 'Audio introuvable.',
+  'Unknown beat.': 'Rythme introuvable.',
   'Unknown take.': 'Prise introuvable.',
   'This clip is too short.': 'Ce clip est trop court.',
   'A project can hold {n} tracks at most.': 'Un projet peut contenir {n} pistes au maximum.',
@@ -64,6 +65,13 @@ export default {
   'This project was made with a newer version of Melo Studios.': 'Ce projet vient d’une version plus récente de Melo Studios.',
   'This is not a Melo Studios project.': 'Ce n’est pas un projet Melo Studios.',
   'This is not a Melo Studios project, or it is damaged.': 'Ce n’est pas un projet Melo Studios, ou il est abîmé.',
+  'This project is too large for a single file (4 GB). Choose a folder on your computer to keep it there.':
+    'Ce projet est trop gros pour un seul fichier (4 Go). Choisis un dossier sur ton ordinateur pour l’y garder.',
+  'Too large.': 'Trop gros.',
+  'Not a ZIP file.': 'Ce n’est pas un fichier ZIP.',
+  'This file is damaged.': 'Ce fichier est abîmé.',
+  'This file is incomplete.': 'Ce fichier est incomplet.',
+  'This file uses a compression we cannot read.': 'Ce fichier utilise une compression que nous ne savons pas lire.',
   'The project file is damaged.': 'Le fichier du projet est abîmé.',
   'The project file is damaged: {detail}.': 'Le fichier du projet est abîmé ({detail}).',
   'Some audio is missing on this device: {names}.': 'Des sons manquent sur cet appareil : {names}.',
@@ -76,6 +84,8 @@ export default {
   'The recordings of this project are in the folder next to it. Choose the folder that contains your projects, then open it from the list.':
     'Les prises de ce projet sont dans le dossier à côté de lui. Choisis le dossier qui contient tes projets, puis ouvre-le depuis la liste.',
   'This project is no longer in the folder.': 'Ce projet n’est plus dans le dossier.',
+  'This project is still in the browser. Close it in the other tabs, then choose the folder again.':
+    'Ce projet est encore dans le navigateur. Ferme-le dans les autres onglets, puis choisis à nouveau le dossier.',
   'The file "{file}" is damaged. Its recordings are still in "{folder}".': 'Le fichier « {file} » est abîmé. Ses prises sont toujours dans « {folder} ».',
   'This project cannot be read. Delete the folder "{folder}" yourself if you no longer need its recordings.':
     'Ce projet est illisible. Supprime toi-même le dossier « {folder} » si tu n’as plus besoin de ses prises.',

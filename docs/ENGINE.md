@@ -100,6 +100,7 @@ My song/
   audio/Lead voice 1b4e28ba-….wav          the recordings, as they were
   exports/My song.mp3                      finished mixes
   backup/previous.json                     an earlier version of the project
+  backup/Before a deletion ….json          versions that held more recordings
 ```
 
 Everything is an open format, works without a network, and can be copied, synchronised or backed up like any folder.
@@ -111,7 +112,8 @@ Everything is an open format, works without a network, and can be copied, synchr
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
 - `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat. An older page then refuses the project instead of losing the beat. Do the same for anything new that would be missed.
-- `backup` holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
+- Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
+- `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
 - Changes are saved by themselves, about half a second after each edit.
 - A project folder copied by hand becomes a separate project.
@@ -137,7 +139,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
 | `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
-| `notes.ts` | The Markdown files of the folder: settings, and project summaries |
+| `markdown.ts` | The Markdown files of the folder: settings, and project summaries |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |
 | `presets.ts` | Voice presets |
