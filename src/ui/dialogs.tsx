@@ -52,7 +52,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       notify(`Exported ${file.name}`)
       onClose()
     } catch (e) {
-      setError((e as Error).message)
+      setError(explain(e))
       setWorking(false)
     }
   }

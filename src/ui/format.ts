@@ -1,3 +1,5 @@
+import { locale } from '../i18n'
+
 /** Conversions between what the engine stores (seconds, linear gain) and what people read. */
 
 const APPLE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
@@ -43,5 +45,5 @@ export function formatBar(seconds: number, tempo: number, beatsPerBar: number): 
 }
 
 export function formatDate(time: number): string {
-  return new Date(time).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 }

@@ -3,6 +3,7 @@ import { packProject, unpackProject } from '../src/studio/archive'
 import { conditions, creditsFile, creditsOf, creditsText, licenseIn, parseCredit, webAddress, type Credit, type License } from '../src/studio/credit'
 import * as edit from '../src/studio/edit'
 import { isAudible, newProject, newTrack, parseProject, toStored } from '../src/studio/model'
+import { setLanguage, translateMessage } from '../src/i18n'
 import { parseSites } from '../src/ui/Library'
 
 const music = (license: License, title: string = license): Credit => ({ title, author: 'Ana', license, version: license === 'other' ? '' : '4.0', url: 'https://example.com/a' })
@@ -85,6 +86,14 @@ describe('conditions to publish', () => {
   it('pass the license on when it must be', () => {
     expect(told('by-sa', 'by')).toMatch(/Publish your song under CC BY-SA too/)
     expect(told('by-nc-sa', 'by-nc')).toMatch(/Publish your song under CC BY-NC-SA too/)
+  })
+  it('are all told in French', () => {
+    const cases: License[][] = [['by-nd'], ['other'], ['by-sa', 'by-nc'], ['by-nc-sa'], ['by']]
+    const english = cases.flatMap((l) => conditions(l.map((x) => music(x))))
+    setLanguage('fr')
+    for (const c of english) expect(translateMessage(c), c).not.toBe(c)
+    expect(translateMessage(conditions([music('by', 'Rain')])[0])).toBe('Cite les auteurs là où tu publies\u00a0: “Rain”.')
+    setLanguage('en')
   })
   it('come with a text ready to paste', async () => {
     expect(creditsText([music('by', 'Rain')])).toBe('“Rain” by Ana, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), https://example.com/a. Changes were made.')

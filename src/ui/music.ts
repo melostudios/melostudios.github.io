@@ -1,3 +1,4 @@
+import { mark } from '../i18n'
 import type { Credit } from '../studio/credit'
 
 /** Music served with the studio. Sources and licenses are in `public/music/README.md`. */
@@ -8,7 +9,7 @@ const beat = (file: string, title: string, length: string): Piece => ({
   credit: { title, author: 'Loyalty Freak Music', license: 'cc0', version: '1.0', url: 'https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON' },
 })
 const drums = (number: number): Piece => ({
-  file: `modular-drums-${number}`, about: 'Loop, 8 bars at 127 BPM',
+  file: `modular-drums-${number}`, about: mark('Loop, 8 bars at 127 BPM'),
   credit: { title: `Modular Drums ${number}`, author: 'Chris Beckstrom', license: 'by', version: '4.0', url: 'https://archive.org/details/beckstrom-modular-drum-loops-1' },
 })
 

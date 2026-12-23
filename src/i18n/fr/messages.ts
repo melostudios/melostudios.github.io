@@ -1,0 +1,86 @@
+/** What the engine and the browser may have to say. {reason} stands for another message. */
+export default {
+  // Microphone and sound output
+  'Microphone access was denied. Allow it in your browser settings.': 'L’accès au micro a été refusé. Autorise-le dans les réglages du navigateur.',
+  'No microphone found. Connect one, then try again.': 'Aucun micro trouvé. Branche-en un, puis réessaie.',
+  'Another application is using this microphone. Close it, then try again.': 'Une autre application utilise ce micro. Ferme-la, puis réessaie.',
+  'The microphone is only available on localhost or over HTTPS.': 'Le micro ne marche que sur localhost ou en HTTPS.',
+  'The microphone was disconnected.': 'Le micro a été débranché.',
+  'The microphone signal dropped out during this take.': 'Le signal du micro a sauté pendant cette prise.',
+  'This input does not exist on the device.': 'Cette entrée n’existe pas sur l’appareil.',
+  'Choose a microphone first.': 'Choisis d’abord un micro.',
+  'The sound output does not respond. Check that it is connected, or choose another one.': 'La sortie audio ne répond pas. Vérifie qu’elle est branchée, ou choisis-en une autre.',
+  'This browser always plays through the default output of the computer.': 'Ce navigateur passe toujours par la sortie par défaut de l’ordinateur.',
+  'The sound was interrupted by the computer.': 'L’ordinateur a coupé le son.',
+  'The take is kept up to that point.': 'La prise est gardée jusque-là.',
+
+  // Timing
+  'Calibrate first.': 'Mesure d’abord le retard.',
+  'Test signal not picked up clearly ({heard} of {sent}). Turn up the volume and move the headphones or speaker closer to the microphone.':
+    'Le micro entend mal le signal de test ({heard} sur {sent}). Monte le volume et rapproche le casque ou l’enceinte du micro.',
+  'No test signal detected. Check the volume and the microphone.': 'Signal de test introuvable. Vérifie le volume et le micro.',
+
+  // Recording and editing
+  'A recording is already in progress.': 'Un enregistrement est déjà en cours.',
+  'Stop the recording first.': 'Arrête d’abord l’enregistrement.',
+  'Wait until the project is open.': 'Attends que le projet soit ouvert.',
+  'Unknown track.': 'Piste introuvable.',
+  'Unknown clip.': 'Clip introuvable.',
+  'Unknown audio.': 'Audio introuvable.',
+  'Unknown take.': 'Prise introuvable.',
+  'This clip is too short.': 'Ce clip est trop court.',
+  'A project can hold {n} tracks at most.': 'Un projet peut contenir {n} pistes au maximum.',
+  'This change was ignored: it contains an invalid value.': 'Modification ignorée : elle contient une valeur non valide.',
+  'Pitch correction is not ready.': 'La correction de justesse n’est pas prête.',
+  'Pitch correction failed. {reason}': 'La correction de justesse a échoué. {reason}',
+
+  // Import and export
+  'A part of Melo Studios could not be loaded. Check your connection, or reload the page: there may be a new version.':
+    'Une partie de Melo Studios n’a pas pu se charger. Vérifie ta connexion, ou recharge la page : il y a peut-être une nouvelle version.',
+  'This browser cannot create {format} files. Try another format.': 'Ce navigateur ne sait pas créer de fichiers {format}. Essaie un autre format.',
+  'This browser cannot read this audio format.': 'Ce navigateur ne sait pas lire ce format audio.',
+  'This file contains no audio.': 'Ce fichier ne contient pas de son.',
+  'This file is too long.': 'Ce fichier est trop long.',
+  'This audio is too long for a WAV file.': 'Cet audio est trop long pour un fichier WAV.',
+  'This audio is missing.': 'Cet audio manque.',
+  'There is nothing to export yet.': 'Il n’y a encore rien à exporter.',
+  'This backup lacks audio that could not be read: {names}.': 'Il manque à cette copie des sons illisibles : {names}.',
+
+  // Saving
+  'There is no space left on this device to save the project.': 'Il n’y a plus de place sur cet appareil pour sauvegarder le projet.',
+  'There is no space left on this disk to save the project.': 'Il n’y a plus de place sur ce disque pour sauvegarder le projet.',
+  'There is little space left on this device: a long take may not be saved.': 'Il reste peu de place sur cet appareil : une longue prise risque de ne pas être sauvegardée.',
+  'This take cannot be saved as you go. Keep this page open: it is still in memory.': 'Cette prise ne peut pas être sauvegardée au fur et à mesure. Garde cette page ouverte : elle est encore en mémoire.',
+  'This take is already saved.': 'Cette prise est déjà sauvegardée.',
+  'Saving was interrupted.': 'La sauvegarde a été interrompue.',
+
+  // Projects
+  'Melo Studios was updated in another tab. Reload this page.': 'Melo Studios a été mis à jour dans un autre onglet. Recharge cette page.',
+  'This project is open in another tab.': 'Ce projet est ouvert dans un autre onglet.',
+  'This project is already open in another tab.': 'Ce projet est déjà ouvert dans un autre onglet.',
+  'Open another project before deleting this one.': 'Ouvre un autre projet avant de supprimer celui-ci.',
+  'The current project could not be saved. Export it before opening another one.': 'Le projet en cours n’a pas pu être sauvegardé. Exporte-le avant d’en ouvrir un autre.',
+  'This project no longer exists on this device.': 'Ce projet n’existe plus sur cet appareil.',
+  'This project was made with a newer version of Melo Studios.': 'Ce projet vient d’une version plus récente de Melo Studios.',
+  'This is not a Melo Studios project.': 'Ce n’est pas un projet Melo Studios.',
+  'This is not a Melo Studios project, or it is damaged.': 'Ce n’est pas un projet Melo Studios, ou il est abîmé.',
+  'The project file is damaged.': 'Le fichier du projet est abîmé.',
+  'The project file is damaged: {detail}.': 'Le fichier du projet est abîmé ({detail}).',
+  'Some audio is missing on this device: {names}.': 'Des sons manquent sur cet appareil : {names}.',
+  'Some audio cannot be read by this browser: {names}.': 'Ce navigateur ne sait pas lire certains sons : {names}.',
+  'The files are kept.': 'Les fichiers sont conservés.',
+
+  // Working folder
+  'The project folder cannot be found. Has it been moved, or its disk unplugged?': 'Le dossier du projet est introuvable. A-t-il été déplacé, ou son disque débranché ?',
+  'The browser no longer has access to the project folder.': 'Le navigateur n’a plus accès au dossier du projet.',
+  'The recordings of this project are in the folder next to it. Choose the folder that contains your projects, then open it from the list.':
+    'Les prises de ce projet sont dans le dossier à côté de lui. Choisis le dossier qui contient tes projets, puis ouvre-le depuis la liste.',
+  'This project is no longer in the folder.': 'Ce projet n’est plus dans le dossier.',
+  'The file "{file}" is damaged. Its recordings are still in "{folder}".': 'Le fichier « {file} » est abîmé. Ses prises sont toujours dans « {folder} ».',
+  'This project cannot be read. Delete the folder "{folder}" yourself if you no longer need its recordings.':
+    'Ce projet est illisible. Supprime toi-même le dossier « {folder} » si tu n’as plus besoin de ses prises.',
+  '"{name}" could not be copied.': '« {name} » n’a pas pu être copié.',
+  'Its audio could not be copied.': 'Ses sons n’ont pas pu être copiés.',
+  '"{name}" stays in the browser for now. {reason}': '« {name} » reste dans le navigateur pour l’instant. {reason}',
+  'The folder keeps its previous name. {reason}': 'Le dossier garde son ancien nom. {reason}',
+}
