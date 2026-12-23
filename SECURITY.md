@@ -6,6 +6,6 @@ Tell us what an attacker could do, and the steps to reproduce it. We are volunte
 
 ## What the studio does with your data
 
-- Projects, recordings and settings stay on your device: in the browser, or in the folder you choose.
+- Projects, recordings and settings stay on your device: in the folder you choose, or in the browser when it cannot open a folder.
 - The studio sends nothing to any server. A content security policy makes the browser block requests to other sites.
 - The microphone is used only while a project is open, after you allow it.

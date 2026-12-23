@@ -67,16 +67,13 @@ What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try
 | Safari and Firefox | Not tested yet. Some export formats may be missing. |
 | Phones and tablets | The layout adapts, but recording is not tested yet. |
 
-Saving straight into a folder of your computer works in Chrome and Edge only, because other browsers do not allow it. They use the browser storage and `.melo` files.
+The studio keeps your music in a folder of your computer. Only Chrome and Edge allow a website to do that.
 
 ## Where your work is saved
 
-**In Chrome and Edge, choose a working folder on the first screen.** Each project gets its own subfolder, named after it, with a `.melo` file and its recordings as ordinary audio files, and saves itself as you work. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file and its recordings as ordinary audio files, and saves itself as you work. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
-**Without a folder**, projects save themselves in the browser, on your device. Two things to know:
-
-- **Clearing the browser data erases these projects.** Use **Export**, then **Complete project**, to keep a `.melo` copy.
-- **They belong to the address of the site.** Move them to another computer or browser with a `.melo` file.
+**In Safari and Firefox**, projects stay in the browser, on your device, and clearing the browser data erases them. Use **Export**, then **Complete project**, to keep a `.melo` copy or to continue on another computer.
 
 While you record, takes are written about once per second, so a crash costs a second at most.
 
@@ -94,7 +91,7 @@ The goal of the first versions: let you record, import existing stems, mix and e
 
 ## Run it locally
 
-You need [Node.js](https://nodejs.org) 22 or later.
+You need [Node.js](https://nodejs.org) 22.12 or later.
 
 ```sh
 npm install

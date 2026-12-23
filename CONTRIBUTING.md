@@ -13,16 +13,17 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 ## Without coding
 
 - **Measure latency** on your own hardware and attach the report to an issue (see the README).
-- **Report a bug** with the device, browser, steps and expected result.
-- **Suggest a feature** by describing the musical need before the solution.
+- **[Report a bug](https://github.com/melostudios/melostudios.github.io/issues/new/choose)** with the device, browser, steps and expected result.
+- **Suggest a feature** by describing the musical need before the solution. The [roadmap](docs/ROADMAP.md) shows what is planned.
 - **Translate** the interface into your language: see [Languages](docs/DESIGN.md#languages).
 
 ## Writing code
 
 1. Pick an issue and say that you are taking it.
 2. Create a branch from `main`.
-3. Check that `npm test` and `npm run build` pass.
-4. Open a short pull request that covers a single topic.
+3. Read the guide of what you change: the [engine](docs/ENGINE.md) or the [design](docs/DESIGN.md).
+4. Check that `npm test` and `npm run build` pass.
+5. Open a short pull request that covers a single topic.
 
 Code, comments and commit messages are in English. The interface is translated: see [Languages](docs/DESIGN.md#languages).
 
@@ -32,6 +33,6 @@ Three principles guide our choices:
 - **Never lose a take.** Data safety comes before new features.
 - **Few dependencies.** A new library must be justified and have a compatible license.
 
-Any change to recording or playback must be checked with `npm run test:e2e` or measured on a real device.
+Any change to recording or playback must be checked with `npm run test:e2e` (Linux with PulseAudio and Chrome) or measured on a real device.
 
 By submitting a contribution, you agree that it is published under the [MPL 2.0 license](LICENSE).
