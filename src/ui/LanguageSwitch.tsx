@@ -1,15 +1,14 @@
-import { LANGUAGES, setLanguage, t, useLanguage, type Language } from '../i18n'
+import { LANGUAGES, setLanguage, useLanguage, type Language } from '../i18n'
 
-/** FRA or ENG: the language of the whole studio, and the one used to read lyrics written in another alphabet. */
-export function LanguageSwitch({ className = '' }: { className?: string }) {
-  const language = useLanguage()
+/** Shows the other language, and changes to it. This is also the language used to read lyrics written in another alphabet. */
+export function LanguageSwitch({ className = '', full }: { className?: string; full?: boolean }) {
+  const codes = Object.keys(LANGUAGES) as Language[]
+  const next = codes[(codes.indexOf(useLanguage()) + 1) % codes.length]
+  const { short, name, invite } = LANGUAGES[next]
+  // Written in the language it leads to, for those who cannot read the current one.
   return (
-    <div className={`segments languages ${className}`} role="group" aria-label={t('Language')}>
-      {(Object.keys(LANGUAGES) as Language[]).map((code) => (
-        <button key={code} lang={code} aria-label={LANGUAGES[code].name} title={LANGUAGES[code].name} aria-pressed={language === code} onClick={() => setLanguage(code)}>
-          {LANGUAGES[code].short}
-        </button>
-      ))}
-    </div>
+    <button className={`language ${className}`} lang={next} aria-label={invite} title={invite} onClick={() => setLanguage(next)}>
+      {full ? name : short}
+    </button>
   )
 }

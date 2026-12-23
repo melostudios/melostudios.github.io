@@ -125,14 +125,14 @@ it('writes on every track color in a color that can be read', () => {
 })
 
 describe('settings file', () => {
-  const night = { look: 'reel', theme: 'dark', icons: 'dots' } as const
-  const day = { look: 'minimal', theme: 'light', icons: 'solid' } as const
+  const night = { look: 'reel', mode: 'dark', icons: 'dots' } as const
+  const day = { look: 'minimal', mode: 'light', icons: 'solid' } as const
   it('writes the appearance in words, and reads it back', () => {
     expect(appearanceSettings(night)).toEqual({ 'Day or night': 'Night', Look: 'Reel', 'Track icons': 'Dots' })
     expect(readAppearance(appearanceSettings(night), day)).toEqual(night)
   })
   it('forgives what was typed by hand', () => {
-    expect(readAppearance({ 'Day or night': ' night ', Look: 'constructor', 'Track icons': '' }, day)).toEqual({ ...day, theme: 'dark' })
+    expect(readAppearance({ 'Day or night': ' night ', Look: 'constructor', 'Track icons': '' }, day)).toEqual({ ...day, mode: 'dark' })
     expect(readAppearance({}, day)).toBe(day)
   })
 })
