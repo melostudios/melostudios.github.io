@@ -20,7 +20,7 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 14 | Harmonies and doubling (character voices are planned) | Yes | Yes |
 | 15 | Saturation, chorus | Yes | Yes |
 | 16 | Automation of volume and effects | Planned | No |
-| 17 | Beat machine | Planned | Yes |
+| 17 | Beat machine | Yes | Yes |
 | 18 | Instruments and note editor | Planned | Yes |
 | 19 | Library of free loops | Planned | Yes |
 | 20 | MIDI keyboards and files | Planned | No |

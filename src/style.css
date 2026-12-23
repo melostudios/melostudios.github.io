@@ -103,6 +103,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .menu { position: relative; }
 .menu > .icon-button .icon { stroke-width: 3; }
 .menu-panel { position: absolute; top: 44px; right: 0; z-index: 20; width: 280px; padding: 8px; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow), 0 0 0 1px var(--line-strong); }
+.menu-panel.add { left: 0; right: auto; width: 200px; }
 .menu-panel .item { width: 100%; display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 10px; }
 .menu-panel .item:hover:not(:disabled) { background: var(--raised); }
 .menu-panel hr { border: 0; border-top: 1px solid var(--line-strong); margin: 8px 4px; }
@@ -220,6 +221,21 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .panel { display: flex; flex-direction: column; gap: 10px; padding: 0 18px; }
 .panel h3 { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 24px; font-size: 13px; font-weight: 500; }
 .equalizer { flex: 1 0 280px; }
+.panels.tall { height: 252px; }
+.beat { --gap: 3px; flex: 1 1 420px; min-width: 420px; gap: var(--gap); overflow-x: auto; }
+.beat-row { flex: 1; display: grid; grid-template-columns: 74px 64px repeat(var(--steps), minmax(13px, 1fr)); gap: var(--gap); align-items: stretch; }
+.drum { position: sticky; left: 0; z-index: 1; background: var(--panel); padding: 0 6px; border-radius: 6px; text-align: left; font-size: 13px; }
+.drum:hover { background: var(--raised); }
+.beat-row input { width: 54px; min-width: 0; align-self: center; }
+.step { min-width: 13px; border-radius: 5px; background: var(--raised); touch-action: pan-x; }
+.step:not(.on-beat) { background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
+.step.new-bar { background: color-mix(in srgb, var(--ink) 16%, var(--raised)); }
+.step:hover { box-shadow: inset 0 0 0 1px var(--quiet); }
+.step[aria-pressed='true'] { background: var(--c); }
+.step.soft { background: color-mix(in srgb, var(--c) 45%, var(--raised)); }
+.step.playing { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 70%, #0000); }
+.beat-settings { flex: none; gap: 8px; align-items: flex-start; }
+.beat-settings h3 { height: 20px; }
 .effect { flex: none; width: 124px; padding: 0 10px; }
 .effect h3 { justify-content: center; }
 .effect select { height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--raised); font-size: 12px; }

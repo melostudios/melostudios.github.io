@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage, useLanguage } from './i18n'
+import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
 import * as edit from './studio/edit'
-import { newTrack } from './studio/model'
+import { beatAsset, newTrack } from './studio/model'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, InputMeter, Segments } from './ui/controls'
+import { IconButton, InputMeter, Segments, usePopover } from './ui/controls'
 import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
@@ -14,6 +15,7 @@ import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
+import { GROOVES, withGroove } from './ui/presets'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -86,6 +88,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
+  const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
 
@@ -125,7 +128,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     }
 
     return {
-      studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes,
+      studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
       setDialog: (next) => (next === 'tempo' || next === 'export' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
@@ -145,7 +148,8 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         if (starting.current) return
         starting.current = true
         try {
-          const target = armedId ?? track?.id ?? createTrack('Voice')
+          const voice = track && !beatAsset(studio.project, track) ? track.id : undefined
+          const target = armedId ?? voice ?? createTrack('Voice')
           setArmed(target)
           select(target)
           if (!studio.state.microphone) await openMicrophone()
@@ -158,6 +162,15 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }
       }),
       addTrack: () => attempt(() => createTrack(studio.project.tracks.length ? `Track ${studio.project.tracks.length + 1}` : 'Voice')),
+      addBeat: unlessRecording(() => attempt(() => {
+        const perBar = studio.project.beatsPerBar * STEPS_PER_BEAT
+        const beats = studio.project.tracks.filter((t) => beatAsset(studio.project, t)).length
+        const added = { ...newTrack(beats ? `Beat ${beats + 1}` : 'Beat', studio.project.tracks.length), icon: 'drums' }
+        studio.edit((p) => edit.addBeat(p, added, withGroove(newBeat(perBar), GROOVES[0], perBar)))
+        select(added.id)
+        setView('arrange')
+        setAdjusting(true)
+      })),
       removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
       pickFiles: unlessRecording(() => picker.current!.click()),
       importFiles: unlessRecording((files) => attempt(async () => {
@@ -186,7 +199,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       undo: unlessRecording(() => studio.undo()),
       redo: unlessRecording(() => studio.redo()),
     }
-  }, [studio, state, project, appearance, view, selection, armed, takesId, importing, setAppearance, notify, goHome])
+  }, [studio, state, project, appearance, view, selection, armed, takesId, adjusting, importing, setAppearance, notify, goHome])
 
   useEffect(() => {
     if (state.recovered) notify('A take from an interrupted session was recovered.')
@@ -322,13 +335,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
 }
 
 function EmptyProject() {
-  const { record, pickFiles, appearance } = useSession()
+  const { record, pickFiles, addBeat, appearance } = useSession()
   return (
     <div className="empty">
-      <h1>Start with your voice, or with a song</h1>
+      <h1>Start with your voice, a song or a beat</h1>
       <div className="home-actions">
         <button className="button main" onClick={record}><TrackIcon name="voice" style={appearance.icons} />Record your voice</button>
         <button className="button" onClick={pickFiles}><TrackIcon name="audio" style={appearance.icons} />Import a song</button>
+        <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />Make a beat</button>
       </div>
       <p className="quiet">You can also drop audio files here.</p>
     </div>
@@ -375,19 +389,7 @@ function TopBar() {
 /** Everything that is not needed all the time. */
 function Menu() {
   const { state, appearance, setAppearance, setDialog, pickFiles } = useSession()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    addEventListener('pointerdown', outside)
-    addEventListener('keydown', escape)
-    return () => {
-      removeEventListener('pointerdown', outside)
-      removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const { open, setOpen, box } = usePopover()
   const item = (label: string, hint: string, run: () => void, disabled = false) => (
     <button className="item" disabled={disabled} onClick={() => { setOpen(false); run() }}>
       <span>{label}</span><span className="quiet">{hint}</span>
