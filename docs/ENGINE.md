@@ -105,7 +105,7 @@ My song/
 
 Everything is an open format, works without a network, and can be copied, synchronised or backed up like any folder.
 
-- **`Melo Studios.md`** holds lines such as `- Look: Wave`. `studio.saveSettings({ Look: 'Wave' })` changes them, and `state.settings` holds what was read. People can edit the file: check every value before using it. Lines we do not know are kept. Without a folder, settings stay in the browser. The microphone, its input and the output are remembered here by name, because identifiers change from one browser to the next: `openMicrophone()` without an argument finds them again.
+- **`Melo Studios.md`** holds lines such as `- Look: Wave`. `studio.saveSettings({ Look: 'Wave' })` changes them, and `state.settings` holds what was read. People can edit the file: check every value before using it. Lines we do not know are kept. Every setting is in the file, with its current value and a table of what can be written: `Studio.create({ settings })` takes the name, value and choices of those of the interface (`src/ui/preferences.ts`), and those missing from the file are added when the folder opens. The file has the last word over the browser, except for what the artist changed on the screen before the folder was open. Without a folder, settings stay in the browser. The microphone, its input and the output are remembered here by name, because identifiers change from one browser to the next: `openMicrophone()` without an argument finds them again.
 - **`My song.md`** is written at each save and never read. Once somebody changes it, it is theirs, and the summary goes to `My song - summary.md`.
 - **`exports`**: `studio.saveExport(file)` puts an export there without overwriting anything, and returns its path, or null without a folder.
 

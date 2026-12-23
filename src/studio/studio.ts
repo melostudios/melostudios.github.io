@@ -19,7 +19,7 @@ import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession 
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
 import { SCALES } from './tune'
-import type { Settings } from './markdown'
+import type { Setting, Settings } from './markdown'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
 import { listenForKey, toMono } from './listen'
@@ -97,6 +97,11 @@ const SETTINGS_KEY = 'melo:settings'
 const MICROPHONE = 'Microphone'
 const CHANNEL = 'Microphone input'
 const OUTPUT = 'Output'
+const AUDIO_SETTINGS: Setting[] = [
+  { name: MICROPHONE, value: 'Default', choices: 'Default, or the name of a microphone, as the studio shows it' },
+  { name: CHANNEL, value: 'All', choices: 'All, or the number of an input of the microphone named above, such as 2' },
+  { name: OUTPUT, value: 'Default', choices: 'Default, or the name of an output, as the studio shows it' },
+]
 
 function rememberedSettings(): Settings {
   try {
@@ -154,6 +159,7 @@ export class Studio {
   private settingsTimer: ReturnType<typeof setTimeout> | undefined
   /** Settings that are not in the folder yet. */
   private newSettings: Settings = {}
+  private allSettings = AUDIO_SETTINGS
   /** Sessions whose take is written, to end once the project that uses it is written too. */
   private written = new Set<string>()
   /** Recordings that exist only in memory, because they could not be written yet. */
@@ -227,11 +233,12 @@ export class Studio {
     void this.listDevices().then(() => this.restoreDevices())
   }
 
-  /** Starts the studio with a new, empty project. */
-  static async create(options: { database?: string; latencyHint?: AudioContextLatencyCategory | number } = {}): Promise<Studio> {
+  /** Starts the studio with a new, empty project. `settings` are those of the interface, to be kept in the folder with ours. */
+  static async create(options: { database?: string; latencyHint?: AudioContextLatencyCategory | number; settings?: Setting[] } = {}): Promise<Studio> {
     const storage = await Storage.open(options.database)
     const ctx = new AudioContext({ latencyHint: options.latencyHint ?? 'interactive' })
     const studio = new Studio(ctx, await Mixer.create(ctx), storage, new History(newProject()))
+    studio.allSettings = [...(options.settings ?? []), ...AUDIO_SETTINGS]
     await studio.adopt(studio.project)
     await studio.restoreFolder()
     // Ask the browser not to evict the projects when it runs low on space.
@@ -1192,7 +1199,9 @@ export class Studio {
     const change = this.newSettings
     this.newSettings = {}
     // Not worth a message: they are also in the browser, and tried again with the next change.
-    await this.projects.saveSettings(change).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
+    const { settings } = this.current
+    const all = this.allSettings.map((setting) => ({ ...setting, value: settings[setting.name] ?? setting.value }))
+    await this.projects.saveSettings(change, all).catch(() => (this.newSettings = { ...change, ...this.newSettings }))
   }
 
   /**
@@ -1239,8 +1248,8 @@ export class Studio {
     this.set({ folder: handle.name, folderNeedsPermission: false })
     // What was changed before the folder was available is more recent than the file.
     const fromFile = (await store.readSettings().catch(() => undefined)) ?? {}
-    this.newSettings = { ...Object.fromEntries(Object.entries(this.current.settings).filter(([name]) => !(name in fromFile))), ...this.newSettings }
-    this.keepSettings({ ...fromFile, ...this.newSettings })
+    const defaults = Object.fromEntries(this.allSettings.map(({ name, value }) => [name, value]))
+    this.keepSettings({ ...defaults, ...this.current.settings, ...fromFile, ...this.newSettings })
     await this.writeSettings()
     await this.restoreDevices()
   }
@@ -1377,6 +1386,7 @@ export class Studio {
 
   private onHide = () => {
     void this.flush() // When leaving, but also when coming back after a failure.
+    if (Object.keys(this.newSettings).length) void this.writeSettings() // The file has the last word next time.
   }
 
   /** Lets the browser ask before losing something that is not on the disk yet. */

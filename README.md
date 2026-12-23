@@ -73,7 +73,7 @@ The studio keeps your music in a folder of your computer. Only Chrome and Edge a
 
 ## Where your work is saved
 
-**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. Your settings are in `Melo Studios.md`, in the same folder. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
+**In Chrome and Edge, your music lives in a folder you choose.** The studio asks for it before your first project. Each project then gets its own subfolder, named after it, with a `.melo` file, its recordings and exports as ordinary audio files, and a summary you can read. It saves itself as you work. All your settings, language included, are in `Melo Studios.md`, in the same folder: you can read and change them there. Next time, click the project in the list, or open its `.melo` file, and carry on. Copy the folder to back up your music.
 
 **In Safari and Firefox**, projects stay in the browser, on your device, and clearing the browser data erases them. Use **Export**, then **Complete project**, to keep a `.melo` copy or to continue on another computer.
 
