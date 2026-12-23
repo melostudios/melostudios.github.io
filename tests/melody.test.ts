@@ -75,6 +75,25 @@ describe('writing down a melody', () => {
   })
 })
 
+describe('unusual sounds', () => {
+  it('reads one very long note', () => {
+    // A low sample rate gives as many pitch values, sooner.
+    const rate = 4000
+    const hum = Float32Array.from({ length: 900 * rate }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / rate))
+    const { notes } = findMelody(hum, rate)
+    expect(notes.map((n) => n.pitch)).toEqual([57])
+    expect(notes[0].length).toBeGreaterThan(890)
+  }, 30000)
+
+  it('ignores values that are not numbers', () => {
+    const sound = sing(TUNE)
+    sound[30000] = NaN
+    sound[60000] = Infinity
+    const notes = expectNotes(sound, TUNE)
+    notes.forEach((n) => expect(n.strength).toBeGreaterThan(0.29))
+  })
+})
+
 describe('playing it on an instrument', () => {
   it('adds a track under the voice, on a bar, without moving the notes', () => {
     const [voice, other] = [newTrack('Voice'), newTrack('Other')]

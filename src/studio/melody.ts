@@ -61,6 +61,8 @@ interface Stretch {
 }
 
 export function findMelody(samples: Float32Array, sampleRate: number): Melody {
+  // A damaged file may hold values that are not numbers, which would spread to everything after them.
+  if (!samples.every(Number.isFinite)) samples = samples.map((v) => (Number.isFinite(v) ? v : 0))
   const pitch = findPitch(samples, sampleRate, BLUR)
   const level = loudness(samples, sampleRate, pitch.length)
   // Differences between neighbouring samples keep the high frequencies.
@@ -86,14 +88,14 @@ export function findMelody(samples: Float32Array, sampleRate: number): Melody {
         const to = cuts[i]
         let from = cuts[i - 1]
         if (to - from < SHORTEST_S * FRAMES) continue
-        const enough = Math.max(...level.subarray(from, to)) - EARLY_DB
+        const enough = largest(level.subarray(from, to)) - EARLY_DB
         const earliest = Math.max(found.at(-1)?.to ?? 0, from - EARLY_S * FRAMES)
         while (from > earliest && level[from - 1] > enough) from--
         found.push({ pitch: note.pitch, from, to })
       }
     }
   }
-  const levels = found.map(({ from, to }) => Math.max(...level.subarray(from, to)))
+  const levels = found.map(({ from, to }) => largest(level.subarray(from, to)))
   const usual = [...levels].sort((a, b) => a - b)[levels.length >> 1]
   return {
     clarity: loud ? clear / loud : 0,
@@ -109,6 +111,18 @@ export function findMelody(samples: Float32Array, sampleRate: number): Melody {
 /** Places sung notes in a part that starts at `from` seconds, at their exact time. */
 export const toBeats = (notes: SungNote[], tempo: number, from = 0): Note[] =>
   notes.map((n) => ({ ...n, start: ((n.start - from) * tempo) / 60, length: (n.length * tempo) / 60 }))
+
+// Spreading a long note into the arguments of `Math.max` would overflow the stack.
+const largest = (values: ArrayLike<number>) => {
+  let most = -Infinity
+  for (let i = 0; i < values.length; i++) if (values[i] > most) most = values[i]
+  return most
+}
+const smallest = (values: ArrayLike<number>) => {
+  let least = Infinity
+  for (let i = 0; i < values.length; i++) if (values[i] < least) least = values[i]
+  return least
+}
 
 /** Loudness every 5 ms, in decibels. */
 function loudness(samples: Float32Array, sampleRate: number, length: number): Float32Array {
@@ -182,7 +196,7 @@ function followNotes(pitch: Float32Array, from: number, to: number, offset: numb
     }
     cost = next
   }
-  let note = cost.indexOf(Math.min(...cost))
+  let note = cost.indexOf(smallest(cost))
   const notes: Stretch[] = []
   for (let i = to - 1, end = to; i >= from; i--) {
     const before = came[(i - from) * count + note]
@@ -216,14 +230,14 @@ function repeats(level: Float32Array, bright: Float32Array, from: number, to: nu
     if (at - (cuts.at(-1) ?? from) >= APPROACH_S * FRAMES) cuts.push(at)
   }
   for (let i = from + 1; i < to - 1; i++) {
-    if (bright[i + 3] - Math.min(...bright.subarray(Math.max(from, i - 3), i + 1)) >= ATTACK_DB) {
+    if (bright[i + 3] - smallest(bright.subarray(Math.max(from, i - 3), i + 1)) >= ATTACK_DB) {
       cut(i + 1)
       continue
     }
     const near = level.subarray(Math.max(from, i - reach / 2), Math.min(to, i + reach / 2))
-    if (level[i] > Math.min(...near) || level[i] === level[i - 1]) continue
-    const before = Math.max(...level.subarray(Math.max(from, i - reach), i))
-    const after = Math.max(...level.subarray(i, Math.min(to, i + reach)))
+    if (level[i] > smallest(near) || level[i] === level[i - 1]) continue
+    const before = largest(level.subarray(Math.max(from, i - reach), i))
+    const after = largest(level.subarray(i, Math.min(to, i + reach)))
     if (before - level[i] < DIP_DB || after - level[i] < DIP_DB) continue
     // The note is heard once the sound is back.
     let start = i
