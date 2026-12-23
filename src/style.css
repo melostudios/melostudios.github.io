@@ -252,6 +252,7 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .tune-fields { display: flex; gap: 12px; }
 .tune-fields select { width: 140px; }
 .harmonies { flex: 1 0 300px; }
+.note-writer { flex: none; width: 270px; }
 .output { flex: none; width: 230px; }
 .output .buttons { margin-top: auto; flex-wrap: nowrap; }
 .switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--raised); }

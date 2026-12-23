@@ -5,7 +5,8 @@ import {
   patternSeconds, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type Take, type Track,
 } from './model'
-import type { Part } from './notes'
+import { toBeats, type SungNote } from './melody'
+import { addNotes, MAX_PART, newPart, type Part } from './notes'
 
 /** Every function returns a new project and leaves its input untouched, which makes undo trivial. */
 
@@ -254,13 +255,27 @@ const FULL = 'This project already holds one hour of beats and instruments. Shor
  * Adds a track that plays a pattern `times` times. By default, until the end of the song, or for
  * `alone` times if there is no song yet.
  */
-export function addPattern(p: Project, track: Track, pattern: { beat: Beat } | { part: Part }, { alone = 8, times = 0 } = {}): Project {
+export function addPattern(p: Project, track: Track, pattern: { beat: Beat } | { part: Part }, { alone = 8, times = 0, start = 0 } = {}): Project {
   const once = patternSeconds(pattern, p.tempo)
   const count = times || Math.ceil(projectDuration(p) / once - 0.01) || alone
   const duration = Math.min(MAX_PATTERN_DURATION, roomForPatterns(p), count * once)
   if (duration < MIN_CLIP) throw new Error(FULL)
   const asset: Asset = { id: newId(), name: track.name, type: 'audio/wav', duration, ...pattern }
-  return addClip(addAsset(addTrack(p, track), asset), track.id, { assetId: asset.id, start: 0 })
+  return addClip(addAsset(addTrack(p, track), asset), track.id, { assetId: asset.id, start })
+}
+
+/** Adds, just under a track, an instrument that plays the notes found in it, at the time they were sung. */
+export function addMelody(p: Project, trackId: string, notes: SungNote[], instrument: Track): Project {
+  if (!notes.length) throw new Error('There are no notes to play.')
+  const bar = (60 / p.tempo) * p.beatsPerBar
+  const start = Math.floor(notes[0].start / bar + 1e-6) * bar
+  const end = Math.max(...notes.map((n) => n.start + n.length))
+  const length = Math.max(1, Math.ceil((end - start) / bar - 1e-6)) * p.beatsPerBar
+  if (length > MAX_PART) throw new Error('This melody is too long for one part. Select some of its clips first.')
+  if ((length * 60) / p.tempo > roomForPatterns(p)) throw new Error(FULL)
+  const part = addNotes(newPart(length), toBeats(notes, p.tempo, start))
+  const next = addPattern(p, instrument, { part }, { times: 1, start })
+  return reorderTrack(next, instrument.id, p.tracks.findIndex((t) => t.id === trackId) + 1)
 }
 
 /** Changes a beat, everywhere it is used. */

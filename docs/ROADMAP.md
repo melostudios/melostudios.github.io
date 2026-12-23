@@ -29,7 +29,7 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 23 | Sampler | Planned | No |
 | 24 | One-click mastering | Planned | Four simple settings |
 | 25 | Separate the voice, drums and bass of a finished song | Planned | No |
-| 26 | Turn a melody into notes | Planned | No |
+| 26 | Turn a melody into notes | Yes, one voice or instrument at a time | No |
 | 27 | Work together, online storage | Later, with the iOS app | No |
 
 Missing something? Open an issue and describe the musical need before the solution.
