@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import type { Asset, Track } from '../studio/model'
-import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, type Note, type Part } from '../studio/notes'
+import { addNotes, changeNotes, HIGHEST, LOWEST, removeNotes, resizePart, SHORTEST_NOTE, snapNotes, type Note, type Part } from '../studio/notes'
 import { arrowSteps, drag, Field, Switch } from './controls'
 import { noteName } from './format'
 import { listenToMidi, midiAllowed, midiSupported, openMidi } from './midi'
@@ -224,6 +224,12 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
             </select>
           </Field>
         </div>
+        <button
+          className="button small" disabled={!part.notes.length} title="Move every note to the nearest line of the grid"
+          onClick={() => change((p) => snapNotes(p, grid))}
+        >
+          Snap to grid
+        </button>
         <h3>Write what I play<Switch
           label="Write what I play" on={writing}
           onChange={(on) => {

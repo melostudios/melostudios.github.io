@@ -58,6 +58,15 @@ export const removeNotes = (part: Part, removed: Note[]): Part =>
 /** Replaces notes with changed versions, as at the end of a drag. */
 export const changeNotes = (part: Part, before: Note[], change: (n: Note) => Note): Part => addNotes(removeNotes(part, before), before.map(change))
 
+/** Moves the start and the end of every note to the nearest line of a grid, in beats. */
+export function snapNotes(part: Part, grid: number): Part {
+  const line = (beat: number) => Math.round(beat / grid) * grid
+  return addNotes({ ...part, notes: [] }, part.notes.map((n) => {
+    const start = Math.min(line(n.start), Math.max(0, part.length - grid))
+    return { ...n, start, length: Math.max(grid, line(n.start + n.length) - start) }
+  }))
+}
+
 /** Makes the part longer by repeating it, or shorter by cutting its end. */
 export function resizePart(part: Part, length: number): Part {
   const notes: Note[] = []

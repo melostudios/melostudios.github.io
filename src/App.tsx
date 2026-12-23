@@ -18,6 +18,9 @@ import { Mix, Stage } from './ui/Mix'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
+/** Below this share of sound with a clear pitch, a melody was probably mixed with something else. */
+const UNCLEAR = 0.5
+
 export function App() {
   const [studio, setStudio] = useState<Studio | null>(null)
   const [failure, setFailure] = useState('')
@@ -90,6 +93,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
+  const listening = useRef(false)
 
   const session = useMemo<Session>(() => {
     const track = project.tracks.find((t) => t.id === selection.trackId) ?? project.tracks[0]
@@ -198,6 +202,28 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }),
       addTrack: () => attempt(() => createTrack(numbered('Voice'))),
       findKey,
+      writeNotes: async (trackId) => {
+        if (listening.current) return notify('Already listening. The notes will be there in a moment.')
+        listening.current = true
+        try {
+          const from = studio.project
+          const { notes, clarity } = await studio.findMelody(trackId, clipIds)
+          const sung = studio.project.tracks.find((t) => t.id === trackId)
+          if (studio.project.id !== from.id || !sung) return // Another project was opened, or the track was removed.
+          if (!notes.length) return notify('No melody found. This works with one voice or one instrument at a time, not with a full song.')
+          if (studio.state.recordingTrackId) throw new Error('The notes were not added because you are recording. Try again after the take.')
+          const added = { ...newTrack(numbered(`${sung.name.slice(0, 190)} notes`), studio.project.tracks.length), icon: 'keys' }
+          studio.edit((p) => edit.addMelody(p, trackId, notes, added))
+          select(added.id)
+          setView('arrange')
+          setAdjusting(true)
+          notify(clarity < UNCLEAR
+            ? 'Some notes were hard to hear, so check them. It works best with one voice or one instrument at a time.'
+            : `${notes.length === 1 ? '1 note' : `${notes.length} notes`} written, with the timing of ${sung.name}. Choose an instrument, or change any note.`)
+        } finally {
+          listening.current = false
+        }
+      },
       setStyle: (trackId, style) => attempt(async () => {
         // The key of another voice is the key of the song.
         const known = studio.project.tracks.find((t) => t.tune.on)?.tune

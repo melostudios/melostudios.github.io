@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
+import { hasRecording, isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
@@ -273,7 +273,29 @@ function TunePanel({ track }: { track: Track }) {
         </div>
         <p className="quiet">{tune.on ? 'It sings along in the same key, on its own track.' : 'Turn on Stay in tune and choose the key of the song first.'}</p>
       </div>
+      <NoteWriter key={track.id} track={track} />
     </>
+  )
+}
+
+function NoteWriter({ track }: { track: Track }) {
+  const { state, attempt, writeNotes, clipIds } = useSession()
+  const [listening, setListening] = useState(false)
+  const part = track.clips.some((c) => clipIds.includes(c.id))
+  const listen = () => attempt(async () => {
+    setListening(true)
+    await writeNotes(track.id).finally(() => setListening(false))
+  })
+  return (
+    <div className="panel note-writer">
+      <h3>Play it on an instrument</h3>
+      <div className="buttons">
+        <button className="button small" disabled={listening || !hasRecording(state.project, track) || state.recordingTrackId !== null} onClick={listen}>
+          {listening ? 'Listening…' : 'Turn into notes'}
+        </button>
+      </div>
+      <p className="quiet">Sing or hum {part ? 'this part' : 'a melody'}: an instrument plays it on a new track, and you can change every note.</p>
+    </div>
   )
 }
 

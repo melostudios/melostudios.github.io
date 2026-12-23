@@ -61,6 +61,19 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 - It works on one voice at a time, not on chords or a full song.
 - With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
 
+## A melody turned into notes
+
+```ts
+const { notes, clarity } = await studio.findMelody(trackId, clipIds)  // all the clips without `clipIds`
+studio.edit((p) => edit.addMelody(p, trackId, notes, newTrack('Voice notes')))
+```
+
+- It hears the track with its pitch correction, so a corrected voice or a harmony gives the notes that are heard.
+- `clarity` goes from 0 to 1. Below about 0.5, the sound was probably not a single voice or instrument.
+- Notes keep the timing of the singer. `snapNotes` in `notes.ts` moves them to the grid.
+- Singers a little under or over the usual tuning still get the notes they meant.
+- The same note held again without any dip, consonant or attack becomes one long note: nothing in the sound tells them apart.
+
 ## Where projects live
 
 By default in the browser's own storage. In Chrome and Edge (`folderSupported`), the artist can choose a folder of the computer instead:
@@ -106,7 +119,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
 | `midi.ts` | MIDI file reader |
-| `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
+| `key.ts`, `melody.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song and the notes of a melody, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |

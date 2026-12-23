@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TARGET_MS, type Verification } from '../audio/calibration'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
+import { hasRecording } from '../studio/model'
 import { Field, Switch } from './controls'
 import { clamp, dbToTravel, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
@@ -363,6 +364,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Add a beat', run: session.addBeat },
       { name: 'Add an instrument', run: session.addInstrument },
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
+      ...(track && hasRecording(state.project, track) ? [{ name: `Turn ${track.name} into notes`, run: () => session.attempt(() => session.writeNotes(track.id)) }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
       { name: 'Audio input and output', run: () => setDialog('audio') },
