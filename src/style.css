@@ -75,7 +75,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 /* Lists of choices look like the menu, in the browsers that allow it. */
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
-  select { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; border: 0; text-align: left; cursor: pointer; }
+  select { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; text-align: left; cursor: pointer; }
   select:disabled { opacity: 0.45; cursor: default; }
   select::picker-icon { content: ''; flex: none; width: 5px; height: 5px; margin: -3px 3px 0 0; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   ::picker(select) { min-width: anchor-size(width); margin: 4px 0; padding: 6px; border: 0; border-radius: 14px; background: var(--glass); backdrop-filter: blur(30px) saturate(1.8); box-shadow: var(--shadow); }
@@ -84,7 +84,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   option::checkmark { width: 12px; font-size: 12px; }
 }
 
-.empty h1 { font: 600 30px/1.2 var(--display); letter-spacing: -0.02em; }
+.empty h1 { font: 650 clamp(30px, 4.4vw, 56px) / 1.05 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
 .link { color: inherit; text-decoration: underline; }
 .home-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .home-actions .button { min-height: 46px; padding: 0 20px; border-radius: 13px; }
@@ -120,8 +120,17 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 
 .workspace { flex: 1; min-height: 0; position: relative; display: flex; background: var(--lane); }
 .workspace > section { flex: 1; }
-.empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px 24px 90px; text-align: center; }
-.empty .home-actions { justify-content: center; }
+.empty { flex: 1; display: grid; align-content: safe center; justify-items: center; gap: clamp(20px, 5vh, 44px); padding: 28px 28px 104px; overflow: auto; text-align: center; }
+.start-cards { width: min(1080px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+.start-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 18px 26px; border-radius: 24px; background: var(--card); box-shadow: var(--lift); transition: transform 0.25s, box-shadow 0.25s; }
+.start-card svg { width: 132px; height: 72px; margin-bottom: 20px; fill: var(--c); }
+.start-card .off { opacity: 0.16; }
+.start-card rect { transform-box: fill-box; transform-origin: center; transition: transform 0.35s; }
+.start-card b { font: 600 17px/1.3 var(--display); letter-spacing: -0.015em; }
+.start-card:hover, .start-card:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow); }
+.start-card:hover rect { transform: scale(1, 1.14); }
+.drop { width: min(1080px, 100%); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 12px 20px; border-radius: 20px; background: var(--well); color: var(--quiet); }
+.drop:hover { color: var(--ink); }
 
 /* Arrange */
 #arrange { --header: 236px; overflow: auto; overscroll-behavior: contain; }
@@ -402,6 +411,14 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
   #channel.open :is(.styles, .takes-button, .channel-row .buttons) { display: none; }
   #channel.open .channel-row { justify-content: space-between; }
   #channel.open h2 .track-name { display: none; }
+}
+@media (max-width: 560px) {
+  .empty { padding: 20px 14px 96px; }
+  .start-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .start-card { padding: 20px 10px 16px; }
+  .start-card svg { width: 100px; height: 55px; margin-bottom: 12px; }
+  .start-card b { font-size: 15px; }
+  .start-card .quiet { font-size: 13px; }
 }
 @media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -93,7 +93,7 @@ try {
   const press = async (code) => {
     if ((await page.$eval('html', (n) => n.lang)) !== code) await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
   }
-  const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} and not(@disabled)])`, { timeout: 10000 })).click()
+  const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[(normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}) and not(@disabled)])`, { timeout: 10000 })).click()
   const command = async (name) => {
     await page.keyboard.down('Control')
     await page.keyboard.press('k')

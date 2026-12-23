@@ -16,7 +16,7 @@ const check = (ok, message) => {
 try {
   const page = await browser.newPage()
   await withMusicFolder(page)
-  const button = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)}])`, { timeout: 10000 })
+  const button = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}])`, { timeout: 10000 })
   await page.goto('http://localhost:4187/')
   await button('New project')
   await page.evaluate(() => navigator.serviceWorker.ready)

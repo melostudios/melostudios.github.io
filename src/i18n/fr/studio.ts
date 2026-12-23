@@ -1,6 +1,6 @@
 /** The studio: bars, timeline, mixer, stage. */
 export default {
-  'How do you want to start?': 'Par quoi veux-tu commencer ?',
+  'How do you want to start?': 'Par quoi veux-\u2060tu commencer ?',
   'Play an instrument': 'Jouer un instrument',
   'You can also drop audio or MIDI files here.': 'Tu peux aussi déposer des fichiers audio ou MIDI ici.',
   'Import audio or MIDI': 'Importer de l’audio ou du MIDI',

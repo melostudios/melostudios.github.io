@@ -13,13 +13,14 @@ import { IconButton, InputMeter, Segments } from './ui/controls'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
-import { Icon, TrackIcon } from './ui/icons'
+import { Icon } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, readAppearance, showAppearance, useAppearance, type Appearance } from './ui/look'
 import { Menu } from './ui/Menu'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { Start } from './ui/Start'
 import { UpdateNotice } from './ui/UpdateNotice'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
@@ -370,7 +371,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           </div>
         )}
         <main className="workspace">
-          {project.tracks.length === 0 ? <EmptyProject /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
+          {project.tracks.length === 0 ? <Start /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
           <TransportBar />
         </main>
         <Channel />
@@ -391,22 +392,6 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
     </SessionContext>
-  )
-}
-
-function EmptyProject() {
-  const { record, pickFiles, addBeat, addInstrument, appearance } = useSession()
-  return (
-    <div className="empty">
-      <h1>{t('How do you want to start?')}</h1>
-      <div className="home-actions">
-        <button className="button main" onClick={record}><TrackIcon name="voice" style={appearance.icons} />{t('Record your voice')}</button>
-        <button className="button" onClick={pickFiles}><TrackIcon name="audio" style={appearance.icons} />{t('Import a song')}</button>
-        <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />{t('Make a beat')}</button>
-        <button className="button" onClick={addInstrument}><TrackIcon name="keys" style={appearance.icons} />{t('Play an instrument')}</button>
-      </div>
-      <p className="quiet">{t('You can also drop audio or MIDI files here.')}</p>
-    </div>
   )
 }
 

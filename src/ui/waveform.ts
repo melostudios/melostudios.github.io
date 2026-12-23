@@ -20,6 +20,7 @@ export function drawWaveform(
   canvas: HTMLCanvasElement, width: number, height: number,
   data: Peaks['data'] | readonly number[], from: number, to: number, color: string,
 ) {
+  if (width <= 0 || to <= from) return
   const g = prepare(canvas, width, height)
   const middle = height / 2
   const pairs = data.length / 2
