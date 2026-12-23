@@ -569,6 +569,9 @@ export class Studio {
     const duration = samples.length / session.sampleRate
     const passes = splitPasses(session, duration)
     if (passes.length) {
+      // The singer may still be singing when the recording stops: end without a click.
+      const fade = Math.min(samples.length, Math.round(0.003 * session.sampleRate))
+      for (let i = 1; i <= fade; i++) samples[samples.length - i] *= (i - 1) / fade
       const file = new Blob([encodeWav([samples], session.sampleRate, 32)], { type: 'audio/wav' })
       const asset: Asset = { id: newId(), name: 'Recording', type: file.type, duration }
       this.buffers.set(asset.id, await this.toBuffer(samples, session.sampleRate, file))
