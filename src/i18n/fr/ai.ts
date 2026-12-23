@@ -15,6 +15,8 @@ export default {
   'Without AI': 'Sans IA',
   'Everything else: recording, editing, mixing, voice effects, pitch correction, finding the key, turning a melody into notes, beats, instruments and pronunciation. These are calculations and dictionaries, with no neural network.':
     'Tout le reste : enregistrement, montage, mixage, effets de voix, justesse, recherche de la tonalité, mélodie en notes, rythmes, instruments et prononciation. Ce sont des calculs et des dictionnaires, sans réseau de neurones.',
+  'Backing voices are your own recording, moved to other notes. No voice is invented.':
+    'Les chœurs sont ton propre enregistrement, déplacé sur d’autres notes. Aucune voix n’est inventée.',
   'When you export': 'À l’export',
   'If a separated track can be heard, the file says so in its comments, and names the tool. Melo cannot know how the music you import was made.':
     'Si une piste séparée s’entend, le fichier l’indique dans ses commentaires et nomme l’outil. Melo ne peut pas savoir comment a été faite la musique que tu importes.',

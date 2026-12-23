@@ -6,7 +6,8 @@ Melo Studios generates no music, no voice and no lyrics. One tool uses a neural 
 | --- | --- | --- |
 | **Separate the voice and the instruments of a song** | **Yes** | [Spleeter](https://github.com/deezer/spleeter), by Deezer, sorts a sound that already exists |
 | Voice effects: EQ, compressor, noise clean-up, softer "s" sounds, reverb, echo | No | Calculations, as on a mixing desk |
-| Pitch correction and backing voices | No | Measures the note you sing and moves it |
+| Pitch correction | No | Measures the note you sing and moves it to the right one |
+| Backing voices | No | Your own recording, moved to other notes. No voice is invented |
 | Finding the key, turning a melody into notes | No | Measures the notes and compares them |
 | Beats and instruments | No | Sounds computed by formulas |
 | Pronunciation of lyrics | No | Dictionaries and rules |

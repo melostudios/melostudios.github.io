@@ -28,6 +28,7 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
       <section className="ai-part">
         <h3>{t('Without AI')}</h3>
         <p>{t('Everything else: recording, editing, mixing, voice effects, pitch correction, finding the key, turning a melody into notes, beats, instruments and pronunciation. These are calculations and dictionaries, with no neural network.')}</p>
+        <p>{t('Backing voices are your own recording, moved to other notes. No voice is invented.')}</p>
       </section>
       <section className="ai-part">
         <h3>{t('When you export')}</h3>
