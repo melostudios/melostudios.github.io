@@ -47,6 +47,9 @@ export default {
   'There is nothing to export yet.': 'Il n’y a encore rien à exporter.',
   'This backup lacks audio that could not be read: {names}.': 'Il manque à cette copie des sons illisibles : {names}.',
 
+  'This project takes a lot of memory, and this page could close by itself. Close other tabs and programs, or delete the tracks you no longer need.':
+    'Ce projet prend beaucoup de mémoire, et cette page pourrait se fermer d’elle-même. Ferme d’autres onglets et programmes, ou supprime les pistes dont tu n’as plus besoin.',
+
   // Saving
   'There is no space left on this device to save the project.': 'Il n’y a plus de place sur cet appareil pour sauvegarder le projet.',
   'There is no space left on this disk to save the project.': 'Il n’y a plus de place sur ce disque pour sauvegarder le projet.',
@@ -86,6 +89,8 @@ export default {
   'The browser no longer has access to the project folder.': 'Le navigateur n’a plus accès au dossier du projet.',
   'The recordings of this project are in the folder next to it. Choose the folder that contains your projects, then open it from the list.':
     'Les prises de ce projet sont dans le dossier à côté de lui. Choisis le dossier qui contient tes projets, puis ouvre-le depuis la liste.',
+  'The project is deleted. Its folder "{folder}" stays, because it holds files of yours, such as "{file}".':
+    'Le projet est supprimé. Son dossier « {folder} » reste, car il contient des fichiers à toi, par exemple « {file} ».',
   'This project is no longer in the folder.': 'Ce projet n’est plus dans le dossier.',
   'This project is still in the browser. Close it in the other tabs, then choose the folder again.':
     'Ce projet est encore dans le navigateur. Ferme-le dans les autres onglets, puis choisis à nouveau le dossier.',
