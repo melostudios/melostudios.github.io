@@ -6,15 +6,13 @@ import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
 import { IconButton, Segments } from './ui/controls'
-import { CommandDialog, ExportDialog, MicrophoneDialog, TempoDialog, TrackDialog } from './ui/dialogs'
+import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
-import { explain, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
-
-const MICROPHONE_KEY = 'melo:microphone'
+import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
   const [studio, setStudio] = useState<Studio | null>(null)
@@ -68,14 +66,6 @@ export function App() {
   )
 }
 
-function savedMicrophone(): string | undefined {
-  try {
-    return localStorage.getItem(MICROPHONE_KEY) ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
 interface WorkspaceProps {
   studio: Studio
   appearance: Appearance
@@ -107,7 +97,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       Promise.resolve().then(work).catch((e: unknown) => notify(explain(e)))
     }
     const openMicrophone = async (deviceId?: string) => {
-      const wanted = deviceId ?? savedMicrophone()
+      const wanted = deviceId ?? remembered(MICROPHONE_KEY)
       try {
         await studio.openMicrophone(wanted)
       } catch (e) {
@@ -115,13 +105,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         if (deviceId || !wanted || !(e instanceof DOMException) || e.name === 'NotAllowedError') throw e
         await studio.openMicrophone()
       }
-      if (deviceId) {
-        try {
-          localStorage.setItem(MICROPHONE_KEY, deviceId)
-        } catch {
-          // Private browsing: the choice lasts until the page closes.
-        }
-      }
+      if (deviceId) remember(MICROPHONE_KEY, deviceId)
     }
     const createTrack = (name: string) => {
       const added = newTrack(name, studio.project.tracks.length)
@@ -204,6 +188,15 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     }
   }, [studio, recordingTrackId, notify])
 
+  // Go back to the output chosen last time, once the browser lists it.
+  const outputRestored = useRef(false)
+  useEffect(() => {
+    const id = remembered(OUTPUT_KEY)
+    if (outputRestored.current || !studio.state.outputs.some((d) => d.id === id)) return
+    outputRestored.current = true
+    if (id && !studio.state.outputId && !studio.state.playing) studio.setOutput(id).catch((e: unknown) => notify(explain(e)))
+  }, [studio, state.outputs, notify])
+
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => {})
   shortcuts.current = (e) => {
     const target = e.target as HTMLElement
@@ -279,7 +272,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }}
       />
       {dialog === 'export' && <ExportDialog onClose={close} />}
-      {dialog === 'microphone' && <MicrophoneDialog onClose={close} />}
+      {dialog === 'audio' && <AudioDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
@@ -329,6 +322,7 @@ function TopBar() {
       <div className="actions">
         <IconButton icon="undo" label="Undo" shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={() => studio.undo()} />
         <IconButton icon="redo" label="Redo" shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={() => studio.redo()} />
+        <IconButton icon="headphones" label="Audio input and output" onClick={() => setDialog('audio')} />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>Export</button>
       </div>
@@ -363,7 +357,7 @@ function Menu() {
       {open && (
         <div className="menu-panel" role="group" aria-label="Menu">
           {item('Import audio', '', pickFiles, state.recordingTrackId !== null)}
-          {item('Microphone', state.microphone ? 'Ready' : '', () => setDialog('microphone'))}
+          {item('Audio input and output', '', () => setDialog('audio'))}
           {item('Tempo', `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
           {item('All commands', '⌘K', () => setDialog('commands'))}
           <hr />
@@ -395,7 +389,7 @@ function Menu() {
 }
 
 function TransportBar() {
-  const { studio, state, togglePlay, record, toggleLoop } = useSession()
+  const { studio, state, togglePlay, record, toggleLoop, setDialog } = useSession()
   const { project, playing, recordingTrackId } = state
   const [inBars, setInBars] = useState(false)
   const clock = useRef<HTMLButtonElement>(null)
@@ -412,6 +406,9 @@ function TransportBar() {
       <button ref={clock} className="clock" title={inBars ? 'Bars and beats. Click for time.' : 'Time. Click for bars and beats.'} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label="Loop" shortcut="L" pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label="Metronome" shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />
+      <button className="tempo" aria-label={`Tempo: ${project.tempo} BPM`} title="Tempo" disabled={recordingTrackId !== null} onClick={() => setDialog('tempo')}>
+        {Math.round(project.tempo)}<small>BPM</small>
+      </button>
     </div>
   )
 }

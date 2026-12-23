@@ -79,7 +79,7 @@ Then open `http://localhost:5173` in Chrome on the phone.
 
 ## Help us measure latency
 
-1. In the menu, open **Microphone** and allow access.
+1. Click the headphones button at the top, then **Allow microphone**.
 2. Hold one earcup against the microphone, or use your speakers.
 3. Click **Measure delay**, then **Check**.
 4. Click **Download report** and attach the file to an issue, along with your device and headphone model.

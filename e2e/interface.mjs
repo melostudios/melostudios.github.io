@@ -84,8 +84,8 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.clip').length === 1 && document.querySelectorAll('.row').length === 2)
   check((await text('.row .track-name')) === 'Voice', 'importing a song prepares a voice track above it')
 
-  await click('Menu')
-  await click('Microphone')
+  await click('Audio input and output')
+  await shot('audio')
   await click('Allow microphone')
   await click('Measure delay')
   await button('Measure again')
@@ -93,6 +93,7 @@ try {
   await page.waitForFunction(() => /ms/.test(document.querySelector('[data-testid=verification]').textContent), { timeout: 60000 })
   console.log('delay', await text('[data-testid=latency]'), '| check', await text('[data-testid=verification]'))
   check((await text('[data-testid=verification]')).includes('on target'), 'the measured delay is on target')
+  check(await page.$$eval('.in-out select', (s) => s.length === 2 && s.every((x) => !x.disabled && x.value)), 'the input and the output can be chosen')
   await click('Hear yourself with effects')
   await page.waitForSelector('dialog .switch[aria-pressed=true], dialog .switch[aria-checked=true]')
   await shot('microphone')
@@ -195,6 +196,20 @@ try {
   await shot('stage')
   await page.keyboard.press(' ')
   await click('Arrange')
+
+  await click('Tempo: 120 BPM')
+  await button('Tap')
+  for (let i = 0; i < 5; i++) {
+    await click('Tap')
+    await sleep(560)
+  }
+  const tapped = +(await page.$eval('dialog input', (i) => i.value))
+  check(tapped > 80 && tapped < 120, `the tempo can be tapped (${tapped} BPM)`)
+  await shot('tempo')
+  await page.$eval('dialog input', (i) => i.select())
+  await page.keyboard.type('120')
+  await click('Done')
+  await button('Tempo: 120 BPM')
 
   await click('Menu')
   await click('Night')
