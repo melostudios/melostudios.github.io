@@ -22,6 +22,12 @@ export function encodeWav(channels: Float32Array[], sampleRate: number, depth: 1
   text(36, 'data')
   view.setUint32(40, dataSize, true)
 
+  // A long take is written when the singer stops: copying it whole does not freeze the page.
+  if (depth === 32 && count === 1 && LITTLE_ENDIAN) {
+    new Float32Array(buffer, 44).set(channels[0])
+    return buffer
+  }
+
   let at = 44
   for (let i = 0; i < frames; i++) {
     for (const channel of channels) {
@@ -40,5 +46,7 @@ export function encodeWav(channels: Float32Array[], sampleRate: number, depth: 1
   }
   return buffer
 }
+
+const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v))
