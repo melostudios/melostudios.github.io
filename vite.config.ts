@@ -15,7 +15,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  `connect-src 'self' blob: data: ${new URL(FEEDBACK_FORM).origin}`,
+  `connect-src 'self' blob: data: ${FEEDBACK_FORM}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
