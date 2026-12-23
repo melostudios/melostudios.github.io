@@ -196,8 +196,13 @@ export class FolderStore implements ProjectStore {
       const ours = Object.keys((data.assets as object | undefined) ?? {})
       const audio = await optional(folder.getDirectoryHandle(AUDIO_FOLDER))
       if (audio) {
-        // Those of takes that were undone are no longer in the project, but bear a name of ours too.
-        for (const name of await names(audio)) if (OUR_AUDIO.test(name) || ours.some((asset) => belongsTo(name, asset))) await audio.removeEntry(name)
+        // A copy of the project file, made by the artist in the same folder, keeps its recordings.
+        const needed = [...(await soundsOfCopies(folder, place.file))]
+        for (const name of await names(audio)) {
+          // Those of takes that were undone are no longer in the project, but bear a name of ours too.
+          if (!OUR_AUDIO.test(name) && !ours.some((asset) => belongsTo(name, asset))) continue
+          if (!needed.some((asset) => belongsTo(name, asset))) await audio.removeEntry(name)
+        }
         await removeIfEmpty(folder, audio)
       }
       const backup = await optional(folder.getDirectoryHandle(BACKUP_FOLDER))
@@ -410,6 +415,16 @@ async function findProjectFile(folder: FileSystemDirectoryHandle) {
   }
   const rank = (f: (typeof found)[number]) => (f.data ? 2 : 0) + (f.file === folder.name + EXTENSION ? 1 : 0)
   return found.sort((a, b) => rank(b) - rank(a) || b.modified - a.modified)[0] ?? null
+}
+
+/** The recordings used by the other project files of a folder. */
+async function soundsOfCopies(folder: FileSystemDirectoryHandle, except: string): Promise<Set<string>> {
+  const used = new Set<string>()
+  for (const file of await names(folder)) {
+    if (file === except || !/\.(melo|json)$/i.test(file)) continue
+    for (const id of mentionedAudio((await readProject(folder, file))?.tracks)) used.add(id)
+  }
+  return used
 }
 
 async function readProject(folder: FileSystemDirectoryHandle, file: string) {

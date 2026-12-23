@@ -194,10 +194,24 @@ try {
     await s.saveExport(new File(['x'], 'With a mix.mp3'))
     const said = await remove(second.id)
     const left = (await tree(second.folder)).filter((f) => !f.includes('.DS_Store'))
-    return { silent, swept, said, left }
+    // A copy of the project file made in the Finder, in the same folder.
+    await s.createProject('Song')
+    await s.importFiles([wav('Kept.wav', pattern(1))])
+    await s.flush()
+    const kept = s.project.tracks[0].clips[0].assetId
+    const third = { id: s.project.id, folder: await music.getDirectoryHandle('Song') }
+    await put(third.folder, 'Song v2.melo', await (await third.folder.getFileHandle('Song.melo')).getFile())
+    await s.importFiles([wav('Later.wav', pattern(1, 2))])
+    await s.flush()
+    await remove(third.id)
+    const copy = (await tree(third.folder)).map((f) => f.replace(kept, 'KEPT'))
+    await s.openProject(third.id)
+    const opened = { clips: s.project.tracks.length, problem: s.state.problem }
+    return { silent, swept, said, left, copy, opened }
   })
   console.log(JSON.stringify(gone, null, 1))
   check(gone.swept && gone.silent === null, 'deleting a project removes its folder, even with the hidden files of the computer in it')
+  check(gone.copy.join() === 'Song v2.melo,audio/Kept KEPT.wav' && gone.opened.clips === 1 && !gone.opened.problem, 'a copy of the project file in the same folder keeps its recordings')
   check(gone.left.join() === 'exports/With a mix.mp3' && gone.said.includes('"With a mix"') && gone.said.includes('"exports"'), 'a folder that holds a file of the artist stays, and the artist is told')
 
   const pages = await page.evaluate(async () => {
