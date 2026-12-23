@@ -193,7 +193,7 @@ export function Arrange() {
 }
 
 function AddMenu() {
-  const { addTrack, addBeat, pickFiles } = useSession()
+  const { addTrack, addBeat, addInstrument, pickFiles } = useSession()
   const { open, setOpen, box } = usePopover()
   const item = (label: string, run: () => void) => <button className="item" onClick={() => { setOpen(false); run() }}>{label}</button>
   return (
@@ -201,9 +201,10 @@ function AddMenu() {
       <IconButton icon="plus" label="Add" pressed={open} onClick={() => setOpen(!open)} />
       {open && (
         <div className="menu-panel add" role="group" aria-label="Add">
-          {item('Voice or instrument', addTrack)}
+          {item('Voice or live instrument', addTrack)}
           {item('Beat', addBeat)}
-          {item('Import audio', pickFiles)}
+          {item('Virtual instrument', addInstrument)}
+          {item('Import audio or MIDI', pickFiles)}
         </div>
       )}
     </div>

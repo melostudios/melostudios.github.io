@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { beatAsset, type Effects, type Track, type Tune } from '../studio/model'
+import { isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
+import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
 import { BeatPanel } from './Beat'
 import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
@@ -9,27 +10,28 @@ import { clamp, formatPan, shortcut } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
-  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, KEYS, matchGroove, matchStyle, STYLES,
+  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, INSTRUMENT_NAMES, KEYS, matchGroove, matchStyle, STYLES,
   styleEffects, TUNE_STYLES, unit, unitAmount, withGroove,
 } from './presets'
+import { NotesPanel } from './Notes'
 import { useSession } from './session'
 import { prepare } from './waveform'
 
 type Page = 'tone' | 'space' | 'tune'
-type BeatPage = 'beat' | 'tone' | 'space'
+type PatternPage = 'pattern' | 'tone' | 'space'
 type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Effects>]
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
   const { studio, state, track, appearance, adjusting, setAdjusting, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [page, setPage] = useState<Page>('tone')
-  const [beatPage, setBeatPage] = useState<BeatPage>('beat')
+  const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
   const { effects } = track
   // The selected part of the beat, or else its first part.
-  const chosen = track.clips.find((c) => clipIds.includes(c.id) && state.project.assets[c.assetId].beat)
-  const asset = chosen ? state.project.assets[chosen.assetId] : beatAsset(state.project, track)
-  const shown = asset ? beatPage : page
+  const chosen = track.clips.find((c) => clipIds.includes(c.id) && isPattern(state.project.assets[c.assetId]))
+  const asset = chosen ? state.project.assets[chosen.assetId] : patternOf(state.project, track)
+  const shown = asset ? patternPage : page
   const set = (change: Partial<Effects>, group?: string) =>
     studio.edit((p) => edit.updateTrack(p, track.id, { effects: { ...effects, ...change } }), group)
   const end = () => studio.endGesture()
@@ -73,6 +75,8 @@ export function Channel() {
           </div>
         ) : asset?.beat ? (
           <Grooves assetId={asset.id} beat={asset.beat} />
+        ) : asset?.part ? (
+          <Instruments assetId={asset.id} part={asset.part} />
         ) : (
           <div className="styles" role="group" aria-label="Voice style">
             {STYLES.map((s) => (
@@ -86,7 +90,7 @@ export function Channel() {
           </button>
         )}
         {adjusting && (asset
-          ? <Segments<BeatPage> label="Settings" value={beatPage} onChange={setBeatPage} options={[['beat', 'Beat'], ['tone', 'Tone'], ['space', 'Space']]} />
+          ? <Segments<PatternPage> label="Settings" value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? 'Beat' : 'Notes'], ['tone', 'Tone'], ['space', 'Space']]} />
           : <Segments<Page> label="Settings" value={page} onChange={setPage} options={[['tone', 'Tone'], ['space', 'Space'], ['tune', 'Tune']]} />)}
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? 'Close' : 'Adjust'}
@@ -94,8 +98,9 @@ export function Channel() {
       </div>
 
       {adjusting && (
-        <div className={shown === 'beat' ? 'panels tall' : 'panels'}>
-          {shown === 'beat' && asset?.beat && <BeatPanel track={track} asset={asset} beat={asset.beat} />}
+        <div className={shown === 'pattern' ? 'panels tall' : 'panels'}>
+          {shown === 'pattern' && asset?.beat && <BeatPanel track={track} asset={asset} beat={asset.beat} />}
+          {shown === 'pattern' && asset?.part && <NotesPanel key={asset.id} track={track} asset={asset} part={asset.part} />}
           {shown === 'tone' && (
             <>
               <div className="panel equalizer">
@@ -150,6 +155,22 @@ function Grooves({ assetId, beat }: { assetId: string; beat: Beat }) {
     <div className="styles" role="group" aria-label="Groove">
       {GROOVES.map((g) => (
         <button key={g.name} aria-pressed={current === g.name} onClick={() => studio.edit((p) => edit.changeBeat(p, assetId, (b) => withGroove(b, g, perBar)))}>{g.name}</button>
+      ))}
+    </div>
+  )
+}
+
+function Instruments({ assetId, part }: { assetId: string; part: Part }) {
+  const { studio } = useSession()
+  return (
+    <div className="styles" role="group" aria-label="Instrument">
+      {INSTRUMENTS.map((instrument) => (
+        <button
+          key={instrument} aria-pressed={part.instrument === instrument}
+          onClick={() => studio.edit((p) => edit.changePart(p, assetId, (x) => (x.instrument === instrument ? x : { ...x, instrument })))}
+        >
+          {INSTRUMENT_NAMES[instrument]}
+        </button>
       ))}
     </div>
   )

@@ -2,13 +2,14 @@ import { calibrate, verify, type Measurement, type Verification } from '../audio
 import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, usedAssets, zipFiles } from './archive'
-import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
+import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
 import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { heldKey, loudness, partSeconds, releaseOf, renderPart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
@@ -16,6 +17,8 @@ import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
 
 const SAVE_DELAY_MS = 400
+/** Seconds after which a key held down goes silent. */
+const LONGEST_KEY = 8
 const FOLDER_SETTING = 'folder'
 /** Time without renaming before the folder follows. */
 const RENAME_DELAY_MS = 1500
@@ -114,8 +117,8 @@ export class Studio {
   private monitor: AudioNode | null = null
   private readonly transport: Transport
   private readonly tuner: Tuner
-  /** What the audio of each beat was computed from. */
-  private readonly beats = new Map<string, { beat: Beat; duration: number; tempo: number }>()
+  /** What the sound of each beat or part was computed from. */
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number }>()
   private current: StudioState
 
   private constructor(
@@ -271,7 +274,7 @@ export class Studio {
     if (project !== this.current.project) {
       const { monitoringTrackId } = this.current
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
-      const changed = this.prepareBeats(project)
+      const changed = this.preparePatterns(project)
       this.mixer.update(project)
       this.tuner.prepare(project)
       this.transport.update(project)
@@ -281,22 +284,24 @@ export class Studio {
     this.set({ project, canUndo: this.history.canUndo, canRedo: this.history.canRedo })
   }
 
-  // --- Beat machine ----------------------------------------------------------------------------
+  // --- Beats and instruments -------------------------------------------------------------------
 
-  /** Computes the beats that changed, and returns their assets. */
-  private prepareBeats(project: Project): Set<string> {
+  /** Computes the sound of the patterns that changed, and returns their assets. */
+  private preparePatterns(project: Project): Set<string> {
     const changed = new Set<string>()
+    const { sampleRate } = this.ctx
     for (const id of usedAssets(project)) {
-      const { beat, duration } = project.assets[id]
-      const known = this.beats.get(id)
-      if (!beat || (known?.beat === beat && known.duration === duration && known.tempo === project.tempo)) continue
-      const { sampleRate } = this.ctx
-      const samples = renderBeat(beat, project.tempo, duration, sampleRate)
-      const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-      buffer.copyToChannel(samples, 0)
-      this.buffers.set(id, buffer)
+      const { beat, part, duration } = project.assets[id]
+      const pattern = beat ?? part
+      const { tempo } = project
+      const known = this.patterns.get(id)
+      if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
+      const samples = beat
+        ? renderBeat(beat, tempo, duration, sampleRate)
+        : repeat(renderPart(part!, tempo, sampleRate), partSeconds(part!, tempo), duration, sampleRate)
+      this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.beats.set(id, { beat, duration, tempo: project.tempo })
+      this.patterns.set(id, { pattern, duration, tempo })
       changed.add(id)
     }
     return changed
@@ -305,14 +310,29 @@ export class Studio {
   /** Plays one drum right away, through the effects of a track. */
   async playDrum(trackId: string, kit: Kit, drum: Drum) {
     await this.ctx.resume()
+    this.playNow(trackId, drumSound(kit, drum, this.ctx.sampleRate), 1)
+  }
+
+  /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
+  pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
+    void this.ctx.resume()
     const { sampleRate } = this.ctx
-    const samples = drumSound(kit, drum, sampleRate)
-    const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
-    buffer.copyToChannel(samples, 0)
-    const source = new AudioBufferSourceNode(this.ctx, { buffer })
-    source.connect(this.mixer.input(trackId))
-    source.onended = () => source.disconnect()
+    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, LONGEST_KEY * sampleRate, sampleRate), loudness(strength))
+    return () => {
+      const now = this.ctx.currentTime
+      const release = releaseOf(instrument)
+      gain.gain.setTargetAtTime(0, now, release)
+      source.stop(now + release * 8)
+    }
+  }
+
+  private playNow(trackId: string, samples: Float32Array<ArrayBuffer>, level: number) {
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: monoBuffer(samples, this.ctx.sampleRate) })
+    const gain = new GainNode(this.ctx, { gain: level })
+    source.connect(gain).connect(this.mixer.input(trackId))
+    source.onended = () => gain.disconnect()
     source.start()
+    return { source, gain }
   }
 
   // --- Playback --------------------------------------------------------------------------------
@@ -1012,8 +1032,8 @@ export class Studio {
     this.buffers = buffers
     this.tuner.reset()
     this.peakCache.clear()
-    this.beats.clear()
-    this.prepareBeats(project)
+    this.patterns.clear()
+    this.preparePatterns(project)
     this.history = new History(project)
     this.transport.seek(0)
     this.transport.update(project)
@@ -1172,4 +1192,10 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       })
       .catch(reject)
   })
+}
+
+function monoBuffer(samples: Float32Array<ArrayBuffer>, sampleRate: number): AudioBuffer {
+  const buffer = new AudioBuffer({ length: Math.max(1, samples.length), sampleRate, numberOfChannels: 1 })
+  buffer.copyToChannel(samples, 0)
+  return buffer
 }

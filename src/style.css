@@ -235,6 +235,28 @@ input[type='range'] { width: 100%; height: 20px; margin: 0; accent-color: var(--
 .step.playing { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 70%, #0000); }
 .beat-settings { flex: none; gap: 8px; align-items: flex-start; }
 .beat-settings h3 { height: 20px; }
+.notes { flex: 1 1 420px; min-width: 320px; margin: 0 12px; padding: 0; overflow: auto; overscroll-behavior: contain; border-radius: 10px; background: var(--bg); }
+.notes-content { flex: none; display: flex; }
+.piano { position: sticky; left: 0; z-index: 2; flex: none; width: 46px; background: #f4f4f6; }
+.piano button { display: block; width: 100%; height: 14px; padding: 0 5px; border-radius: 0; box-shadow: inset 0 -1px #0002; color: #333; font-size: 10px; line-height: 14px; text-align: right; touch-action: none; }
+.piano .black { width: 62%; border-radius: 0 3px 3px 0; background: #2a2a2f; }
+.piano button:active { background: var(--c); }
+.sheet {
+  position: relative; flex: 1; cursor: crosshair; touch-action: pan-x pan-y;
+  background:
+    linear-gradient(90deg, var(--line-strong) 2px, #0000 2px) 0 0 / calc(100% / var(--bars)) 100%,
+    linear-gradient(90deg, var(--line-strong) 1px, #0000 1px) 0 0 / calc(100% / var(--beats)) 100%,
+    linear-gradient(#0000 calc(100% - 1px), var(--line) 0) 0 0 / 100% var(--row);
+}
+.sheet > p { position: sticky; left: 70px; top: 90px; width: max-content; margin: 0 0 0 24px; padding-top: 16px; pointer-events: none; }
+.note { position: absolute; height: 13px; min-width: 4px; padding: 0; border-radius: 4px; background: var(--c); box-shadow: inset -3px 0 #0003; cursor: grab; touch-action: none; }
+.note:hover { filter: brightness(1.12); }
+.note-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none; }
+.notes-settings { flex: none; width: 250px; align-items: flex-start; }
+.notes-settings h3 { align-self: stretch; }
+.notes-fields { display: flex; gap: 12px; align-self: stretch; }
+.notes-fields > * { flex: 1; }
+.notes-fields select { height: 32px; }
 .effect { flex: none; width: 124px; padding: 0 10px; }
 .effect h3 { justify-content: center; }
 .effect select { height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: var(--raised); font-size: 12px; }

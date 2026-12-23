@@ -3,7 +3,8 @@
  * so there is nothing to download and no license to respect. A beat is stored as its pattern only.
  */
 export const STEPS_PER_BEAT = 4
-export const MAX_STEPS = 256
+/** Long enough for a whole song read from a MIDI file. */
+export const MAX_STEPS = 8192
 
 export const DRUMS = ['kick', 'snare', 'clap', 'hat', 'open', 'tom', 'rim', 'shaker'] as const
 export type Drum = (typeof DRUMS)[number]
@@ -77,17 +78,19 @@ export const beatSeconds = (beat: Beat, tempo: number) => beat.length * stepSeco
 export const stepTime = (beat: Beat, step: number, tempo: number) =>
   (step + (step % 2 ? beat.swing / 3 : 0)) * stepSeconds(tempo)
 
-/** Plays the pattern again and again for `seconds`, in mono. */
-export function renderBeat(beat: Beat, tempo: number, seconds: number, sampleRate: number): Float32Array<ArrayBuffer> {
+/** Plays the beat again and again for `seconds`, in mono. */
+export const renderBeat = (beat: Beat, tempo: number, seconds: number, sampleRate: number) =>
+  repeat(renderOnce(beat, tempo, sampleRate), beatSeconds(beat, tempo), seconds, sampleRate)
+
+/** Plays a sound every `period` seconds, for `seconds`. Its end may ring over the next one. */
+export function repeat(once: Float32Array, period: number, seconds: number, sampleRate: number): Float32Array<ArrayBuffer> {
   const out = new Float32Array(Math.round(seconds * sampleRate))
-  const period = beatSeconds(beat, tempo)
-  const once = renderOnce(beat, tempo, sampleRate)
   for (let round = 0; round * period < seconds; round++) {
     const at = Math.round(round * period * sampleRate)
     const count = Math.min(once.length, out.length - at)
     for (let i = 0; i < count; i++) out[at + i] += once[i]
   }
-  // The last sounds end with the beat, without a click.
+  // The last sounds end with the pattern, without a click.
   const fade = Math.min(out.length, Math.round(0.005 * sampleRate))
   for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade
   return out

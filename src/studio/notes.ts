@@ -9,9 +9,9 @@ export type Instrument = (typeof INSTRUMENTS)[number]
 
 export const LOWEST = 21
 export const HIGHEST = 108
-/** Beats. */
-export const MAX_PART = 256
-export const MAX_NOTES = 4000
+/** Beats: long enough for a whole song read from a MIDI file. */
+export const MAX_PART = 2048
+export const MAX_NOTES = 20000
 export const SHORTEST_NOTE = 1 / 16
 
 export interface Note {
@@ -96,13 +96,16 @@ export const partSeconds = (part: Part, tempo: number) => (part.length * 60) / t
 /** The part played once, until its last note has faded. */
 export function renderPart(part: Part, tempo: number, sampleRate: number): Float32Array<ArrayBuffer> {
   const beat = 60 / tempo
-  const played = part.notes.map((n) => ({
-    sound: noteSound(part.instrument, n.pitch, n.length * beat, sampleRate), at: Math.round(n.start * beat * sampleRate), gain: 0.3 + 0.7 * n.strength,
-  }))
-  const out = new Float32Array(played.reduce((end, p) => Math.max(end, p.at + p.sound.length), 0))
-  for (const { sound, at, gain } of played) for (let i = 0; i < sound.length; i++) out[at + i] += sound[i] * gain
+  const tail = releaseSamples(part.instrument, sampleRate)
+  const end = part.notes.reduce((m, n) => Math.max(m, n.start + n.length), 0)
+  const out = new Float32Array(part.notes.length ? Math.ceil(end * beat * sampleRate) + tail + 1 : 0)
+  for (const n of part.notes) {
+    addNote(out, Math.round(n.start * beat * sampleRate), part.instrument, n.pitch, Math.round(n.length * beat * sampleRate), sampleRate, loudness(n.strength))
+  }
   return out
 }
+
+export const loudness = (strength: number) => 0.3 + 0.7 * strength
 
 // --- Synthesizers --------------------------------------------------------------------------------
 
@@ -134,12 +137,14 @@ const VOICES: Record<Instrument, Voice> = {
   organ: {
     attack: 0.006, decay: 1, sustain: 1, release: 0.03, level: 0.17,
     start: (hz, rate) => {
-      const pipes = [[0.5, 0.6], [1, 1], [2, 0.6], [3, 0.35], [4, 0.3], [6, 0.12], [8, 0.12]].filter(([n]) => n * hz < rate * 0.45)
+      // Every pipe is a multiple of the lowest: one turn of the whole sound fits in a table.
+      const pipes = [[1, 0.6], [2, 1], [4, 0.6], [6, 0.35], [8, 0.3], [12, 0.12], [16, 0.12]].filter(([n]) => (n * hz) / 2 < rate * 0.45)
+      const size = 4096
+      const table = Float32Array.from({ length: size + 1 }, (_, i) => pipes.reduce((sum, [n, gain]) => sum + gain * sin((TURN * n * i) / size), 0))
       return (t) => {
-        const w = TURN * hz * t + 0.12 * sin(TURN * 6.2 * t)
-        let sum = 0
-        for (const [n, gain] of pipes) sum += gain * sin(n * w)
-        return sum
+        const x = ((((hz / 2) * t + 0.01 * sin(TURN * 6.2 * t) + 1) % 1) * size)
+        const i = Math.floor(x)
+        return table[i] + (x - i) * (table[i + 1] - table[i])
       }
     },
   },
@@ -182,7 +187,7 @@ const VOICES: Record<Instrument, Voice> = {
     start: (hz, rate) => {
       const saws = [saw(hz * 0.995, rate, 0.1), saw(hz, rate, 0.6), saw(hz * 1.005, rate, 0.3)]
       const soft = lowPass(rate)
-      return (t) => soft(0.7 * saws[0]() + saws[1]() + 0.7 * saws[2](), Math.min(5000, 3 * hz + 500 + 200 * sin(TURN * 0.3 * t)))
+      return (t) => soft(0.7 * saws[0]() + saws[1]() + 0.7 * saws[2](), () => Math.min(5000, 3 * hz + 500 + 200 * sin(TURN * 0.3 * t)))
     },
   },
   lead: {
@@ -191,7 +196,7 @@ const VOICES: Record<Instrument, Voice> = {
       const a = saw(hz, rate, 0)
       const b = saw(hz * 1.002, rate, 0.5)
       const soft = lowPass(rate)
-      return (t) => soft(a() - 0.5 * b(), Math.min(9000, hz * (4 + 5 * exp(-t / 0.12)) + 800))
+      return (t) => soft(a() - 0.5 * b(), () => Math.min(9000, hz * (4 + 5 * exp(-t / 0.12)) + 800))
     },
   },
   bass: {
@@ -199,7 +204,7 @@ const VOICES: Record<Instrument, Voice> = {
     start: (hz, rate) => {
       const body = saw(hz, rate, 0)
       const soft = lowPass(rate)
-      return (t) => 0.8 * sin(TURN * hz * t) + soft(body(), Math.min(4000, 180 + hz * (1.5 + 8 * exp(-t / 0.11))))
+      return (t) => 0.8 * sin(TURN * hz * t) + soft(body(), () => Math.min(4000, 180 + hz * (1.5 + 8 * exp(-t / 0.11))))
     },
   },
 }
@@ -223,43 +228,64 @@ function saw(hz: number, rate: number, phase: number): () => number {
 }
 
 /** Two gentle low-pass filters in a row, whose frequency may move. */
-function lowPass(rate: number): (x: number, hz: number) => number {
+function lowPass(rate: number): (x: number, hz: () => number) => number {
   let a = 0
   let b = 0
+  let k = 0
+  let count = 0
   return (x, hz) => {
-    const k = 1 - exp((-TURN * hz) / rate)
+    // Nobody hears the frequency move sixteen samples at a time.
+    if (count++ % 16 === 0) k = 1 - exp((-TURN * hz()) / rate)
     a += k * (x - a)
     return (b += k * (a - b))
   }
 }
 
-const sounds = new Map<string, Float32Array<ArrayBuffer>>()
+/** Keys held down, by instrument and pitch. A longer version replaces a shorter one. */
+const tones = new Map<string, Float32Array<ArrayBuffer>>()
 let cached = 0
-/** About 80 MB. */
-const CACHE_SAMPLES = 20e6
+/** About 120 MB. */
+const CACHE_SAMPLES = 30e6
 
-/** One note, with its release. Kept in memory, so that an edit only computes the notes it changes. */
-export function noteSound(instrument: Instrument, pitch: number, seconds: number, rate: number): Float32Array<ArrayBuffer> {
-  const held = Math.round(seconds * rate)
-  const name = `${instrument} ${pitch} ${held} ${rate}`
-  const known = sounds.get(name)
-  if (known) return known
-  const { attack, decay, sustain, release, level, start } = VOICES[instrument]
+/** Time constant of the end of a note, in seconds. */
+export const releaseOf = (instrument: Instrument) => VOICES[instrument].release
+const releaseSamples = (instrument: Instrument, rate: number) => Math.round(releaseOf(instrument) * 5 * rate)
+
+/** A key held for at least `samples`. Kept in memory: the notes of a song share a few dozen keys. */
+export function heldKey(instrument: Instrument, pitch: number, samples: number, rate: number): Float32Array<ArrayBuffer> {
+  const name = `${instrument} ${pitch} ${rate}`
+  const known = tones.get(name)
+  if (known && known.length >= samples) return known
+  const { attack, decay, sustain, level, start } = VOICES[instrument]
   const next = start(440 * 2 ** ((pitch - 69) / 12), rate)
-  const envelope = (t: number) => Math.min(1, t / attack) * (sustain + (1 - sustain) * exp(-t / decay))
-  const out = new Float32Array(held + Math.round(release * 5 * rate))
-  const atRelease = envelope(held / rate)
+  const out = new Float32Array(rate * 2 ** Math.max(0, Math.ceil(Math.log2(samples / rate))))
+  const fading = exp(-1 / (decay * rate))
+  let above = 1 - sustain
   for (let i = 0; i < out.length; i++) {
     const t = i / rate
-    // The very end of the release goes to zero, without a click.
-    const gain = i < held ? envelope(t) : atRelease * exp((held - i) / rate / release) * Math.min(1, (out.length - 1 - i) / (0.01 * rate))
-    out[i] = next(t) * gain * level
+    out[i] = next(t) * level * (t < attack ? t / attack : 1) * (sustain + above)
+    above *= fading
   }
   if (cached + out.length > CACHE_SAMPLES) {
-    sounds.clear()
+    tones.clear()
     cached = 0
   }
-  sounds.set(name, out)
+  tones.set(name, out)
   cached += out.length
   return out
+}
+
+/** Adds one note to a recording: the key held, then released. */
+function addNote(out: Float32Array, at: number, instrument: Instrument, pitch: number, held: number, rate: number, gain: number) {
+  const tail = releaseSamples(instrument, rate)
+  const key = heldKey(instrument, pitch, held + tail, rate)
+  for (let i = 0; i < held; i++) out[at + i] += key[i] * gain
+  const falling = exp(-1 / (releaseOf(instrument) * rate))
+  const last = Math.round(0.01 * rate)
+  let left = gain
+  for (let i = 0; i < tail; i++) {
+    // The very end goes to zero, without a click.
+    out[at + held + i] += key[held + i] * left * Math.min(1, (tail - 1 - i) / last)
+    left *= falling
+  }
 }

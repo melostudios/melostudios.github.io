@@ -103,6 +103,8 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `codecs.ts` | Import and export formats |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
+| `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
+| `midi.ts` | MIDI file reader |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |
 | `presets.ts` | Voice presets |

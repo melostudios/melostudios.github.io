@@ -39,6 +39,7 @@ export interface Session {
   togglePlay: () => void
   addTrack: () => void
   addBeat: () => void
+  addInstrument: () => void
   removeTrack: (trackId: string) => void
   importFiles: (files: File[]) => void
   pickFiles: () => void

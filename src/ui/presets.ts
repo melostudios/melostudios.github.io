@@ -1,5 +1,6 @@
-import { DRUMS, newBeat, type Beat, type Drum, type Kit } from '../studio/beat'
+import { DRUMS, MAX_STEPS, newBeat, STEPS_PER_BEAT, type Beat, type Drum, type Kit } from '../studio/beat'
 import { setTempo } from '../studio/edit'
+import type { Instrument, Note } from '../studio/notes'
 import { defaultEffects, type Effects, type Project } from '../studio/model'
 
 interface Recipe {
@@ -146,3 +147,28 @@ export const matchGroove = (beat: Beat, stepsPerBar: number) =>
     const wanted = withGroove(beat, g, stepsPerBar)
     return wanted.swing === beat.swing && DRUMS.every((d) => wanted.rows[d].steps.every((s, i) => s === beat.rows[d].steps[i]))
   })?.name
+
+export const INSTRUMENT_NAMES: Record<Instrument, string> = {
+  keys: 'Keys', organ: 'Organ', bells: 'Bells', pluck: 'Pluck', pad: 'Pad', lead: 'Lead', bass: 'Bass',
+}
+
+/** Drums of MIDI files, by key. */
+const MIDI_DRUMS: Record<Drum, number[]> = {
+  kick: [35, 36], snare: [38, 40], clap: [39], hat: [42, 44], open: [46, 49, 51, 52, 55, 57, 59],
+  tom: [41, 43, 45, 47, 48, 50], rim: [37, 56, 75, 76, 77], shaker: [54, 69, 70, 82],
+}
+
+/** Turns the notes of a drum track into steps. */
+export function drumBeat(notes: Note[], beats: number): Beat {
+  const beat = newBeat(Math.min(MAX_STEPS, beats * STEPS_PER_BEAT))
+  const rows = { ...beat.rows }
+  for (const drum of DRUMS) {
+    const steps = [...rows[drum].steps]
+    for (const n of notes) {
+      const step = Math.round(n.start * STEPS_PER_BEAT)
+      if (MIDI_DRUMS[drum].includes(n.pitch) && step < steps.length) steps[step] = Math.max(steps[step], n.strength)
+    }
+    rows[drum] = { ...rows[drum], steps }
+  }
+  return { ...beat, rows }
+}

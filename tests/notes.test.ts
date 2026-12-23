@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { readMidi } from '../src/studio/midi'
-import { addNotes, changeNotes, INSTRUMENTS, newPart, noteSound, parsePart, removeNotes, renderPart, resizePart, type Note } from '../src/studio/notes'
+import { addNotes, changeNotes, INSTRUMENTS, newPart, parsePart, removeNotes, renderPart, resizePart, type Instrument, type Note } from '../src/studio/notes'
 
 const RATE = 48000
 const note = (pitch: number, start: number, length = 1, strength = 1): Note => ({ pitch, start, length, strength })
+const noteSound = (instrument: Instrument, pitch: number, seconds: number, rate: number) =>
+  renderPart({ instrument, length: 16, notes: [note(pitch, 0, 2 * seconds)] }, 120, rate)
 const loudest = (x: Float32Array, from = 0, to = x.length) => x.subarray(from, to).reduce((m, v) => Math.max(m, Math.abs(v)), 0)
 
 /** How strongly a frequency is present, by correlation. */
@@ -44,6 +46,15 @@ describe('instruments', () => {
 })
 
 describe('parts', () => {
+  it('render a long and busy song without a wait', () => {
+    const notes = Array.from({ length: 4000 }, (_, i) => note(40 + (i % 40), i / 8, 0.5))
+    const part = { instrument: 'keys' as const, length: 512, notes }
+    renderPart(part, 120, RATE)
+    const before = performance.now()
+    renderPart(part, 120, RATE)
+    expect(performance.now() - before).toBeLessThan(1500)
+  })
+
   it('play each note on time', () => {
     const x = renderPart(addNotes(newPart(4), [note(60, 1), note(64, 3)]), 120, RATE)
     expect(loudest(x, 0, RATE / 2)).toBe(0)
@@ -69,8 +80,8 @@ describe('parts', () => {
     expect(parsePart(JSON.parse(JSON.stringify(part)))).toEqual(part)
     expect(parsePart('x')).toEqual(newPart())
     const odd = parsePart({ length: 1e9, instrument: 'constructor', notes: [{ pitch: 1e9, start: -4, length: 1e12, strength: 9 }, null, { start: NaN }] })
-    expect(odd.length).toBe(256)
-    expect(odd.notes[0]).toEqual(note(108, 0, 256))
+    expect(odd.length).toBe(2048)
+    expect(odd.notes[0]).toEqual(note(108, 0, 2048))
   })
 })
 

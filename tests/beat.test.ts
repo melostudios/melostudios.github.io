@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { beatSeconds, DRUMS, drumSound, KITS, newBeat, parseBeat, renderBeat, resizeBeat, setStep } from '../src/studio/beat'
 import { packProject, unpackProject } from '../src/studio/archive'
-import { addAsset, addBeat, addClip, addTrack, changeBeat, moveClips, separateBeat, setTempo, splitClips, trimClip } from '../src/studio/edit'
-import { beatAsset, newId, newProject, newTrack, parseProject } from '../src/studio/model'
+import { addAsset, addPattern, addClip, addTrack, changeBeat, moveClips, separatePattern, setTempo, splitClips, trimClip } from '../src/studio/edit'
+import { patternOf, newId, newProject, newTrack, parseProject } from '../src/studio/model'
 import { GROOVES, matchGroove, withGroove } from '../src/ui/presets'
 
 const RATE = 48000
@@ -74,12 +74,12 @@ describe('beat', () => {
 })
 
 describe('beats in a song', () => {
-  const song = addBeat(newProject(), newTrack('Beat'), setStep(newBeat(), 'kick', 0, 1))
+  const song = addPattern(newProject(), newTrack('Beat'), { beat: setStep(newBeat(), 'kick', 0, 1) })
   const [clip] = song.tracks[0].clips
 
   it('fills an empty song with eight patterns, or an existing one to its end', () => {
     expect(clip.duration).toBe(16)
-    const other = addBeat(trimClip(song, clip.id, 'end', 9), newTrack('Other'), newBeat())
+    const other = addPattern(trimClip(song, clip.id, 'end', 9), newTrack('Other'), { beat: newBeat() })
     expect(other.tracks[1].clips[0].duration).toBe(10)
   })
 
@@ -104,7 +104,7 @@ describe('beats in a song', () => {
 
   it('gives a part its own variation', () => {
     const split = splitClips(song, [clip.id], 8)
-    const varied = separateBeat(split, split.tracks[0].clips[1].id)
+    const varied = separatePattern(split, split.tracks[0].clips[1].id)
     const [a, b] = varied.tracks[0].clips
     const changed = changeBeat(varied, b.assetId, (x) => setStep(x, 'clap', 4, 1))
     expect(changed.assets[a.assetId].beat!.rows.clap.steps[4]).toBe(0)
@@ -117,7 +117,7 @@ describe('beats in a song', () => {
     expect(missing).toEqual([])
     const { project, audio } = await unpackProject(file)
     expect(audio.size).toBe(0)
-    expect(beatAsset(project, project.tracks[0])!.beat).toEqual(song.assets[clip.assetId].beat)
+    expect(patternOf(project, project.tracks[0])!.beat).toEqual(song.assets[clip.assetId].beat)
   })
 })
 
