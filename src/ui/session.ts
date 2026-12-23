@@ -31,6 +31,8 @@ export interface Session {
   setAdjusting: (adjusting: boolean) => void
   /** Listens to the song, or to the voice when it is alone, and finds its key. Null if there are too few notes. */
   findKey: (trackId: string) => Promise<KeyResult | null>
+  /** Adds an instrument that plays what is sung on a track, or in its selected clips. */
+  writeNotes: (trackId: string) => Promise<void>
   /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
   setStyle: (trackId: string, style: Style) => void
   /** Like `studio.edit`, for what must not change under a take in progress. */

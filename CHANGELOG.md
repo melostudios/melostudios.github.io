@@ -17,6 +17,7 @@ First public version.
 
 - Beat machine with eight drums, three kits and six grooves.
 - Seven instruments, a note editor, MIDI keyboards and MIDI files.
+- Hum or play a melody, and turn it into notes that an instrument plays.
 - Import of WAV, FLAC, MP3, Opus and M4A files.
 
 ### Voice

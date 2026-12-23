@@ -199,6 +199,9 @@ export const isPattern = (a: Asset) => a.beat !== undefined || a.part !== undefi
 /** The first pattern of a track, if it plays any. */
 export const patternOf = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find(isPattern)
 
+/** Whether a track holds real sound: a recording or an imported file. */
+export const hasRecording = (p: Project, track: Track) => track.clips.some((c) => !isPattern(p.assets[c.assetId]))
+
 /** How long a pattern lasts before it starts again, in seconds. */
 export const patternSeconds = ({ beat, part }: Pick<Asset, 'beat' | 'part'>, tempo: number) =>
   beat ? beatSeconds(beat, tempo) : partSeconds(part!, tempo)
