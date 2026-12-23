@@ -1,28 +1,35 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
-import type { Effects, Track, Tune } from '../studio/model'
+import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
+import { beatAsset, type Effects, type Track, type Tune } from '../studio/model'
 import { SCALES, type Scale } from '../studio/tune'
+import { BeatPanel } from './Beat'
 import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
 import { clamp, formatPan, shortcut } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
-  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, HARMONIES, KEYS, matchStyle, STYLES, styleEffects,
-  TUNE_STYLES, unit, unitAmount,
+  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, KEYS, matchGroove, matchStyle, STYLES,
+  styleEffects, TUNE_STYLES, unit, unitAmount, withGroove,
 } from './presets'
 import { useSession } from './session'
 import { prepare } from './waveform'
 
 type Page = 'tone' | 'space' | 'tune'
+type BeatPage = 'beat' | 'tone' | 'space'
 type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Effects>]
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
-  const [adjusting, setAdjusting] = useState(false)
+  const { studio, state, track, appearance, adjusting, setAdjusting, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [page, setPage] = useState<Page>('tone')
+  const [beatPage, setBeatPage] = useState<BeatPage>('beat')
   if (!track) return null
   const { effects } = track
+  // The selected part of the beat, or else its first part.
+  const chosen = track.clips.find((c) => clipIds.includes(c.id) && state.project.assets[c.assetId].beat)
+  const asset = chosen ? state.project.assets[chosen.assetId] : beatAsset(state.project, track)
+  const shown = asset ? beatPage : page
   const set = (change: Partial<Effects>, group?: string) =>
     studio.edit((p) => edit.updateTrack(p, track.id, { effects: { ...effects, ...change } }), group)
   const end = () => studio.endGesture()
@@ -64,6 +71,8 @@ export function Channel() {
             <button className="button small" onClick={duplicateClips} title={`Duplicate (${shortcut('⌘D')})`}>Duplicate</button>
             <button className="button small" onClick={removeClips} title={`Delete (${shortcut('⌫')})`}>Delete</button>
           </div>
+        ) : asset?.beat ? (
+          <Grooves assetId={asset.id} beat={asset.beat} />
         ) : (
           <div className="styles" role="group" aria-label="Voice style">
             {STYLES.map((s) => (
@@ -76,15 +85,18 @@ export function Channel() {
             {takesId === track.id ? 'Hide takes' : `${track.takes.length} takes`}
           </button>
         )}
-        {adjusting && <Segments<Page> label="Settings" value={page} onChange={setPage} options={[['tone', 'Tone'], ['space', 'Space'], ['tune', 'Tune']]} />}
+        {adjusting && (asset
+          ? <Segments<BeatPage> label="Settings" value={beatPage} onChange={setBeatPage} options={[['beat', 'Beat'], ['tone', 'Tone'], ['space', 'Space']]} />
+          : <Segments<Page> label="Settings" value={page} onChange={setPage} options={[['tone', 'Tone'], ['space', 'Space'], ['tune', 'Tune']]} />)}
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? 'Close' : 'Adjust'}
         </button>
       </div>
 
       {adjusting && (
-        <div className="panels">
-          {page === 'tone' && (
+        <div className={shown === 'beat' ? 'panels tall' : 'panels'}>
+          {shown === 'beat' && asset?.beat && <BeatPanel track={track} asset={asset} beat={asset.beat} />}
+          {shown === 'tone' && (
             <>
               <div className="panel equalizer">
                 <h3>EQ<Switch label="EQ" on={effects.eq.on} onChange={(on) => set({ eq: { ...effects.eq, on } })} /></h3>
@@ -93,7 +105,7 @@ export function Channel() {
               {knobs(tone)}
             </>
           )}
-          {page === 'space' && (
+          {shown === 'space' && (
             <>
               {knobs(space)}
               <div className="panel effect">
@@ -112,7 +124,7 @@ export function Channel() {
               </div>
             </>
           )}
-          {page === 'tune' && <TunePanel track={track} />}
+          {shown === 'tune' && <TunePanel track={track} />}
           <div className="panel output">
             <h3>Pan</h3>
             <PanSlider track={track} />
@@ -126,6 +138,20 @@ export function Channel() {
         </div>
       )}
     </section>
+  )
+}
+
+/** Ready-made patterns to start from. */
+function Grooves({ assetId, beat }: { assetId: string; beat: Beat }) {
+  const { studio, state } = useSession()
+  const perBar = state.project.beatsPerBar * STEPS_PER_BEAT
+  const current = matchGroove(beat, perBar)
+  return (
+    <div className="styles" role="group" aria-label="Groove">
+      {GROOVES.map((g) => (
+        <button key={g.name} aria-pressed={current === g.name} onClick={() => studio.edit((p) => edit.changeBeat(p, assetId, (b) => withGroove(b, g, perBar)))}>{g.name}</button>
+      ))}
+    </div>
   )
 }
 

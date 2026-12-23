@@ -1,13 +1,14 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
 import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
-import { packProject, PROJECT_EXTENSION, unpackProject, usedAssets, zipFiles } from './archive'
+import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, zipFiles } from './archive'
+import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
@@ -113,6 +114,8 @@ export class Studio {
   private monitor: AudioNode | null = null
   private readonly transport: Transport
   private readonly tuner: Tuner
+  /** What the audio of each beat was computed from. */
+  private readonly beats = new Map<string, { beat: Beat; duration: number; tempo: number }>()
   private current: StudioState
 
   private constructor(
@@ -268,12 +271,48 @@ export class Studio {
     if (project !== this.current.project) {
       const { monitoringTrackId } = this.current
       if (monitoringTrackId && !project.tracks.some((t) => t.id === monitoringTrackId)) this.setMonitoring(null)
+      const changed = this.prepareBeats(project)
       this.mixer.update(project)
       this.tuner.prepare(project)
       this.transport.update(project)
+      for (const { id, clips } of project.tracks) if (clips.some((c) => changed.has(c.assetId))) this.transport.refresh(id)
       this.scheduleSave()
     }
     this.set({ project, canUndo: this.history.canUndo, canRedo: this.history.canRedo })
+  }
+
+  // --- Beat machine ----------------------------------------------------------------------------
+
+  /** Computes the beats that changed, and returns their assets. */
+  private prepareBeats(project: Project): Set<string> {
+    const changed = new Set<string>()
+    for (const id of usedAssets(project)) {
+      const { beat, duration } = project.assets[id]
+      const known = this.beats.get(id)
+      if (!beat || (known?.beat === beat && known.duration === duration && known.tempo === project.tempo)) continue
+      const { sampleRate } = this.ctx
+      const samples = renderBeat(beat, project.tempo, duration, sampleRate)
+      const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
+      buffer.copyToChannel(samples, 0)
+      this.buffers.set(id, buffer)
+      this.peakCache.delete(id)
+      this.beats.set(id, { beat, duration, tempo: project.tempo })
+      changed.add(id)
+    }
+    return changed
+  }
+
+  /** Plays one drum right away, through the effects of a track. */
+  async playDrum(trackId: string, kit: Kit, drum: Drum) {
+    await this.ctx.resume()
+    const { sampleRate } = this.ctx
+    const samples = drumSound(kit, drum, sampleRate)
+    const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 })
+    buffer.copyToChannel(samples, 0)
+    const source = new AudioBufferSourceNode(this.ctx, { buffer })
+    source.connect(this.mixer.input(trackId))
+    source.onended = () => source.disconnect()
+    source.start()
   }
 
   // --- Playback --------------------------------------------------------------------------------
@@ -907,7 +946,7 @@ export class Studio {
   }
 
   private async moveProject(project: Project, to: FolderStore, from = project.id) {
-    for (const assetId of usedAssets(project)) {
+    for (const assetId of recordedAssets(project)) {
       const file = await this.storage.loadAudio(from, assetId)
       if (!file) continue // Already missing: the project says so when it opens.
       await to.saveAudio(project, project.assets[assetId], file)
@@ -957,7 +996,7 @@ export class Studio {
         const used = usedAssets(project)
         sessions = await this.storage.listSessions(project.id)
         await this.projects.pruneAudio(project.id, new Set([...used, ...mentionedAudio(raw)]))
-        for (const id of used) {
+        for (const id of recordedAssets(project)) {
           const file = await this.projects.loadAudio(project.id, id)
           const { name } = project.assets[id]
           if (!file) missing.push(name)
@@ -976,6 +1015,8 @@ export class Studio {
     this.buffers = buffers
     this.tuner.reset()
     this.peakCache.clear()
+    this.beats.clear()
+    this.prepareBeats(project)
     this.history = new History(project)
     this.transport.seek(0)
     this.transport.update(project)

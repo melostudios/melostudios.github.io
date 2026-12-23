@@ -1,5 +1,5 @@
 import type { Asset, Project } from './model'
-import { isIdentifier, newId } from './model'
+import { isIdentifier, newId, toStored } from './model'
 import type { ProjectStore, ProjectSummary } from './storage'
 
 /**
@@ -91,7 +91,7 @@ export class FolderStore implements ProjectStore {
     return this.alone(async () => {
       const place = await this.placeFor(project)
       if (Date.now() - (this.backedUp.get(project.id) ?? 0) > BACKUP_EVERY_MS) await this.backUp(project.id, place)
-      await this.writeProject(place, project)
+      await this.writeProject(place, toStored(project))
     })
   }
 
