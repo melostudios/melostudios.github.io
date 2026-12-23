@@ -1,20 +1,15 @@
-import { unzip, zip, type Zippable } from 'fflate'
 import { newId, parseProject, toStored, usedAssets, type Project } from './model'
+import { openZip, zipFiles, type ZipEntry } from './zip'
+
+/** Far more than any song needs: a hostile file could claim terabytes. */
+const LARGEST_PROJECT = 100 * 1024 * 1024
+const LARGEST_AUDIO = 4 * 1024 * 1024 * 1024
 
 /** A `.melo` file is an ordinary ZIP: `project.json` plus the original audio files. */
 export const PROJECT_EXTENSION = 'melo'
 
 /** Those that have a file. A beat is computed from its pattern. */
 export const recordedAssets = (p: Project) => new Set([...usedAssets(p)].filter((id) => !p.assets[id].beat))
-
-export async function zipFiles(files: { path: string; data: Blob }[]): Promise<Blob> {
-  const entries: Zippable = {}
-  // Audio barely compresses: storing it as is keeps saving fast.
-  for (const { path, data } of files) entries[path] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }]
-  return new Promise((resolve, reject) =>
-    zip(entries, (error, data) => (error ? reject(error) : resolve(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' })))),
-  )
-}
 
 /** Packs what is there: a backup without one recording is better than no backup. `missing` names the others. */
 export async function packProject(
@@ -36,26 +31,29 @@ export async function packProject(
 
 /** Opens a shared file as a new, separate project. */
 export async function unpackProject(file: Blob): Promise<{ project: Project; audio: Map<string, Blob> }> {
-  let entries: Record<string, Uint8Array>
+  let entries: Map<string, ZipEntry>
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    entries = await new Promise((resolve, reject) => unzip(bytes, (error, data) => (error ? reject(error) : resolve(data))))
+    entries = await openZip(file)
   } catch {
     throw new Error('This is not a Melo Studios project.')
   }
-  if (!entries['project.json']) throw new Error('This is not a Melo Studios project.')
+  const main = entries.get('project.json')
+  if (!main) throw new Error('This is not a Melo Studios project.')
   let data: unknown
   try {
-    data = JSON.parse(new TextDecoder().decode(entries['project.json']))
+    if (main.size > LARGEST_PROJECT) throw new Error('Too large.')
+    data = JSON.parse(await (await main.read()).text())
   } catch {
     throw new Error('The project file is damaged.')
   }
   const project = { ...parseProject(data), id: newId() }
   const audio = new Map<string, Blob>()
+  let left = LARGEST_AUDIO
   for (const id of recordedAssets(project)) {
-    const bytes = entries[`audio/${id}`]
-    if (!bytes) continue // The project still opens, and says what is missing.
-    audio.set(id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: project.assets[id].type }))
+    const entry = entries.get(`audio/${id}`)
+    if (!entry || (left -= entry.size) < 0) continue // The project still opens, and says what is missing.
+    const bytes = await entry.read().catch(() => null)
+    if (bytes) audio.set(id, bytes.slice(0, bytes.size, project.assets[id].type))
   }
   return { project, audio }
 }

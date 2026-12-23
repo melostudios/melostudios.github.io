@@ -16,7 +16,7 @@ const noise = spawn('pacat', ['--device=melo_voice_loop', '--rate=48000', '--cha
 noise.stdin.on('error', () => {}) // Closing it at the end is not a failure.
 const hiss = Buffer.from(Int16Array.from({ length: 96000 }, () => (Math.random() < 0.5 ? -4 : 4)).buffer)
 const hissTimer = setInterval(() => noise.stdin.writableLength < hiss.length && noise.stdin.write(hiss), 200)
-const server = await createServer({ server: { port: 4183 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4183 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',

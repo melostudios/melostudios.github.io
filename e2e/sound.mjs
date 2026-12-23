@@ -16,7 +16,7 @@ const noise = spawn('pacat', ['--device=melo_sound_loop', '--rate=48000', '--cha
 noise.stdin.on('error', () => {}) // Closing it at the end is not a failure.
 const hiss = Buffer.from(Int16Array.from({ length: 96000 }, () => (Math.random() < 0.5 ? -4 : 4)).buffer)
 const hissTimer = setInterval(() => noise.stdin.writableLength < hiss.length && noise.stdin.write(hiss), 200)
-const server = await createServer({ server: { port: 4188 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4188 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -196,6 +196,30 @@ try {
   })
   console.log(JSON.stringify(live))
   check(live.peak > 0.45 && live.jump < 0.03 && live.stops < 0.03, 'playing, looping and stopping do not click')
+
+  const switched = await page.evaluate(async () => {
+    const s = studio
+    await solo(sine(100, 4, 0.5))
+    const { id, effects } = s.project.tracks[0]
+    const tap = s.ctx.createScriptProcessor(4096, 1, 1)
+    const heard = []
+    tap.onaudioprocess = (e) => heard.push(...e.inputBuffer.getChannelData(0))
+    s.mixer.bus.connect(tap).connect(s.ctx.destination)
+    await s.play()
+    await sleep(500)
+    // A compressor that does nothing: only its insertion could be heard.
+    const turn = (on) => s.edit((p) => edit.updateTrack(p, id, { effects: { ...effects, compressor: { ...effects.compressor, on, ratio: 1 } } }))
+    heard.length = 0
+    for (const on of [true, false, true, false]) {
+      turn(on)
+      await sleep(300)
+    }
+    const x = Float32Array.from(heard)
+    await s.stop()
+    return { jump: jump(x), peak: peak(x), seconds: x.length / SR }
+  })
+  console.log(JSON.stringify(switched))
+  check(switched.jump < 0.01 && switched.seconds > 0.5, 'turning an effect on or off while playing does not click')
 
   const invalid = await page.evaluate(async () => {
     const bad = sine(440, 1, 0.3)

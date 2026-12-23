@@ -25,6 +25,7 @@ class Recorder extends AudioWorkletProcessor {
     this.zeros = 0
     this.silenceShare = 0
     this.heard = false
+    this.peaks = []
     this.port.onmessage = ({ data }) => {
       if (data.type === 'start') {
         this.reset()
@@ -87,11 +88,25 @@ class Recorder extends AudioWorkletProcessor {
     if (this.clipped) this.port.postMessage({ type: 'clipped', take: this.take })
   }
 
+  /** How loud each channel of the device has been. Reported, then forgotten, about once per second. */
+  watchChannels(channels) {
+    channels.forEach((samples, c) => {
+      let peak = this.peaks[c] ?? 0
+      for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]))
+      this.peaks[c] = peak
+    })
+    if (currentFrame % (128 * 256) === 0) {
+      this.port.postMessage({ type: 'peaks', peaks: this.peaks })
+      this.peaks = []
+    }
+  }
+
   process(inputs) {
     const input = inputs[0][0]
     const frames = input ? input.length : 128
 
     if (input) this.watchForSlips(input)
+    if (inputs[1].length > 1) this.watchChannels(inputs[1])
 
     if (this.active) {
       if (!this.clipped && currentFrame >= this.start) this.watchForClipping(inputs[1])
