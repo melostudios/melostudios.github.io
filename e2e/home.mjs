@@ -22,6 +22,7 @@ try {
   const click = async (name) => (await button(name)).click()
   const background = () => page.$eval('body', (b) => getComputedStyle(b).backgroundColor)
   const picture = () => page.$eval('.scene img', (i) => +getComputedStyle(i).opacity)
+  const waveTop = () => page.$eval('.scene', (s) => s.getBoundingClientRect().top)
   const settle = () => new Promise((r) => setTimeout(r, 400))
 
   await page.goto('http://localhost:4192/')
@@ -67,11 +68,11 @@ try {
   await page.waitForSelector('.project')
   check((await page.$eval('.project b', (b) => b.textContent)) === 'First song', 'coming back shows the projects')
   check((await page.$eval('.home h1', (h) => h.textContent)) === title, 'under the same title')
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector('.wave-strip canvas')
-    return canvas?.width > 300 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v) => v)
-  })
-  check(true, 'and the same wave')
+  check((await waveTop()) < 800 - 180 && (await picture()) === 0, 'with the wave below')
+  await page.$eval('.scene', (s) => scrollTo(0, s.offsetTop + innerHeight * 0.5))
+  await settle()
+  check((await picture()) === 1, 'which turns into the studio here too')
+  await page.evaluate(() => scrollTo(0, 0))
   check((await page.$eval('.project b', (b) => b.getBoundingClientRect().bottom)) < 800, 'without scrolling on a laptop')
   await click('Continue “First song”')
   await page.waitForSelector('.project-name')
@@ -109,6 +110,25 @@ try {
   await fresh.waitForSelector('.project-name')
   check(true, 'it moves once the other tab is closed')
   await apart.close()
+
+  for (let i = 0; i < 4; i++) {
+    await click('New project')
+    await page.waitForSelector('.project-name')
+    await page.$eval('.project-name', (field) => field.select())
+    await page.keyboard.type(`Song ${i}`)
+    await page.keyboard.press('Enter')
+    await settle()
+    await click('Projects')
+    await page.waitForSelector('.project')
+  }
+  check((await page.$$('.project')).length === 4 && (await waveTop()) < 800 - 180, 'many projects leave the wave in sight')
+  await click('All projects (5)')
+  check((await page.$$('.project')).length === 5, 'and are one click away')
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await page.reload()
+  await page.waitForSelector('.project')
+  await settle()
+  check((await picture()) === 1, 'without motion, the picture is there below the projects')
 
   // A first visit again, by somebody who wants no movement.
   const calm = await (await browser.createBrowserContext()).newPage()
