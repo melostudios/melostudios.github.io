@@ -2,7 +2,7 @@ import { parseBeat, type Beat } from './beat'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -10,6 +10,8 @@ export const MAX_TRACKS = 32
 export const MAX_DURATION = 24 * 60 * 60
 /** A beat lives in memory: it can last as long as a song, not a whole day. */
 export const MAX_BEAT_DURATION = 15 * 60
+/** All the beats of a project together: one hour takes about 700 MB of memory. */
+export const MAX_BEATS_DURATION = 60 * 60
 
 export interface Asset {
   id: string
@@ -93,7 +95,7 @@ export interface Track {
 }
 
 export interface Project {
-  version: typeof FORMAT_VERSION
+  version: 1 | typeof FORMAT_VERSION
   id: string
   name: string
   tempo: number
@@ -118,6 +120,28 @@ export function mentionedAudio(raw: unknown): Set<string> {
   }
   look(raw)
   return found
+}
+
+/** The recordings and beats that clips and takes play. */
+export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
+
+/**
+ * What to write when saving. The version is the oldest one able to read the project: a page that was
+ * opened before beats existed then refuses a song that has one, instead of saving it without its beats.
+ */
+export function toStored(p: Project): Project {
+  return { ...p, version: [...usedAssets(p)].some((id) => p.assets[id]?.beat) ? 2 : 1 }
+}
+
+/** Shortens the beats that are too long, so that together they fit in memory. */
+export function limitBeats(assets: Record<string, Asset>, used: Set<string>): Record<string, Asset> {
+  let left = MAX_BEATS_DURATION
+  return Object.fromEntries(Object.entries(assets).map(([id, a]) => {
+    if (!a.beat) return [id, a]
+    const duration = Math.min(a.duration, MAX_BEAT_DURATION, used.has(id) ? left : Infinity)
+    if (used.has(id)) left -= duration
+    return [id, duration === a.duration ? a : { ...a, duration }]
+  }))
 }
 
 export const newId = () => crypto.randomUUID()
@@ -179,27 +203,28 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (p.version !== FORMAT_VERSION) {
+  if (p.version !== 1 && p.version !== FORMAT_VERSION) {
     throw new Error(
       typeof p.version === 'number' && p.version > FORMAT_VERSION
         ? 'This project was made with a newer version of Melo Studios.'
         : 'This is not a Melo Studios project.',
     )
   }
-  const assets: Record<string, Asset> = Object.create(null)
+  const all: Record<string, Asset> = {}
   for (const raw of Object.values(object(p.assets, 'assets'))) {
     const a = object(raw, 'asset')
     const id = identifier(a.id)
     const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
-    assets[id] = {
+    all[id] = {
       id,
       name: text(a.name, 'Audio'),
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
-      duration: number(a.duration, 0, beat ? MAX_BEAT_DURATION : MAX_DURATION, 0),
+      duration: number(a.duration, 0, MAX_DURATION, 0),
       ...(beat && { beat }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
+  const assets = Object.assign(Object.create(null) as Record<string, Asset>, limitBeats(all, mentionedAudio(p.tracks)))
 
   const seen = new Set<string>()
   const unique = (value: unknown) => {

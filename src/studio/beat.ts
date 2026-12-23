@@ -136,8 +136,8 @@ const CHARACTERS: Record<Kit, Character> = {
   dust: { kick: { from: 150, to: 58, drop: 0.022, decay: 0.12, click: 0.2 }, snare: { tone: 210, decay: 0.075, noise: 1 }, hat: { decay: 0.018, open: 0.12 }, tom: 135, ceiling: 6000, drive: 2.6 },
 }
 
-/** Loudest point of each drum, so that a plain pattern is already balanced. */
-const PEAKS: Record<Drum, number> = { kick: 0.8, snare: 0.55, clap: 0.45, hat: 0.2, open: 0.22, tom: 0.5, rim: 0.35, shaker: 0.16 }
+/** Loudest point of each drum: a plain pattern is balanced, and leaves room for a voice on top. */
+const PEAKS: Record<Drum, number> = { kick: 0.4, snare: 0.28, clap: 0.23, hat: 0.1, open: 0.11, tom: 0.25, rim: 0.18, shaker: 0.08 }
 
 const sounds = new Map<string, Float32Array<ArrayBuffer>>()
 
