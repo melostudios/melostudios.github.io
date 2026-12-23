@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
 import { isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
+import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
 import { BeatPanel } from './Beat'
@@ -11,11 +12,14 @@ import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
   compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, INSTRUMENT_NAMES, KEYS, matchGroove, matchStyle, STYLES,
-  styleEffects, TUNE_STYLES, unit, unitAmount, withGroove,
+  keyName, TUNE_STYLES, unit, unitAmount, withGroove,
 } from './presets'
 import { NotesPanel } from './Notes'
 import { useSession } from './session'
 import { prepare } from './waveform'
+
+/** Below this confidence, the artist chooses the key. */
+const SURE = 0.5
 
 type Page = 'tone' | 'space' | 'tune'
 type PatternPage = 'pattern' | 'tone' | 'space'
@@ -23,7 +27,7 @@ type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Ef
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, adjusting, setAdjusting, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
+  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [page, setPage] = useState<Page>('tone')
   const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
@@ -35,7 +39,8 @@ export function Channel() {
   const set = (change: Partial<Effects>, group?: string) =>
     studio.edit((p) => edit.updateTrack(p, track.id, { effects: { ...effects, ...change } }), group)
   const end = () => studio.endGesture()
-  const style = matchStyle(effects, state.project.tempo)
+  const matched = matchStyle(effects, state.project.tempo)
+  const style = STYLES.find((s) => s.name === matched && (!s.tuned || track.tune.on))?.name
   const { delay } = effects
   const beat = 60 / state.project.tempo
   const echoTime = ECHO_BEATS.find(([, beats]) => Math.abs(beats * beat - delay.seconds) < 0.001)?.[1] ?? ''
@@ -80,7 +85,7 @@ export function Channel() {
         ) : (
           <div className="styles" role="group" aria-label="Voice style">
             {STYLES.map((s) => (
-              <button key={s.name} title={s.hint} aria-pressed={style === s.name} onClick={() => set(styleEffects(s, state.project.tempo))}>{s.name}</button>
+              <button key={s.name} title={s.hint} aria-pressed={style === s.name} onClick={() => setStyle(track.id, s)}>{s.name}</button>
             ))}
           </div>
         )}
@@ -176,6 +181,50 @@ function Instruments({ assetId, part }: { assetId: string; part: Part }) {
   )
 }
 
+/** Finds the key by listening. When it is not sure, the artist chooses. */
+function KeyFinder({ track }: { track: Track }) {
+  const { studio, state, attempt, findKey } = useSession()
+  const [listening, setListening] = useState(false)
+  const [found, setFound] = useState<KeyResult | null>()
+  const isKey = ({ tune }: Track, k: KeyGuess, cents = tune.cents) => tune.on && tune.key === k.key && tune.scale === k.scale && tune.cents === cents
+  const use = (guess: KeyGuess, cents: number) => studio.edit((p) => {
+    if (isKey(p.tracks.find((t) => t.id === track.id)!, guess, cents)) return p // Nothing to undo.
+    const keyed = edit.setKey(p, { ...guess, cents })
+    const { tune } = keyed.tracks.find((t) => t.id === track.id)!
+    return edit.updateTrack(keyed, track.id, { tune: { ...tune, on: true } })
+  })
+  const listen = () => attempt(async () => {
+    setListening(true)
+    try {
+      const result = await findKey(track.id)
+      if (!studio.project.tracks.some((t) => t.id === track.id)) return // The project may have changed meanwhile.
+      if (result && result.confidence >= SURE) use(result, result.cents)
+      setFound(result)
+    } finally {
+      setListening(false)
+    }
+  })
+  const silent = !state.project.tracks.some((t) => t.clips.length)
+  // Even a sure answer comes with the next one: it is often the relative key, which has the same notes.
+  const choices = found ? [found, ...found.alternatives.slice(0, found.confidence >= SURE ? 1 : 3)] : []
+  return (
+    <div className="key-finder">
+      <button className="button small" disabled={listening || silent || state.recordingTrackId !== null} onClick={listen}>{listening ? 'Listening…' : 'Find the key'}</button>
+      {choices.map((k) => (
+        <button
+          key={keyName(k)} className="button small choice" aria-pressed={isKey(track, k)}
+          onClick={() => use(k, found!.cents)}
+        >
+          {keyName(k)}
+        </button>
+      ))}
+      <span className="quiet" role="status">
+        {state.tuning ? 'Preparing…' : found === null ? 'Too few notes to tell. Choose the key yourself.' : found && found.confidence < SURE ? 'Not sure: which one sounds right?' : ''}
+      </span>
+    </div>
+  )
+}
+
 function TunePanel({ track }: { track: Track }) {
   const { studio, state } = useSession()
   const { tune } = track
@@ -208,7 +257,7 @@ function TunePanel({ track }: { track: Track }) {
             </select>
           </Field>
         </div>
-        <span className="quiet" role="status">{state.tuning ? 'Preparing…' : ''}</span>
+        <KeyFinder key={track.id} track={track} />
       </div>
       <div className="panel harmonies">
         <h3>Add a backing voice</h3>

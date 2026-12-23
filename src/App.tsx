@@ -15,7 +15,7 @@ import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
-import { drumBeat, GROOVES, withGroove } from './ui/presets'
+import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
 export function App() {
@@ -118,6 +118,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }
       if (deviceId) remember(MICROPHONE_KEY, deviceId)
     }
+    const findKey = (trackId: string) => {
+      const { tracks, assets } = studio.project
+      const music = tracks.some((t) => t.id !== trackId && !t.muted && t.clips.some((c) => !assets[c.assetId].beat))
+      return studio.findKey(music ? undefined : trackId)
+    }
     /** "Voice", then "Voice 2" and so on. */
     const numbered = (name: string) => {
       const taken = new Set(studio.project.tracks.map((t) => t.name))
@@ -192,6 +197,20 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }
       }),
       addTrack: () => attempt(() => createTrack(numbered('Voice'))),
+      findKey,
+      setStyle: (trackId, style) => attempt(async () => {
+        // The key of another voice is the key of the song.
+        const known = studio.project.tracks.find((t) => t.tune.on)?.tune
+        const search = style.tuned && !known
+        studio.edit((p) => withStyle(known && style.tuned ? edit.setKey(p, known) : p, trackId, style), 'style')
+        const found = search ? await findKey(trackId).catch(() => null) : null
+        // Something else may have been changed while listening.
+        if (found && studio.project.tracks.some((t) => t.id === trackId && t.tune.on)) {
+          studio.edit((p) => withStyle(edit.setKey(p, found), trackId, style), 'style')
+          notify(`Tuned to ${keyName(found)}. You can change the key in Adjust, Tune.`)
+        } else if (search) notify('Choose the key of your song in Adjust, Tune.')
+        studio.endGesture()
+      }),
       addBeat: unlessRecording(() => {
         const perBar = studio.project.beatsPerBar * STEPS_PER_BEAT
         addPattern('Beat', { beat: withGroove(newBeat(perBar), GROOVES[0], perBar) }, 8)

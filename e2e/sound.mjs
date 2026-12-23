@@ -186,6 +186,28 @@ try {
   })
   check(invalid.finite && Math.abs(invalid.peak - 0.3) < 0.01, 'invalid values in a file do not ruin the mix')
 
+  const key = await page.evaluate(async () => {
+    // D minor: Dm, Gm, A, Dm, under a voice that is left out of tune.
+    const notes = [[50, 62, 65, 69], [55, 62, 67, 70], [57, 61, 64, 69], [50, 62, 65, 69]]
+    const music = new Float32Array(SR * 8)
+    notes.forEach((chord, i) => {
+      for (const midi of chord) for (let k = 0; k < 2 * SR; k++) {
+        const phase = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * k) / SR
+        music[i * 2 * SR + k] += 0.05 * (Math.sin(phase) + Math.sin(2 * phase) / 2 + Math.sin(3 * phase) / 3) * Math.min(1, k / 500, (2 * SR - k) / 500)
+      }
+    })
+    await solo(music)
+    const song = await studio.findKey()
+    const track = await studio.findKey(studio.project.tracks[0].id)
+    studio.edit((p) => edit.setKey(p, song))
+    const { tune } = studio.project.tracks[0]
+    await studio.createProject()
+    addVoice()
+    return { song, track, tune, empty: await studio.findKey(studio.project.tracks[0].id) }
+  })
+  console.log(JSON.stringify(key))
+  check([key.song, key.track, key.tune].every((k) => k?.key === 2 && k.scale === 'minor') && key.empty === null, 'the key of a song is found and applied')
+
   // The computer sleeps during a take, then while the studio waits for the end of one.
   const asleep = await page.evaluate(async () => {
     const s = studio

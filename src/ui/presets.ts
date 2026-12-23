@@ -49,6 +49,7 @@ export const unitAmount = (e: { on: boolean; amount: number }) => (e.on ? knob(e
 const knob = (value: number) => Math.round(Math.min(100, Math.max(0, value)))
 
 export const KEYS = ['C', 'C♯ / D♭', 'D', 'D♯ / E♭', 'E', 'F', 'F♯ / G♭', 'G', 'G♯ / A♭', 'A', 'A♯ / B♭', 'B']
+export const keyName = ({ key, scale }: { key: number; scale: string }) => `${KEYS[key]} ${scale}`
 
 /** How strongly the voice is pulled to the notes. */
 export const TUNE_STYLES: { name: string; amount: number; speedMs: number }[] = [
@@ -93,9 +94,12 @@ export function tappedTempo(taps: number[]): number | null {
 }
 
 /** Starting points for a voice. Every value stays adjustable afterwards. */
-export const STYLES: { name: string; hint: string; effects: Effects }[] = [
+export interface Style { name: string; hint: string; effects: Effects; /** Also locks the voice to the notes of the key. */ tuned?: boolean }
+export const STYLES: Style[] = [
   { name: 'Natural', hint: 'Just you', effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
   { name: 'Studio', hint: 'Polished', effects: sound({ eq: [90, -2, 420, -3, 4], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.14 }) },
+  { name: 'Hard tune', hint: 'In key', tuned: true, effects: sound({ eq: [100, -2, 3000, 1, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 14, reverb: 0.16 }) },
+  { name: 'Double', hint: 'Wide', effects: { ...sound({ eq: [100, -2, 420, -2, 3], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.18 }), double: { on: true, amount: 0.7 } } },
   { name: 'Warm', hint: 'Close and round', effects: sound({ eq: [60, 3, 2600, -2, -1.5], soften: 40, squeeze: 45, reverb: 0.08 }) },
   { name: 'Bright', hint: 'Cuts through', effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
   { name: 'Dream', hint: 'Far away', effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
@@ -106,6 +110,19 @@ export const STYLES: { name: string; hint: string; effects: Effects }[] = [
 export const styleEffects = ({ effects }: { effects: Effects }, tempo: number): Effects => ({
   ...effects, delay: { ...effects.delay, seconds: Math.min(2, 0.75 * (60 / tempo)) },
 })
+
+/** Gives a style to a track. Leaving a tuned style also stops the correction it had turned on. */
+export function withStyle(p: Project, trackId: string, style: Style): Project {
+  return {
+    ...p,
+    tracks: p.tracks.map((t) => {
+      if (t.id !== trackId) return t
+      const before = STYLES.find((s) => s.name === matchStyle(t.effects, p.tempo))
+      const tune = style.tuned ? { ...t.tune, on: true, amount: 1, speedMs: 0 } : before?.tuned ? { ...t.tune, on: false } : t.tune
+      return { ...t, effects: styleEffects(style, p.tempo), tune }
+    }),
+  }
+}
 
 export const matchStyle = (effects: Effects, tempo: number) => STYLES.find((style) => same(styleEffects(style, tempo), effects))?.name
 

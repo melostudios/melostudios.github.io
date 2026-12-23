@@ -75,6 +75,8 @@ export interface Tune {
   speedMs: number
   /** Sings another note of the scale: 2 is a third above, -3 a fourth below, 7 an octave up in a scale of 7 notes. */
   harmony: number
+  /** Tuning of the song compared with A at 440 Hz, in hundredths of a semitone. */
+  cents: number
 }
 
 export interface Track {
@@ -107,7 +109,7 @@ export interface Project {
   assets: Record<string, Asset>
 }
 
-export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
+export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0, cents: 0 })
 
 /** Every recording a stored project mentions, even in a part that `parseProject` would drop. */
 export function mentionedAudio(raw: unknown): Set<string> {
@@ -306,6 +308,7 @@ function parseTune(raw: unknown): Tune {
     amount: number(t.amount, 0, 1, d.amount),
     speedMs: number(t.speedMs, 0, 500, d.speedMs),
     harmony: Math.round(number(t.harmony, -7, 7, d.harmony)),
+    cents: number(t.cents, -50, 50, d.cents),
   }
 }
 

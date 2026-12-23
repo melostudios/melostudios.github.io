@@ -122,21 +122,21 @@ try {
   await click('Projects')
   await click('New project')
   await page.waitForSelector('.empty')
-  await page.evaluate(() => {
+  const end = [0, 0xff, 0x2f, 0]
+  const importMidi = (...tracks) => page.evaluate((events) => {
     const chunk = (kind, bytes) => [...[...kind].map((x) => x.charCodeAt(0)), 0, 0, bytes.length >> 8, bytes.length & 255, ...bytes]
-    const end = [0, 0xff, 0x2f, 0]
-    const file = new File([new Uint8Array([
-      ...chunk('MThd', [0, 1, 0, 3, 0, 96]),
-      ...chunk('MTrk', [0, 0xff, 0x51, 3, 0x09, 0x27, 0xc0, ...end]),
-      ...chunk('MTrk', [0, 0xff, 3, 4, 66, 97, 115, 115, ...[0, 1, 2, 3].flatMap((i) => [i ? 91 : 0, 0x90, 48 + i, 127, 5, 48 + i, 0]), ...end]),
-      ...chunk('MTrk', [0, 0x99, 37, 100, 24, 0x89, 37, 0, ...end]),
-    ])], 'song.mid')
+    const file = new File([new Uint8Array([...chunk('MThd', [0, 1, 0, events.length, 0, 96]), ...events.flatMap((t) => chunk('MTrk', t))])], 'song.mid')
     const list = new DataTransfer()
     list.items.add(file)
     const input = document.querySelector('input[type=file][multiple]')
     input.files = list.files
     input.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  }, tracks)
+  await importMidi(
+    [0, 0xff, 0x51, 3, 0x09, 0x27, 0xc0, ...end],
+    [0, 0xff, 3, 4, 66, 97, 115, 115, ...[0, 1, 2, 3].flatMap((i) => [i ? 91 : 0, 0x90, 48 + i, 127, 5, 48 + i, 0]), ...end],
+    [0, 0x99, 37, 100, 24, 0x89, 37, 0, ...end],
+  )
   await page.waitForFunction(() => document.querySelectorAll('.row').length === 2)
   check((await page.$eval('.tempo', (t) => t.textContent)).startsWith('100') && (await page.$$eval('.clip', (all) => all.length)) === 2, 'a MIDI file gives its tracks and its tempo')
   check(near(await exported(), [0, 0.6, 1.2, 1.8]), 'and plays on time')
@@ -146,6 +146,32 @@ try {
   await (await page.waitForSelector('button.project')).click()
   await page.waitForSelector('.clip canvas')
   check((await count('.problem')) === 0 && near(await exported(), [0, 0.6, 1.2, 1.8]), 'the notes are back after a reload')
+
+  // A song in G major, then a voice: the key is found by listening.
+  await click('Projects')
+  await click('New project')
+  await page.waitForSelector('.empty')
+  const chords = [[55, 59, 62], [60, 64, 67], [62, 66, 69], [55, 59, 62], [52, 55, 59], [60, 64, 67], [62, 66, 69], [55, 59, 67]]
+  await importMidi([0, 0xff, 3, 4, 75, 101, 121, 115, ...chords.flatMap((c) => [
+    ...c.flatMap((p) => [0, 0x90, p, 100]), ...c.flatMap((p, i) => [...(i ? [0] : [0x81, 0x40]), 0x80, p, 0]),
+  ]), ...end])
+  await page.waitForFunction(() => document.querySelectorAll('.row').length === 1)
+  await click('Add track')
+  await click('VoiceRecord with your microphone')
+  await click('Hard tune')
+  await page.waitForFunction(() => document.querySelector('.toast.shown')?.textContent.includes('Tuned to G major'), { timeout: 30000 })
+  check(await page.$eval('.styles [aria-pressed=true]', (b) => b.textContent === 'Hard tune'), 'Hard tune finds the key of the song by itself')
+  if (!(await page.$('.panels'))) await click('Adjust')
+  await click('Tune')
+  await click('Find the key')
+  await page.waitForFunction(() => document.querySelectorAll('.choice').length >= 2, { timeout: 30000 })
+  check(await page.$eval('.choice', (b) => b.textContent === 'G major' && b.getAttribute('aria-pressed') === 'true'), 'the key can be found again, with another choice at hand')
+  await shot('key')
+  await click('Natural')
+  check(await page.$eval('.switch[aria-label=Tune]', (b) => b.getAttribute('aria-checked') === 'false'), 'leaving Hard tune stops the correction')
+  await click('Undo')
+  await click('Undo')
+  check((await page.$$('.styles [aria-pressed=true]')).length === 0, 'and one undo takes a style away')
 } catch (e) {
   check(false, e.message)
 } finally {

@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
+import type { KeyResult } from '../studio/key'
 import type { Track } from '../studio/model'
 import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
+import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
 export type DialogName = 'export' | 'audio' | 'commands' | 'add' | 'tempo' | 'track'
@@ -26,6 +28,10 @@ export interface Session {
   /** The settings of the selected track are open. */
   adjusting: boolean
   setAdjusting: (adjusting: boolean) => void
+  /** Listens to the song, or to the voice when it is alone, and finds its key. Null if there are too few notes. */
+  findKey: (trackId: string) => Promise<KeyResult | null>
+  /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
+  setStyle: (trackId: string, style: Style) => void
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
   setAppearance: (appearance: Appearance) => void

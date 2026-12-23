@@ -6,7 +6,7 @@ import { Field, Switch } from './controls'
 import { clamp, dbToTravel, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
-import { STYLES, styleEffects, tappedTempo, withTempo } from './presets'
+import { STYLES, tappedTempo, withTempo } from './presets'
 import { explain, OUTPUT_KEY, remember, saveFile, useFrame, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -364,7 +364,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Show the stage', shortcut: '3', run: () => setView('stage') },
       { name: 'Day or night', run: () => setAppearance({ ...appearance, theme: appearance.theme === 'dark' ? 'light' : 'dark' }) },
       ...(Object.keys(LOOKS) as LookName[]).map((look) => ({ name: `Look: ${LOOKS[look].label}`, run: () => setAppearance({ ...appearance, look }) })),
-      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => studio.edit((p) => edit.updateTrack(p, track.id, { effects: styleEffects(s, state.project.tempo) })) })) : []),
+      ...(track ? STYLES.map((s) => ({ name: `Voice style: ${s.name}`, run: () => session.setStyle(track.id, s) })) : []),
       ...state.project.tracks.flatMap((t) => [
         { name: `${t.solo ? 'Unsolo' : 'Solo'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { solo: !t.solo })) },
         { name: `${t.muted ? 'Unmute' : 'Mute'} ${t.name}`, run: () => studio.edit((p) => edit.updateTrack(p, t.id, { muted: !t.muted })) },
