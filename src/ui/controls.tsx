@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
 import type { Track } from '../studio/model'
 import * as edit from '../studio/edit'
 import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB, travelToDb, shortcut } from './format'
@@ -23,6 +23,24 @@ export function drag(
   addEventListener('pointermove', move)
   addEventListener('pointerup', finish)
   addEventListener('pointercancel', finish)
+}
+
+/** A panel that closes when the person clicks elsewhere or presses Escape. `box` holds the panel and its button. */
+export function usePopover() {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: globalThis.PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', outside)
+    addEventListener('keydown', escape)
+    return () => {
+      removeEventListener('pointerdown', outside)
+      removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return { open, setOpen, box }
 }
 
 /** Arrow keys on a custom control. Shift takes bigger steps. */

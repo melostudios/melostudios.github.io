@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import * as edit from '../studio/edit'
 import { clipEnd, projectDuration, snapTime, type Clip, type Take, type Track } from '../studio/model'
-import { arrowSteps, drag, Fader, IconButton, MuteSoloArm } from './controls'
+import { arrowSteps, drag, Fader, IconButton, MuteSoloArm, usePopover } from './controls'
 import { clamp } from './format'
 import { TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
@@ -20,7 +20,7 @@ interface Window {
 
 export function Arrange() {
   const session = useSession()
-  const { studio, state, appearance, select, addTrack } = session
+  const { studio, state, appearance, select } = session
   const { project, recordingTrackId } = state
   const scroller = useRef<HTMLElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
@@ -125,7 +125,7 @@ export function Arrange() {
       <div className="timeline" style={{ width: `calc(var(--header) + ${width}px)` }}>
         <div className="ruler-row">
           <div className="corner">
-            <IconButton icon="plus" label="Add track" onClick={addTrack} />
+            <AddMenu />
             <input
               type="range" min="0" max="100" value={zoom} aria-label="Zoom"
               onChange={(e) => zoomAround(+e.target.value, clamp(studio.position * scale - scroller.current!.scrollLeft, 0, lane.width))}
@@ -189,6 +189,24 @@ export function Arrange() {
         <div className="playhead" ref={playhead}><i /></div>
       </div>
     </section>
+  )
+}
+
+function AddMenu() {
+  const { addTrack, addBeat, pickFiles } = useSession()
+  const { open, setOpen, box } = usePopover()
+  const item = (label: string, run: () => void) => <button className="item" onClick={() => { setOpen(false); run() }}>{label}</button>
+  return (
+    <div className="menu" ref={box}>
+      <IconButton icon="plus" label="Add" pressed={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="menu-panel add" role="group" aria-label="Add">
+          {item('Voice or instrument', addTrack)}
+          {item('Beat', addBeat)}
+          {item('Import audio', pickFiles)}
+        </div>
+      )}
+    </div>
   )
 }
 
