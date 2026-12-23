@@ -18,11 +18,15 @@ import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LibraryDialog } from './ui/Library'
 import { LanguageSwitch } from './ui/LanguageSwitch'
 import { appearanceSettings, LOOKS, Mark, readAppearance, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
+import { LyricsPanel } from './ui/Lyrics'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { SeparationStatus } from './ui/Separate'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
+
+/** Below this share of sound with a clear pitch, a melody was probably mixed with something else. */
+const UNCLEAR = 0.5
 
 export function App() {
   useLanguage() // Draws everything again when it changes.
@@ -114,9 +118,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
+  const [lyrics, showLyrics] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
+  const listening = useRef(false)
 
   const session = useMemo<Session>(() => {
     const track = project.tracks.find((t) => t.id === selection.trackId) ?? project.tracks[0]
@@ -216,6 +222,30 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }),
       addTrack: () => attempt(() => createTrack(numbered(t('Voice')))),
       findKey,
+      writeNotes: async (trackId) => {
+        if (listening.current) return notify(t('Already listening. The notes will be there in a moment.'))
+        listening.current = true
+        try {
+          const from = studio.project
+          const { notes, clarity } = await studio.findMelody(trackId, clipIds)
+          const sung = studio.project.tracks.find((t) => t.id === trackId)
+          if (studio.project.id !== from.id || !sung) return // Another project was opened, or the track was removed.
+          if (!notes.length) return notify(t('No melody found. This works with one voice or one instrument at a time, not with a full song.'))
+          if (studio.state.recordingTrackId) return notify(t('The notes were not added because you are recording. Try again after the take.'))
+          const added = { ...newTrack(numbered(t('{name} notes', { name: sung.name.slice(0, 180) })), studio.project.tracks.length), icon: 'keys' }
+          studio.edit((p) => edit.addMelody(p, trackId, notes, added))
+          select(added.id)
+          setView('arrange')
+          setAdjusting(true)
+          notify(clarity < UNCLEAR
+            ? t('Some notes were hard to hear, so check them. It works best with one voice or one instrument at a time.')
+            : notes.length === 1
+              ? t('1 note written, with the timing of {name}. Choose an instrument, or change any note.', { name: sung.name })
+              : t('{n} notes written, with the timing of {name}. Choose an instrument, or change any note.', { n: notes.length, name: sung.name }))
+        } finally {
+          listening.current = false
+        }
+      },
       setStyle: (trackId, style) => attempt(async () => {
         // The key of another voice is the key of the song.
         const known = studio.project.tracks.find((t) => t.tune.on)?.tune
@@ -353,7 +383,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           session.importFiles([...e.dataTransfer.files])
         }}
       >
-        <TopBar />
+        <TopBar lyrics={lyrics} showLyrics={showLyrics} />
         <SeparationStatus />
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
@@ -370,6 +400,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         )}
         <main className="workspace">
           {project.tracks.length === 0 ? <EmptyProject /> : view === 'arrange' ? <Arrange /> : view === 'mix' ? <Mix /> : <Stage />}
+          {lyrics && <LyricsPanel onClose={() => showLyrics(false)} />}
           <TransportBar />
         </main>
         <Channel />
@@ -410,7 +441,7 @@ function EmptyProject() {
   )
 }
 
-function TopBar() {
+function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: boolean) => void }) {
   const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance, setAppearance } = useSession()
   const { project } = state
   const busy = state.recordingTrackId !== null
@@ -438,6 +469,7 @@ function TopBar() {
       <div className="actions">
         <IconButton icon="undo" label={t('Undo')} shortcut="⌘Z" disabled={!state.canUndo || busy} onClick={undo} />
         <IconButton icon="redo" label={t('Redo')} shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
+        <IconButton icon="lyrics" label={t('Lyrics')} pressed={lyrics} onClick={() => showLyrics(!lyrics)} />
         <IconButton icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />

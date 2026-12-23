@@ -1,10 +1,13 @@
+import { parseLyrics, type Lyrics } from '../lyrics/lyrics'
 import { beatSeconds, parseBeat, type Beat } from './beat'
 import { parseCredit, type Credit } from './credit'
 import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 4
+export const FORMAT_VERSION = 6
+/** Only the versions whose whole content is read here. 4 was never used. */
+const READABLE = [1, 2, 3, 5, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -107,7 +110,7 @@ export interface Track {
 }
 
 export interface Project {
-  version: 1 | 2 | 3 | typeof FORMAT_VERSION
+  version: number
   id: string
   name: string
   tempo: number
@@ -116,6 +119,8 @@ export interface Project {
   loop: { on: boolean; start: number; end: number }
   tracks: Track[]
   assets: Record<string, Asset>
+  /** The words of the song. Undefined when there are none. */
+  lyrics?: Lyrics
 }
 
 export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0, cents: 0 })
@@ -139,11 +144,11 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3) or licenses (4) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5) or licenses (6) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.credit) ? 4 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -197,6 +202,9 @@ export const isPattern = (a: Asset) => a.beat !== undefined || a.part !== undefi
 /** The first pattern of a track, if it plays any. */
 export const patternOf = (p: Project, track: Track) => track.clips.map((c) => p.assets[c.assetId]).find(isPattern)
 
+/** Whether a track holds real sound: a recording or an imported file. */
+export const hasRecording = (p: Project, track: Track) => track.clips.some((c) => !isPattern(p.assets[c.assetId]))
+
 /** How long a pattern lasts before it starts again, in seconds. */
 export const patternSeconds = ({ beat, part }: Pick<Asset, 'beat' | 'part'>, tempo: number) =>
   beat ? beatSeconds(beat, tempo) : partSeconds(part!, tempo)
@@ -223,9 +231,9 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (![1, 2, 3, FORMAT_VERSION].includes(p.version as number)) {
+  if (!READABLE.includes(p.version as number)) {
     throw new Error(
-      typeof p.version === 'number' && p.version > FORMAT_VERSION
+      Number.isInteger(p.version) && (p.version as number) > 1
         ? 'This project was made with a newer version of Melo Studios.'
         : 'This is not a Melo Studios project.',
     )
@@ -260,6 +268,7 @@ export function parseProject(data: unknown): Project {
   }
   const loop = object(p.loop ?? {}, 'loop')
   const loopStart = number(loop.start, 0, MAX_DURATION, 0)
+  const lyrics = parseLyrics(p.lyrics)
 
   return {
     version: FORMAT_VERSION,
@@ -270,6 +279,7 @@ export function parseProject(data: unknown): Project {
     masterGain: number(p.masterGain, 0, 4, 1),
     loop: { on: loop.on === true, start: loopStart, end: number(loop.end, loopStart, MAX_DURATION, loopStart + 8) },
     assets: { ...assets },
+    ...(lyrics && { lyrics }),
     tracks: list(p.tracks).map((raw) => {
       const t = object(raw, 'track')
       const clips = list(t.clips).map((rawClip): Clip => {

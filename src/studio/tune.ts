@@ -43,7 +43,8 @@ export function analyse(samples: Float32Array, sampleRate: number): Analysis {
   return { pitch, ...placeMarks(samples, sampleRate, pitch) }
 }
 
-export function findPitch(samples: Float32Array, sampleRate: number): Float32Array {
+/** `blur` is how imperfectly a sound may repeat itself and still be a note, from 0 to 1. */
+export function findPitch(samples: Float32Array, sampleRate: number, blur = VOICED): Float32Array {
   // A rough search at a low rate, then a precise one around the result.
   const factor = Math.max(1, Math.floor(sampleRate / 11000))
   const low = decimate(samples, factor)
@@ -70,11 +71,12 @@ export function findPitch(samples: Float32Array, sampleRate: number): Float32Arr
       sum += d
       difference[lag] = sum > 0 ? (d * lag) / sum : 1
     }
+    let least = blur
     for (let lag = shortest; lag <= longest; lag++) {
-      if (difference[lag] < VOICED && difference[lag] <= difference[lag + 1]) {
-        best = lag
-        break
-      }
+      if (difference[lag] >= least || difference[lag] > difference[lag + 1]) continue
+      best = lag
+      least = difference[lag]
+      if (least < VOICED) break // Good enough: a longer one would be an octave too low.
     }
     if (!best) continue
     pitch[n] = toMidi(sampleRate / refine(samples, start * factor, size * factor, best * factor, factor))

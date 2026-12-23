@@ -10,7 +10,7 @@ import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, isPattern, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
@@ -23,7 +23,8 @@ import { SCALES } from './tune'
 import type { Settings } from './markdown'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
-import { listenForKey, toMono } from './listen'
+import { listenForKey, listenForMelody, toMono } from './listen'
+import type { Melody } from './melody'
 
 const SAVE_DELAY_MS = 400
 /** Seconds after which a key held down goes silent. */
@@ -827,6 +828,35 @@ export class Studio {
       return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
     })
     return parts.length ? listenForKey(concat(parts), sr) : null
+  }
+
+  /**
+   * Writes down the notes of a track, or of some of its clips, where they are in the song. It hears the
+   * track as it is played, so with its pitch correction. Changes nothing by itself: `edit.addMelody`
+   * makes an instrument play the result.
+   */
+  async findMelody(trackId: string, clipIds: string[] = []): Promise<Melody> {
+    const { project } = this
+    const track = project.tracks.find((t) => t.id === trackId)
+    if (!track) throw new Error('Unknown track.')
+    const recorded = track.clips.filter((c) => !isPattern(project.assets[c.assetId]))
+    const chosen = recorded.filter((c) => clipIds.includes(c.id))
+    const clips = chosen.length ? chosen : recorded
+    if (!clips.length) return { notes: [], clarity: 0 }
+    const start = Math.min(...clips.map((c) => c.start))
+    const seconds = Math.max(...clips.map(clipEnd)) - start
+    if (seconds > MAX_PATTERN_DURATION) throw new Error('This track is too long to be turned into notes at once. Select some of its clips first.')
+    const buffers = await this.tuner.complete({ ...project, tracks: [{ ...track, clips }] })
+    const sr = this.ctx.sampleRate
+    const samples = new Float32Array(Math.ceil(seconds * sr) + clips.length)
+    for (const c of clips) {
+      const buffer = buffers(c.assetId, track)
+      if (!buffer) throw new Error('Some audio of this track is missing.')
+      const part = toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr))
+      samples.set(part.map((v) => v * c.gain), Math.round((c.start - start) * sr))
+    }
+    const { notes, clarity } = await listenForMelody(samples, sr)
+    return { clarity, notes: notes.map((n) => ({ ...n, start: n.start + start })) }
   }
 
   // --- Audio files -----------------------------------------------------------------------------

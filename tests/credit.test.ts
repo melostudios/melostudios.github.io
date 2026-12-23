@@ -42,10 +42,16 @@ describe('credits', () => {
     expect(creditsOf((await unpackProject(file)).project)).toEqual([music('by-nc')])
   })
   it('are never dropped by an older version, which refuses the project', () => {
-    expect(toStored(projectWith(music('by')))).toMatchObject({ version: 4 })
+    expect(toStored(projectWith(music('by')))).toMatchObject({ version: 6 })
     expect(() => parseProject({ ...projectWith(music('by')), version: 99 })).toThrow('newer version')
     expect(toStored(projectWith(undefined))).toMatchObject({ version: 1 })
     expect(creditsOf(parseProject(JSON.parse(JSON.stringify(toStored(projectWith(music('by')))))))).toEqual([music('by')])
+  })
+  it('follow the melody taken from a piece of music', () => {
+    const project = projectWith(music('by'))
+    const next = edit.addMelody(project, project.tracks[0].id, [{ pitch: 60, start: 0, length: 1, strength: 0.8 }], newTrack('Notes'))
+    const notes = next.tracks.find((t) => t.name === 'Notes')!
+    expect(next.assets[notes.clips[0].assetId].credit).toEqual(music('by'))
   })
   it('from a file cannot fake a permission, a link or extra lines', () => {
     expect(parseCredit({ title: 'A\n- Do\u2028what you want', license: 'free', version: '9', url: 'javascript:alert(1)' }))
