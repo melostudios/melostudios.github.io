@@ -26,7 +26,7 @@ try {
       return createObjectURL(blob)
     }
   })
-  const find = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}])`)
+  const find = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}][not(@disabled)])`)
   const click = async (name) => (await find(name)).click()
   const pressed = async (name) => (await find(name)).evaluate((b) => b.getAttribute('aria-pressed') === 'true')
   const count = async (selector) => (await page.$$(selector)).length
