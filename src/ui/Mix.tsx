@@ -60,7 +60,9 @@ export function Stage() {
   const [size, setSize] = useState({ width: 800, height: 500 })
   useLayoutEffect(() => {
     const el = room.current!
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight })
+    measure() // Before the first picture, so that nothing jumps.
+    const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
