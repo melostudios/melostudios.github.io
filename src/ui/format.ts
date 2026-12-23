@@ -45,3 +45,7 @@ export function formatBar(seconds: number, tempo: number, beatsPerBar: number): 
 export function formatDate(time: number): string {
   return new Date(time).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+/** 60 is C4, the middle of a piano. */
+export const noteName = (pitch: number) => NOTE_NAMES[pitch % 12] + (Math.floor(pitch / 12) - 1)

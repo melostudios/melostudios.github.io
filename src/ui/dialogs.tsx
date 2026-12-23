@@ -228,6 +228,30 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** What a new track can be. */
+export function AddDialog({ onClose }: { onClose: () => void }) {
+  const { addTrack, addBeat, addInstrument, pickFiles, appearance } = useSession()
+  const choices: [icon: TrackIconName, name: string, hint: string, run: () => void][] = [
+    ['voice', 'Voice', 'Record with your microphone', addTrack],
+    ['beat', 'Beat machine', 'Tap a rhythm on a grid', addBeat],
+    ['synth', 'Instrument', 'Draw a melody, or play it on a MIDI keyboard', addInstrument],
+    ['audio', 'Audio or MIDI files', 'Import a song, or its separate tracks', pickFiles],
+  ]
+  return (
+    <Dialog title="Add a track" onClose={onClose}>
+      <h2>Add a track</h2>
+      <div className="choices">
+        {choices.map(([icon, name, hint, run], i) => (
+          <button key={name} style={withColor(trackColor(appearance, i))} onClick={() => { onClose(); run() }}>
+            <span className="choice-icon"><TrackIcon name={icon} style={appearance.icons} /></span>
+            <span><b>{name}</b><span className="quiet">{hint}</span></span>
+          </button>
+        ))}
+      </div>
+    </Dialog>
+  )
+}
+
 export function TempoDialog({ onClose }: { onClose: () => void }) {
   const { studio, state } = useSession()
   const { tempo, beatsPerBar } = state.project
@@ -326,8 +350,9 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Split clip at the playhead', shortcut: 'T', run: session.splitClips },
       { name: 'Duplicate clip', shortcut: '⌘D', run: session.duplicateClips },
       { name: 'Delete clip', shortcut: '⌫', run: session.removeClips },
-      { name: 'Add track', run: session.addTrack },
+      { name: 'Add a voice track', run: session.addTrack },
       { name: 'Add a beat', run: session.addBeat },
+      { name: 'Add an instrument', run: session.addInstrument },
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },

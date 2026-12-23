@@ -1,4 +1,4 @@
-import type { Project, Track, Tune } from './model'
+import { isPattern, type Project, type Track, type Tune } from './model'
 import { isActive } from './tune'
 import { CANNOT_LOAD } from './codecs'
 import type { TuneReply, TuneRequest } from './tune.worker'
@@ -105,7 +105,7 @@ export class Tuner {
       .filter((t) => isActive(t.tune))
       .flatMap((t) =>
         [...new Set(t.clips.map((c) => c.assetId))]
-          .filter((assetId) => this.original(assetId) && !project.assets[assetId].beat) // A drum has no note to correct.
+          .filter((assetId) => this.original(assetId) && !isPattern(project.assets[assetId])) // Drums and instruments are in tune.
           .map((assetId) => ({ key: keyOf(t.tune, assetId), slot: slotOf(t.id, assetId), trackId: t.id, assetId, tune: t.tune })),
       )
   }
