@@ -1,4 +1,4 @@
-// Noise gate, de-esser, compressor, saturation and limiter. The browser's own compressor delays the signal by about 6 ms, which
+// Noise gate, de-esser, compressor and saturation. The browser's own compressor delays the signal by about 6 ms, which
 // would put a compressed track out of time with the others: these add no delay.
 class Dynamics extends AudioWorkletProcessor {
   static get parameterDescriptors() {
@@ -21,6 +21,10 @@ class Dynamics extends AudioWorkletProcessor {
 
   constructor() {
     super()
+    this.reset()
+  }
+
+  reset() {
     this.envelope = 0
     this.gateLevel = 0
     this.gateGain = 1
@@ -131,6 +135,12 @@ class Dynamics extends AudioWorkletProcessor {
     if (params.drive[0] > 0) {
       this.saturate(left, 0, params.drive[0])
       this.saturate(right, 1, params.drive[0])
+    }
+    // An invalid number in the sound must not stay in the memory of the effects.
+    if (!Number.isFinite(left[left.length - 1] + right[right.length - 1] + this.envelope + this.gateLevel + this.body)) {
+      left.fill(0)
+      right.fill(0)
+      this.reset()
     }
     return true
   }

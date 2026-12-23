@@ -1,5 +1,8 @@
 import { clipEnd, type Clip } from './model'
 
+/** Cutting a sound in the middle of a wave makes a click: every cut gets a fade this short, in seconds. */
+const EDGE = 0.003
+
 /** A stretch of the song, [from, to), that starts playing at `at` on the audio clock. */
 export interface Segment {
   at: number
@@ -23,34 +26,95 @@ export function levelAt(c: Clip, time: number): number {
 }
 
 /**
- * Schedules one clip for one segment, ignoring what falls before `notBefore`. Returns null when
- * there is nothing to hear. If it throws, nothing has started.
+ * The clip as it should be played. Where it cuts into a recording, it gets a very short fade. Where
+ * another sound follows at once, it lasts a little longer so that the two cross without a dip. The
+ * natural start and end of a file, and two clips that continue the same sound, are left untouched.
  */
-export function scheduleClip(
+export function withSoftEdges(clip: Clip, others: Clip[], audioDuration: number, sampleRate: number): Clip {
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.6 / sampleRate
+  const continues = (a: Clip, b: Clip) =>
+    a.assetId === b.assetId && a.gain === b.gain && !a.fadeOut && !b.fadeIn && same(a.offset + a.duration, b.offset)
+  const end = clipEnd(clip)
+  const before = others.find((c) => same(clipEnd(c), clip.start))
+  const after = others.find((c) => c !== clip && same(c.start, end))
+  let { fadeIn, fadeOut, duration } = clip
+  if (!fadeIn && clip.offset * sampleRate > 0.6 && !(before && continues(before, clip))) {
+    fadeIn = Math.min(EDGE, (duration - fadeOut) / 2)
+  }
+  const left = audioDuration - clip.offset - duration
+  if (!fadeOut && left * sampleRate > 2 && !(after && continues(clip, after))) {
+    if (after && left > EDGE) duration += fadeOut = EDGE
+    else fadeOut = Math.min(EDGE, duration - fadeIn)
+  }
+  return { ...clip, fadeIn, fadeOut, duration }
+}
+
+/**
+ * Schedules the clips of a track for one segment, ignoring what falls before `notBefore`. A clip that
+ * cannot be played is reported and does not prevent the others from playing.
+ */
+export function scheduleTrack(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  clips: Clip[],
+  buffers: (assetId: string) => AudioBuffer | undefined,
+  segment: Segment,
+  onError: (e: unknown) => void,
+  notBefore = segment.at,
+): Voice[] {
+  return clips.flatMap((clip) => {
+    const buffer = buffers(clip.assetId)
+    if (!buffer) return []
+    try {
+      const soft = withSoftEdges(clip, clips, buffer.duration, ctx.sampleRate)
+      return scheduleClip(ctx, destination, soft, buffer, segment, notBefore) ?? []
+    } catch (e) {
+      onError(e)
+      return []
+    }
+  })
+}
+
+/** Returns null when there is nothing to hear. If it throws, nothing has started. */
+function scheduleClip(
   ctx: BaseAudioContext,
   destination: AudioNode,
   clip: Clip,
-  buffer: AudioBuffer | undefined,
+  buffer: AudioBuffer,
   segment: Segment,
-  notBefore = segment.at,
+  notBefore: number,
 ): Voice | null {
   // Whole frames only: a fractional start would make the browser interpolate and blur the audio.
   const q = (t: number) => Math.round(t * ctx.sampleRate) / ctx.sampleRate
   const origin = segment.at - segment.from
+  const end = clipEnd(clip)
   const from = q(Math.max(clip.start, segment.from, notBefore - origin))
-  const to = q(Math.min(clipEnd(clip), segment.to))
-  if (!buffer || to <= from) return null
+  const to = q(Math.min(end, segment.to))
+  if (to <= from) return null
+
+  // Starting or looping in the middle of a sound cuts it too. Edits made while it plays do not
+  // (`notBefore`): the same sound goes on.
+  const edge = Math.min(EDGE, (to - from) / 2)
+  const cutIn = segment.from > clip.start && notBefore <= segment.at
+  const cutOut = segment.to < end
+  const gainAt = (t: number) =>
+    levelAt(clip, t - clip.start) *
+    (cutIn ? Math.min(1, Math.max(0, t - from) / edge) : 1) *
+    (cutOut ? Math.min(1, Math.max(0, to - t) / edge) : 1)
+  const corners = [clip.start + clip.fadeIn, end - clip.fadeOut, end]
+  if (cutIn) corners.push(from + edge)
+  if (cutOut) corners.push(to - edge, to)
 
   const source = ctx.createBufferSource()
   const envelope = ctx.createGain()
   source.buffer = buffer
-  const local = (t: number) => t - clip.start
-  const at = (t: number) => q(origin + t)
-  envelope.gain.setValueAtTime(levelAt(clip, local(from)), at(from))
-  for (const corner of [clip.start + clip.fadeIn, clipEnd(clip) - clip.fadeOut, clipEnd(clip)]) {
-    if (corner > from) envelope.gain.linearRampToValueAtTime(levelAt(clip, local(corner)), origin + corner)
+  const at = q(origin + from)
+  envelope.gain.value = gainAt(from) // Rounding can let one sample out before the first event.
+  envelope.gain.setValueAtTime(gainAt(from), at)
+  for (const corner of corners.sort((a, b) => a - b)) {
+    if (corner > from && (corner <= to || !cutOut)) envelope.gain.linearRampToValueAtTime(gainAt(corner), origin + corner)
   }
   source.connect(envelope).connect(destination)
-  source.start(at(from), q(clip.offset) + (from - q(clip.start)), to - from)
+  source.start(at, q(clip.offset) + (from - q(clip.start)), to - from)
   return { source, envelope }
 }
