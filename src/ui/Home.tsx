@@ -13,6 +13,9 @@ import './home.css'
 
 const REPO = 'https://github.com/melostudios/melostudios.github.io'
 
+/** Projects shown at first, so that the wave stays in sight below them. */
+const FEW = 4
+
 /** First screen: pick up a project, or discover the studio and create one. */
 export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   studio: Studio
@@ -31,6 +34,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   const { folder, folderNeedsPermission, problem } = useSyncExternalStore(studio.subscribe, () => studio.state)
 
   const [refused, setRefused] = useState(false)
+  const [all, setAll] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -133,7 +137,6 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             <div className="hero back">
               <h1>{t('A music studio nobody can take away.')}</h1>
             </div>
-            <Wave theme={theme} strip />
             <section className="desk" aria-label={t('Your projects')}>
               {folderNeedsPermission && (
                 <div className="folder-choice" role="group" aria-label={t('Working folder')}>
@@ -148,7 +151,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
               <div className="home-actions">{start}</div>
               {projects && projects.length > 0 && (
                 <ul>
-                  {projects.map((p) => (
+                  {(all ? projects : projects.slice(0, FEW)).map((p) => (
                     <li key={p.id}>
                       <button className="project" disabled={busy} onClick={() => open(p.id)}>
                         <Cover id={p.id} theme={theme} />
@@ -177,6 +180,9 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
                   ))}
                 </ul>
               )}
+              {!all && projects && projects.length > FEW && (
+                <button className="link" onClick={() => setAll(true)}>{t('All projects ({count})', { count: projects.length })}</button>
+              )}
               {note}
             </section>
           </>
@@ -188,7 +194,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             {note}
           </section>
         )}
-        {ready && <Tour theme={theme} wave={!returning} />}
+        {ready && <Tour theme={theme} />}
       </main>
       <footer>
         <nav aria-label={t('About')}>
@@ -219,14 +225,10 @@ function Cover({ id, theme }: { id: string; theme: Theme }) {
 }
 
 /** What the studio does, with real pictures of it (design/home-images.mjs). Only features that are online. */
-function Tour({ theme, wave }: { theme: Theme; wave: boolean }) {
+function Tour({ theme }: { theme: Theme }) {
   return (
     <div className="tour">
-      {wave ? <Wave theme={theme} /> : (
-        <section>
-          <img className="shot" src={`./home/arrange-${theme}.webp`} width="1440" height="820" loading="lazy" alt={t('The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.')} />
-        </section>
-      )}
+      <Wave theme={theme} />
       <section>
         <h2>{t('Sing it rough. Make it shine.')}</h2>
         <p className="lead">{t('Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.')}</p>
