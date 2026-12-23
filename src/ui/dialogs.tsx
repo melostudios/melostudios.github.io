@@ -5,6 +5,7 @@ import * as edit from '../studio/edit'
 import { Field, Switch } from './controls'
 import { clamp, dbToTravel, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
+import { PublishingConditions, TrackCredits } from './Library'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
 import { STYLES, styleEffects, tappedTempo, withTempo } from './presets'
 import { explain, OUTPUT_KEY, remember, saveFile, useFrame, useSession } from './session'
@@ -73,6 +74,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </select>
         </Field>
       )}
+      <PublishingConditions project={state.project} mix={content === 'mix'} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button className="button" onClick={onClose}>Cancel</button>
@@ -299,6 +301,7 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
           <button key={i} aria-label={`Color ${i + 1}`} aria-pressed={track.color % colors.length === i} style={withColor(color)} onClick={() => set({ color: i })} />
         ))}
       </div>
+      <TrackCredits track={track} />
       <div className="dialog-actions"><button className="button main" onClick={onClose}>Done</button></div>
     </Dialog>
   )
@@ -330,6 +333,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Add a beat', run: session.addBeat },
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
+      { name: 'Free music', run: () => setDialog('library') },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },
       { name: 'Audio input and output', run: () => setDialog('audio') },
       { name: 'Tempo', run: () => setDialog('tempo') },

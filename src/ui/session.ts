@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
+import type { Credit } from '../studio/credit'
 import type { Track } from '../studio/model'
 import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'tempo' | 'track'
+export type DialogName = 'export' | 'audio' | 'commands' | 'tempo' | 'track' | 'library'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -40,7 +41,8 @@ export interface Session {
   addTrack: () => void
   addBeat: () => void
   removeTrack: (trackId: string) => void
-  importFiles: (files: File[]) => void
+  /** `credit` is for music by somebody else. */
+  importFiles: (files: File[], credit?: Credit) => void
   pickFiles: () => void
   splitClips: () => void
   duplicateClips: () => void

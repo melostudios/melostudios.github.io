@@ -1,4 +1,5 @@
 import { beatSeconds, type Beat } from './beat'
+import type { Credit } from './credit'
 import {
   clipEnd, fitFades, MAX_BEAT_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, projectDuration,
   type Asset, type Clip, type Project, type Take, type Track,
@@ -69,6 +70,12 @@ export function updateTrack(
   change: Partial<Pick<Track, 'name' | 'color' | 'icon' | 'gain' | 'pan' | 'muted' | 'solo' | 'effects' | 'tune'>>,
 ): Project {
   return mapTrack(p, trackId, (t) => ({ ...t, ...change }))
+}
+
+/** Says who made an imported piece of music, or that it is the artist's own (`undefined`). */
+export function setCredit(p: Project, assetId: string, credit: Credit | undefined): Project {
+  const { credit: _, ...asset } = p.assets[assetId]
+  return addAsset(p, credit ? { ...asset, credit } : asset)
 }
 
 export function addAsset(p: Project, asset: Asset): Project {

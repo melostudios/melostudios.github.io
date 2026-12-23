@@ -90,6 +90,15 @@ My song/backup/previous.json
 
 Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 
+## Music by other authors
+
+`studio.importFiles(files, 0, credit)` keeps the author, license and source page of downloaded music in `asset.credit`, and `edit.setCredit` corrects them later.
+
+- `conditions(creditsOf(project))` says what the licenses ask for before publishing, and `creditsText` gives the credits to paste. Separate tracks are exported with a `CREDITS.txt`.
+- A license that is missing or unknown is never taken for a permission.
+- Links are typed by people or read from files: pass them through `webAddress`, which only accepts web pages.
+- The studio does not contact any of the music sites. They open in their own tab.
+
 ## Files
 
 | File | Role |
@@ -101,6 +110,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `limiter.worklet.js` | Master limiter |
 | `schedule.ts`, `transport.ts` | Clip scheduling, playback, loop, metronome, count-in |
 | `codecs.ts` | Import and export formats |
+| `credit.ts` | Licenses, credits and conditions to publish |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `folder.ts` | Projects in a folder of the computer |

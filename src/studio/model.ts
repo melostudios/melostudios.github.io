@@ -1,4 +1,5 @@
 import { parseBeat, type Beat } from './beat'
+import { parseCredit, type Credit } from './credit'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
@@ -19,6 +20,8 @@ export interface Asset {
   duration: number
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
+  /** For music by somebody else: its author and license. */
+  credit?: Credit
 }
 
 export interface Clip {
@@ -191,12 +194,14 @@ export function parseProject(data: unknown): Project {
     const a = object(raw, 'asset')
     const id = identifier(a.id)
     const beat = a.beat === undefined ? undefined : parseBeat(a.beat)
+    const credit = parseCredit(a.credit)
     assets[id] = {
       id,
       name: text(a.name, 'Audio'),
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
       duration: number(a.duration, 0, beat ? MAX_BEAT_DURATION : MAX_DURATION, 0),
       ...(beat && { beat }),
+      ...(credit && { credit }),
     }
   }
   if (list(p.tracks).length > MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)

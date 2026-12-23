@@ -11,6 +11,7 @@ import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } fr
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
+import { LibraryDialog } from './ui/Library'
 import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
 import { GROOVES, withGroove } from './ui/presets'
@@ -127,7 +128,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt, openMicrophone,
-      setDialog: (next) => (next === 'tempo' || next === 'export' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'library' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error('Wait for the import to finish.')
         await studio.stop()
@@ -170,11 +171,11 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       })),
       removeTrack: unlessRecording((id) => studio.edit((p) => edit.removeTrack(p, id))),
       pickFiles: unlessRecording(() => picker.current!.click()),
-      importFiles: unlessRecording((files) => attempt(async () => {
+      importFiles: unlessRecording((files, credit) => attempt(async () => {
         if (!files.length) return
         const empty = studio.project.tracks.length === 0
         setImporting((n) => n + files.length)
-        const { imported, failed } = await studio.importFiles(files).finally(() => setImporting((n) => n - files.length))
+        const { imported, failed } = await studio.importFiles(files, 0, credit).finally(() => setImporting((n) => n - files.length))
         if (empty && imported === 1) {
           // One song in an empty project: get ready to sing over it.
           const id = createTrack('Voice')
@@ -326,13 +327,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'audio' && <AudioDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
+      {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
     </SessionContext>
   )
 }
 
 function EmptyProject() {
-  const { record, pickFiles, addBeat, appearance } = useSession()
+  const { record, pickFiles, addBeat, setDialog, appearance } = useSession()
   return (
     <div className="empty">
       <h1>Start with your voice, a song or a beat</h1>
@@ -341,7 +343,7 @@ function EmptyProject() {
         <button className="button" onClick={pickFiles}><TrackIcon name="audio" style={appearance.icons} />Import a song</button>
         <button className="button" onClick={addBeat}><TrackIcon name="drums" style={appearance.icons} />Make a beat</button>
       </div>
-      <p className="quiet">You can also drop audio files here.</p>
+      <p className="quiet">You can also drop audio files here, or <button className="link" onClick={() => setDialog('library')}>find free music</button>.</p>
     </div>
   )
 }

@@ -193,7 +193,7 @@ export function Arrange() {
 }
 
 function AddMenu() {
-  const { addTrack, addBeat, pickFiles } = useSession()
+  const { addTrack, addBeat, pickFiles, setDialog } = useSession()
   const { open, setOpen, box } = usePopover()
   const item = (label: string, run: () => void) => <button className="item" onClick={() => { setOpen(false); run() }}>{label}</button>
   return (
@@ -204,6 +204,7 @@ function AddMenu() {
           {item('Voice or instrument', addTrack)}
           {item('Beat', addBeat)}
           {item('Import audio', pickFiles)}
+          {item('Free music', () => setDialog('library'))}
         </div>
       )}
     </div>

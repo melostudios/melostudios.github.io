@@ -22,7 +22,8 @@ One list, in order of priority. Voice comes first. The team works from the top, 
 | 16 | Automation of volume and effects | Planned | No |
 | 17 | Beat machine | Yes | Yes |
 | 18 | Instruments and note editor | Planned | Yes |
-| 19 | Library of free loops | Planned | Yes |
+| 19 | Free music: sites to search, license and author kept with the song | Yes | No |
+| 19b | Built-in library of free loops | Planned | Yes |
 | 20 | MIDI keyboards and files | Planned | No |
 | 21 | Lyrics on screen while recording | Planned | Yes |
 | 22 | Guitar and bass amps | Planned | No |
