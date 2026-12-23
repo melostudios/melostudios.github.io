@@ -9,7 +9,7 @@ import { useFrame, useSession } from './session'
 import { drawWaveform, prepare } from './waveform'
 
 const MAX_SCALE = 240 // pixels per second
-const WAVE_HEIGHT = 30
+const WAVE_HEIGHT = 32
 const MARGIN = 600 // pixels drawn on each side of the visible part
 
 /** The part of the timeline worth drawing, in pixels. Long songs would not fit in one canvas. */

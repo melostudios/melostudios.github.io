@@ -27,10 +27,12 @@ Four looks share the same layout, each with a day and a night mode. One icon in 
 
 | Look | Character | Fonts |
 | --- | --- | --- |
-| Minimal | Neutral, quiet | Geist |
+| Minimal | White by day, near black at night, as on the home page | Geist |
 | Clips | Cocoa, lilac, orange | Gabarito, Figtree |
-| Wave | Blue with a lime accent | Sora |
+| Wave | Blue with a coral accent | Sora |
 | Reel | Plum and yellow, rounded | Unbounded, Instrument Sans |
+
+The studio keeps what the home page promises: the same track colors, and the same rounded bars for the sound. Only what is chosen or under the pointer has a background. Menus and lists float, with rounded corners and a check mark.
 
 Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/look.tsx`. Logos are in `design/logo/`. The fonts are served by the app, so nothing is loaded from another site.
 
