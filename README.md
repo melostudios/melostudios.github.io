@@ -1,27 +1,65 @@
-# Melo Studios
+<div align="center">
 
-A free, open source music studio that runs in the browser. Record your voice, sing over a song, mix and export. Your music stays on your device: no account, no server, no ads.
+<a href="https://melostudios.github.io/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png" />
+    <img src="docs/images/banner-light.png" alt="Melo Studios. A music studio nobody can take away." width="100%" />
+  </picture>
+</a>
 
-**[Open the studio](https://melostudios.github.io/)** · [Try the design preview](https://melostudios.github.io/mockup/)
+Record your voice, sing over a song, mix and export, right in your browser.<br />
+Free and open source. No account, no ads, and your music stays on your device.
 
-![The studio, with eight tracks](docs/images/studio.png)
+**[Open the studio](https://melostudios.github.io/)** · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/melostudios/melostudios.github.io/issues/new/choose)
 
-> **Status: early version.** A first beta is planned for January 22, 2027. Keep a `.melo` copy of anything you care about.
+[![Tests](https://github.com/melostudios/melostudios.github.io/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/melostudios/melostudios.github.io/actions/workflows/pages.yml) [![License: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-555)](LICENSE)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/home/arrange-dark.webp" />
+  <img src="public/home/arrange-light.webp" alt="A song of eight tracks on the timeline of the studio" />
+</picture>
+
+> **Early version.** The first beta is planned for January 22, 2027. Keep a `.melo` copy of anything you care about.
 
 ## What it does today
 
-- **Record** on any track, with a count-in, over the rest of the song. The delay of your computer is measured and removed.
-- **Keep every take.** Turn on the loop and sing a verse several times, then drag across the takes to pick the best parts.
-- **Hear yourself** with effects while you sing, on headphones. The browser adds a short delay, and the app shows how long it is.
-- **Choose your gear:** microphone or audio interface, input on that interface, and headphones (Chrome and Edge).
-- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A) and sing over them.
-- **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
-- **Mix** with volume, pan, mute, solo, a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo, or pick a voice style in one click.
-- **Tune** a voice to the key of the song, from gentle to robotic, and add backing voices that sing in harmony.
-- **Export** the mix, every track, or the whole project as a `.melo` file.
-- **Four looks**, day and night, and four icon sets. Tell us which ones you prefer.
+### Record
 
-What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Sing over a song**, with a count-in. The delay of your computer is measured and removed.
+- **Keep every take.** Turn on the loop, sing a verse several times, then drag across the takes to pick the best parts.
+- **Hear yourself** with effects and tuning while you sing, on headphones. The browser adds a short delay, and the app shows how long it is.
+- **Choose your gear:** microphone or audio interface, input on that interface, and headphones.
+
+### Make a voice shine
+
+- **One click** for a voice style, then a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo.
+- **Tune** a voice to the key of the song, from gentle to robotic.
+- **Backing voices** that sing in harmony with yours.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/home/voice-dark.webp" />
+  <img src="public/home/voice-light.webp" alt="The voice styles, the EQ and the effects of a track" />
+</picture>
+
+### Build, mix and export
+
+- **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A), or write a rhythm with the **beat machine**.
+- **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
+- **Mix** with faders, or on the **Stage**: slide a track left or right, bring it closer to make it louder.
+- **Export** the mix, every track, or the whole project as a `.melo` file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/home/stage-dark.webp" />
+  <img src="public/home/stage-light.webp" alt="The Stage: each track is a circle in a room" />
+</picture>
+
+### Make it yours
+
+- **French or English**, day or night, four looks and four icon sets. Tell us which ones you prefer.
+
+What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md). You can also [try the design preview](https://melostudios.github.io/mockup/).
 
 ## Browser support
 
@@ -96,6 +134,7 @@ The target is an error under 10 ms after correction. The report contains your br
 | `src/studio/` | Studio engine: tracks, clips, mixer, effects, import, export and saving ([guide](docs/ENGINE.md)) |
 | `src/audio/wav.ts` | 24-bit WAV export |
 | `src/App.tsx`, `src/ui/` | User interface ([design guide](docs/DESIGN.md)) |
+| `src/i18n/` | French and English ([how to translate](docs/DESIGN.md#languages)) |
 | `public/mockup/` | Interactive design preview, separate from the studio |
 
 The app plays short sounds, finds them again in the microphone signal and works out the total delay. Each take is then moved earlier by that amount. The delay can change every time audio starts, so measure it again in each session.

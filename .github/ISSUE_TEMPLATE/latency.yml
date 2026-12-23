@@ -1,0 +1,37 @@
+name: Latency measurement
+description: Share a calibration result from your own hardware
+title: 'Latency: '
+body:
+  - type: markdown
+    attributes:
+      value: In the studio, click the headphones button, then **Measure delay**, **Check** and **Download report**. The report contains your browser, microphone name and measurements, never any audio.
+  - type: input
+    id: system
+    attributes:
+      label: Computer or phone, and its system
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+    validations:
+      required: true
+  - type: input
+    id: output
+    attributes:
+      label: Headphones or speakers
+      placeholder: Wired headphones, plugged into the interface
+    validations:
+      required: true
+  - type: input
+    id: gear
+    attributes:
+      label: Audio interface or USB microphone, if any
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Drag the `melo-latency.json` file here.
+    validations:
+      required: true
