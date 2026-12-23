@@ -19,7 +19,7 @@ A free, open source music studio that runs in the browser. Record your voice, si
 - **Make a beat** on a grid, and **play instruments** with a note editor or a MIDI keyboard.
 - **Mix** with volume, pan, mute, solo, a visual EQ, noise clean-up, softer "s" sounds, a compressor, warmth, doubling, chorus, reverb and echo, or pick a voice style in one click.
 - **Tune** a voice to the key of the song, which the studio can find by listening, from gentle to robotic, and add backing voices that sing in harmony.
-- **Export** the mix, every track, or the whole project as a `.melo` file.
+- **Export** the mix, a short excerpt to post, every track, or the whole project as a `.melo` file.
 - **Four looks**, day and night, and four icon sets. Tell us which ones you prefer.
 
 What comes next, in order: [docs/ROADMAP.md](docs/ROADMAP.md).

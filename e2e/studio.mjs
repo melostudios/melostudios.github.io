@@ -148,6 +148,25 @@ try {
     else if (f !== 'stems') check(Math.abs(r.lag) <= 48, `${f} round trip stays in time (${r.lag} samples)`)
   }
 
+  const excerpt = await page.evaluate(async () => {
+    const s = window.studio
+    const { loop } = s.project
+    s.edit((p) => ({ ...p, loop: { on: false, start: 0.5, end: 2 } }))
+    const mix = (await s.render()).getChannelData(0)
+    const ctx = new OfflineAudioContext(2, SR, SR)
+    const cut = (await codecs.decodeAudio(ctx, await s.exportExcerpt('wav32'))).getChannelData(0)
+    const first = 0.5 * SR
+    let diff = 0
+    for (let i = 0.02 * SR; i < cut.length * 0.7; i++) diff = Math.max(diff, Math.abs(cut[i] - mix[first + i]))
+    s.edit((p) => ({ ...p, loop: { on: false, start: 3000, end: 3010 } }))
+    const empty = await s.exportExcerpt('wav16').then(() => 'exported', (e) => e.message)
+    s.edit((p) => ({ ...p, loop }))
+    return { seconds: cut.length / SR, diff, ends: [cut[0], cut.at(-1)], empty }
+  })
+  console.log(JSON.stringify(excerpt))
+  check(Math.abs(excerpt.seconds - 1.5) < 0.001 && excerpt.diff < 1e-4 && excerpt.ends.every((v) => v === 0), 'an excerpt sounds like the mix, and fades at both ends')
+  check(excerpt.empty === 'There is no music inside the loop.', 'an empty loop is refused')
+
   const saved = await page.evaluate(async () => {
     const s = window.studio
     const file = await s.exportProject()

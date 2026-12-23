@@ -28,6 +28,6 @@ First public version.
 ### Mix and save
 
 - Volume, pan, mute, solo, and a stage where tracks are placed by hand.
-- Export of the mix, of every track, or of the whole project.
+- Export of the mix, of a short excerpt, of every track, or of the whole project.
 - Projects saved in a folder of the computer, each with its `.melo` file, or in the browser.
 - Works without a network after the first visit.

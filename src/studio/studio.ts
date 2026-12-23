@@ -793,14 +793,14 @@ export class Studio {
 
   // --- Export ----------------------------------------------------------------------------------
 
-  /** Renders faster than real time through the same mixer as playback. */
-  async render(project = this.project): Promise<AudioBuffer> {
+  /** Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds, when it is given. */
+  async render(project = this.project, until = Infinity): Promise<AudioBuffer> {
     const duration = projectDuration(project)
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
     const buffers = await this.tuner.complete(project)
     const delay = mixDelay(sr)
-    const length = Math.ceil((duration + effectsTail(project)) * sr)
+    const length = Math.ceil(Math.min(until, duration + effectsTail(project)) * sr)
     const offline = new OfflineAudioContext(2, length + delay, sr)
     const mixer = await Mixer.create(offline)
     mixer.update(project, false)
@@ -819,6 +819,17 @@ export class Studio {
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
     const file = await encodeAudio(await this.render(), format, kbps)
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
+  }
+
+  /** The part of the mix inside the loop, for a short post. It fades out, and starts without a click. */
+  async exportExcerpt(format: ExportFormat): Promise<File> {
+    const { start, end } = this.project.loop
+    if (end - start < MIN_LOOP) throw new Error('The loop is too short.')
+    if (start >= projectDuration(this.project)) throw new Error('There is no music inside the loop.')
+    // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
+    const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
+    const file = await encodeAudio(excerpt, format)
+    return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
   /** One file per track, all of the same length, in a ZIP. Muted tracks are included. */
@@ -1223,6 +1234,23 @@ export function loudestChannel(peaks: number[]): number | null {
   const loudest = Math.max(...peaks)
   const channel = peaks.indexOf(loudest)
   return loudest > 0.01 && peaks.every((p, i) => i === channel || p < loudest / 4) ? channel : null
+}
+
+/** Copies a section of a mix, with a fade in too short to soften the first beat, and a longer fade out. */
+function cutExcerpt(mix: AudioBuffer, start: number, end: number): AudioBuffer {
+  const { sampleRate, numberOfChannels } = mix
+  const first = Math.round(start * sampleRate)
+  const length = Math.min(mix.length, Math.round(end * sampleRate)) - first
+  const fadeIn = Math.round(0.01 * sampleRate)
+  const fadeOut = Math.round(Math.min(0.5 * sampleRate, length / 4))
+  const excerpt = new AudioBuffer({ length, sampleRate, numberOfChannels })
+  for (let c = 0; c < numberOfChannels; c++) {
+    const samples = mix.getChannelData(c).slice(first, first + length)
+    for (let i = 0; i < fadeIn && i < length; i++) samples[i] *= i / fadeIn
+    for (let i = 0; i < fadeOut; i++) samples[length - 1 - i] *= i / fadeOut
+    excerpt.copyToChannel(samples, c)
+  }
+  return excerpt
 }
 
 /** Cuts a recording into takes: one, or one per loop. All of them share the same audio file. */

@@ -21,7 +21,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
-type Content = 'mix' | 'stems' | 'project'
+type Content = 'mix' | 'excerpt' | 'stems' | 'project'
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { studio, state, notify } = useSession()
@@ -31,6 +31,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [available, setAvailable] = useState<ExportFormat[]>(['wav24', 'wav16', 'wav32'])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const { loop } = state.project
 
   useEffect(() => {
     let open = true
@@ -46,7 +47,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setWorking(true)
     setError('')
     try {
-      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
+      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
       saveFile(file)
       notify(`Exported ${file.name}`)
       onClose()
@@ -62,10 +63,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <Field label="What">
         <select value={content} disabled={working} onChange={(e) => setContent(e.target.value as Content)}>
           <option value="mix">Full mix</option>
+          <option value="excerpt">Excerpt, for a short post</option>
           <option value="stems">Every track, as separate files</option>
           <option value="project">Complete project, to keep or continue elsewhere</option>
         </select>
       </Field>
+      {content === 'excerpt' && (
+        <p className="quiet">
+          The section inside the loop: {Math.round((loop.end - loop.start) * 10) / 10} seconds, with a soft ending. To choose
+          another one, drag along the top of the timeline.
+        </p>
+      )}
       {content !== 'project' && (
         <Field label="Format">
           <select value={format} disabled={working} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
