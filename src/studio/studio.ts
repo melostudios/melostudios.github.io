@@ -3,14 +3,14 @@ import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, usedAssets, zipFiles } from './archive'
 import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
-import { decodeAudio, encodeAudio, EXPORT_FORMATS, type ExportFormat } from './codecs'
+import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
-import { Mixer, effectsTail } from './mixer'
+import { Mixer, effectsTail, mixDelay } from './mixer'
 import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
-import { scheduleClip } from './schedule'
+import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
@@ -98,6 +98,8 @@ export class Studio {
   private releaseLock: () => void = () => {}
   private renameTimer: ReturnType<typeof setTimeout> | undefined
   private failingSince = 0
+  /** Sessions whose take is written, to end once the project that uses it is written too. */
+  private written = new Set<string>()
   /** Recordings that exist only in memory, because they could not be written yet. */
   private unsaved = new Map<string, { asset: Asset; name: string; file: Blob; sessionId: string }>()
   /** Imports and changes of project take turns, so that nothing lands in the wrong project. */
@@ -131,6 +133,7 @@ export class Studio {
     this.tuner.onError = (e) => this.fail(e)
     this.transport = new Transport(ctx, mixer, (id, track) => this.tuner.buffer(track, id))
     this.transport.onError = (e) => this.fail(e)
+    ctx.addEventListener('statechange', this.onAudioState)
     this.transport.onEnd = () => this.set({ playing: false })
     this.current = {
       project: history.present,
@@ -172,6 +175,11 @@ export class Studio {
     await studio.restoreFolder()
     // Ask the browser not to evict the projects when it runs low on space.
     void navigator.storage?.persist?.()
+    // Once the studio is on screen, get the parts needed later: an update of the site would remove them.
+    setTimeout(() => {
+      studio.tuner.warmUp()
+      prepareCodecs().catch(() => {}) // Reported when they are needed.
+    }, 3000)
     return studio
   }
 
@@ -188,6 +196,24 @@ export class Studio {
     this.releaseLock()
     await this.ctx.close()
     this.storage.close()
+  }
+
+  /** Starts the audio clock. The browser gives no answer when there is no usable output. */
+  private async wake() {
+    if (this.ctx.state === 'running') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const silence = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('The sound output does not respond. Check that it is connected, or choose another one.')), 5000)
+    })
+    await Promise.race([this.ctx.resume(), silence]).finally(() => clearTimeout(timer))
+  }
+
+  /** The system stopped the sound: the computer slept, or the output disappeared. */
+  private onAudioState = () => {
+    if (this.ctx.state === 'running' || this.ctx.state === 'closed' || !this.current.playing) return
+    const wasRecording = this.current.recordingTrackId !== null
+    this.set({ problem: `The sound was interrupted by the computer.${wasRecording ? ' The take is kept up to that point.' : ''}` })
+    void this.stop()
   }
 
   // --- State -----------------------------------------------------------------------------------
@@ -298,7 +324,7 @@ export class Studio {
 
   async play() {
     if (this.current.playing) return
-    await this.ctx.resume()
+    await this.wake()
     let from = this.transport.position
     if (!this.project.loop.on && from >= projectDuration(this.project)) from = 0
     try {
@@ -356,7 +382,7 @@ export class Studio {
   async openMicrophone(deviceId?: string) {
     this.refuseWhileRecording()
     this.closeMicrophone()
-    await this.ctx.resume()
+    await this.wake()
     const mic = await Microphone.open(this.ctx, deviceId)
     this.mic = mic
     mic.onClipped = () => this.set({ inputClipped: true })
@@ -451,7 +477,7 @@ export class Studio {
 
   /** What singers would hear between their voice and its return in the headphones. */
   get monitoringDelayMs(): number | null {
-    return this.mic && this.latencyMs(this.mic)
+    return this.mic && this.latencyMs(this.mic) + (1000 * mixDelay(this.ctx.sampleRate)) / this.ctx.sampleRate
   }
 
   private latencyMs(mic: Microphone): number {
@@ -490,13 +516,14 @@ export class Studio {
     if (this.changing) throw new Error('Wait until the project is open.')
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
-    await this.ctx.resume()
+    await this.wake()
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
     const from = looping ? loop.start : this.transport.stop()
     this.transport.stop()
     const sr = this.ctx.sampleRate
-    const latency = this.latencyMs(mic) / 1000
+    // The calibration signal does not go through the mix, the music does.
+    const latency = this.latencyMs(mic) / 1000 + mixDelay(sr) / sr
     const { slipped } = mic
     const session: RecordingSession = {
       id: newId(), projectId: this.project.id, trackId, sampleRate: sr, start: from, latency,
@@ -551,7 +578,7 @@ export class Studio {
       this.stopTake = null
       this.transport.stop()
       // The last notes are still on their way in: wait for them.
-      mic.stop(Math.round((Math.max(this.ctx.currentTime, at) + this.latencyMs(mic) / 1000) * sr))
+      mic.stop(Math.round((Math.max(this.ctx.currentTime, at) + this.latencyMs(mic) / 1000) * sr) + mixDelay(sr))
     }
     this.take = (async () => {
       try {
@@ -692,14 +719,21 @@ export class Studio {
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
     const buffers = await this.tuner.complete(project)
-    const offline = new OfflineAudioContext(2, Math.ceil((duration + effectsTail(project)) * sr), sr)
+    const delay = mixDelay(sr)
+    const length = Math.ceil((duration + effectsTail(project)) * sr)
+    const offline = new OfflineAudioContext(2, length + delay, sr)
     const mixer = await Mixer.create(offline)
     mixer.update(project, false)
     const segment = { at: 0, from: 0, to: duration }
     for (const track of project.tracks) {
-      for (const clip of track.clips) scheduleClip(offline, mixer.input(track.id), clip, buffers(clip.assetId, track), segment)
+      scheduleTrack(offline, mixer.input(track.id), track.clips, (id) => buffers(id, track), segment, (e) => {
+        throw e // An export is complete, or fails.
+      })
     }
-    return offline.startRendering()
+    const late = await offline.startRendering()
+    const mix = new AudioBuffer({ length, sampleRate: sr, numberOfChannels: 2 })
+    for (let c = 0; c < 2; c++) mix.copyToChannel(late.getChannelData(c).subarray(delay), c)
+    return mix
   }
 
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
@@ -1027,15 +1061,16 @@ export class Studio {
     const { project, projects } = this
     this.saveQueue = this.saveQueue.then(async () => {
       try {
-        const written: string[] = []
         for (const [id, { asset, file, sessionId }] of [...this.unsaved]) {
           await projects.saveAudio(project, asset, file)
           this.unsaved.delete(id)
-          written.push(sessionId)
+          this.written.add(sessionId)
         }
         await projects.saveProject(project)
         // The safety copies are only useful until here.
-        for (const id of written) await this.storage.endSession(id).catch(() => {})
+        for (const id of this.written) {
+          await this.storage.endSession(id).then(() => this.written.delete(id), () => {})
+        }
         this.failingSince = 0
         if (this.current.unsavedTakes.length) this.set({ unsavedTakes: [] })
         if (this.project === project) this.set({ saving: 'saved' })

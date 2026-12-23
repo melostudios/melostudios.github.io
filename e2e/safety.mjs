@@ -110,6 +110,24 @@ try {
   check(full.during.seconds > 4.5 && full.during.saving === 'failed' && full.during.heard > 4.5 && full.during.backup > 700000 && full.during.wav > 700000 && full.during.listed.length === 1 && full.during.listed[0].name === 'Voice', 'a take that cannot be written stays on its track, and can be exported')
   check(full.refused && full.saving === 'saved' && full.reopened.length === 1 && full.reopened[0] > 4.5 && !full.recovered && !full.unsaved, 'it is saved by itself once there is space, before anything else')
 
+  const once = await page.evaluate(async () => {
+    const s = window.studio
+    await s.createProject()
+    addVoice()
+    await s.record(s.project.tracks[0].id)
+    await sleep(1500)
+    const real = s.storage.saveProject
+    s.storage.saveProject = () => Promise.reject(new Error('There is no space left.'))
+    await s.stop()
+    s.storage.saveProject = real
+    await s.flush()
+    const id = s.project.id
+    await s.createProject()
+    await s.openProject(id)
+    return { tracks: s.project.tracks.length, takes: s.project.tracks[0].takes.length, recovered: s.state.recovered }
+  })
+  check(once.tracks === 1 && once.takes === 1 && !once.recovered, 'a take written before its project does not come back twice')
+
   const mixed = await page.evaluate(async () => {
     const s = window.studio
     await s.createProject('A')

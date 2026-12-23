@@ -1,5 +1,6 @@
 import type { Project, Track, Tune } from './model'
 import { isActive } from './tune'
+import { CANNOT_LOAD } from './codecs'
 import type { TuneReply, TuneRequest } from './tune.worker'
 
 interface Job {
@@ -28,6 +29,8 @@ export class Tuner {
   onError: (e: Error) => void = () => {}
   private worker: Worker | null = null
   private ready = new Map<string, AudioBuffer>()
+  /** Not tried again by themselves, only for an export. */
+  private failures = new Map<string, Error>()
   /** Latest version heard, by track and recording. */
   private latest = new Map<string, string>()
   private queue: Job[] = []
@@ -63,24 +66,38 @@ export class Tuner {
   async complete(project: Project): Promise<(assetId: string, track: Track) => AudioBuffer | undefined> {
     const found = new Map<string, AudioBuffer | undefined>()
     for (const need of this.needs(project)) {
+      this.failures.delete(need.key)
       const waiting = this.request(need, true)
       this.next()
       await waiting
-      found.set(need.key, this.ready.get(need.key))
+      const buffer = this.ready.get(need.key)
+      // Never export a voice that is not the one heard in the studio.
+      if (!buffer) throw this.failures.get(need.key) ?? new Error('Pitch correction is not ready.')
+      found.set(need.key, buffer)
     }
     return (assetId, track) => (isActive(track.tune) && found.get(keyOf(track.tune, assetId))) || this.original(assetId)
   }
 
   /** Forgets everything, when another project opens. */
   reset() {
-    this.worker?.terminate()
-    this.worker = null
+    if (this.running) this.dismiss()
     for (const job of [...this.queue, ...(this.running ? [this.running] : [])]) job.finish()
     this.queue = []
     this.running = null
     this.ready.clear()
+    this.failures.clear()
     this.latest.clear()
     this.onBusy(false)
+  }
+
+  /** Loads the worker ahead, while its file is available for sure. */
+  warmUp(): Worker {
+    return (this.worker ??= new Worker(new URL('./tune.worker.ts', import.meta.url), { type: 'module' }))
+  }
+
+  private dismiss() {
+    this.worker?.terminate()
+    this.worker = null
   }
 
   private needs(project: Project) {
@@ -94,7 +111,7 @@ export class Tuner {
   }
 
   private request(need: Omit<Job, 'required' | 'done' | 'finish'>, required: boolean): Promise<void> {
-    if (this.ready.has(need.key)) return Promise.resolve()
+    if (this.ready.has(need.key) || this.failures.has(need.key)) return Promise.resolve()
     const existing = [this.running, ...this.queue].find((j) => j?.key === need.key && j.slot === need.slot)
     if (existing) {
       existing.required ||= required
@@ -115,23 +132,27 @@ export class Tuner {
     // The same recording may be used, with the same settings, on another track.
     if (!original || this.ready.has(job.key)) return this.settle(job)
     this.running = job
-    const worker = (this.worker ??= new Worker(new URL('./tune.worker.ts', import.meta.url), { type: 'module' }))
+    const worker = this.warmUp()
     worker.onmessage = ({ data }: MessageEvent<TuneReply>) => {
-      if ('error' in data) return this.failed(job, original, new Error(data.error))
+      if ('error' in data) return this.failed(job, data.error)
       const buffer = new AudioBuffer({ length: original.length, sampleRate: original.sampleRate, numberOfChannels: data.channels.length })
       data.channels.forEach((c, i) => buffer.copyToChannel(c, i))
       this.ready.set(job.key, buffer)
       this.settle(job)
     }
-    worker.onerror = (e) => this.failed(job, original, new Error(e.message || 'unknown error'))
+    worker.onerror = (e) => {
+      this.dismiss()
+      this.failed(job, e.message || CANNOT_LOAD) // No message: the file itself is missing.
+    }
     const channels = Array.from({ length: Math.min(2, original.numberOfChannels) }, (_, i) => original.getChannelData(i).slice())
     const request: TuneRequest = { assetId: job.assetId, channels, sampleRate: original.sampleRate, tune: job.tune }
     worker.postMessage(request, channels.map((c) => c.buffer))
   }
 
-  private failed(job: Job, original: AudioBuffer, error: Error) {
-    this.ready.set(job.key, original) // Do not try again and again.
-    this.onError(new Error(`Pitch correction failed: ${error.message}`))
+  private failed(job: Job, reason: string) {
+    const error = new Error(`Pitch correction failed. ${reason}`)
+    this.failures.set(job.key, error)
+    if (!job.required) this.onError(error) // The export reports it itself.
     this.settle(job)
   }
 

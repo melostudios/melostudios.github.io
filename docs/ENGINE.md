@@ -97,7 +97,8 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `model.ts` | Project data, validation of untrusted files |
 | `edit.ts` | Pure editing functions: move, trim, split, duplicate, fades |
 | `history.ts` | Undo and redo |
-| `mixer.ts`, `dynamics.worklet.js` | Gate, EQ, de-esser, compressor, saturation, doubling, chorus, delay, pan, fader, reverb send, master limiter |
+| `mixer.ts`, `dynamics.worklet.js` | Gate, EQ, de-esser, compressor, saturation, doubling, chorus, delay, pan, fader, reverb send |
+| `limiter.worklet.js` | Master limiter |
 | `schedule.ts`, `transport.ts` | Clip scheduling, playback, loop, metronome, count-in |
 | `codecs.ts` | Import and export formats |
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
@@ -112,6 +113,8 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 - **Clips on a track never overlap.** A new or moved clip replaces what lies under it.
 - **Playback and export share the same mixer**, so an export sounds like the studio.
 - **Effects must not add delay**, or the track falls out of time. That is why we do not use the browser's compressor.
+- **Below full scale, the mix is not touched.** The limiter sees peaks coming 1.5 ms ahead (`mixDelay`). This delay is added to the recording latency and removed from exports.
+- **Every cut gets a 3 ms fade** when it is played, except between two clips that continue the same sound. The project data does not change.
 - **Takes are written to disk about once per second** while recording, and recovered if the page closes.
 - **The recorded latency is hidden, not deleted:** it sits before the clip `offset`.
 
