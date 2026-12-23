@@ -497,7 +497,7 @@ dialog details .credit-form { margin: 12px 0; }
 .conditions { display: grid; justify-items: start; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--well); }
 .conditions h3, .conditions ul { margin: 0; }
 .separate { display: inline-flex; align-items: center; gap: 6px; }
-.ai-badge { flex: none; min-width: 30px; min-height: 30px; padding: 0 8px; border-radius: 9px; color: var(--quiet); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ai-badge { flex: none; min-width: 30px; min-height: 30px; padding: 0 8px; border-radius: 15px; color: var(--quiet); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ai-badge:hover, .ai-badge:focus-visible { color: var(--ink); }
 .ai-part { display: grid; gap: 4px; }
 .ai-part ul { margin: 0; padding-left: 18px; }
