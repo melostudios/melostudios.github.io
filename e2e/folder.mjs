@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',

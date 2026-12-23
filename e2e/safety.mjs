@@ -16,7 +16,7 @@ const noise = spawn('pacat', ['--device=melo_safety_loop', '--rate=48000', '--ch
 noise.stdin.on('error', () => {}) // Closing it at the end is not a failure.
 const hiss = Buffer.from(Int16Array.from({ length: 96000 }, () => (Math.random() < 0.5 ? -4 : 4)).buffer)
 const hissTimer = setInterval(() => noise.stdin.writableLength < hiss.length && noise.stdin.write(hiss), 200)
-const server = await createServer({ server: { port: 4186 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4186 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -210,6 +210,28 @@ try {
   check(hurt.problem.includes('gone') && hurt.problem.includes('damaged'), 'a project opens despite damaged or missing audio, and says so')
   check(hurt.warned.includes('gone') && hurt.added === 'added' && hurt.tracks === 3 && hurt.plays >= 1, 'it can still be backed up')
 
+  // A crash after the browser has inserted two gaps: before the first sound, then during the take.
+  const gaps = await page.evaluate(async () => {
+    const s = window.studio
+    await s.createProject()
+    addVoice()
+    await s.flush()
+    const id = s.project.id
+    const samples = Float32Array.from({ length: SR * 2 }, (_, i) => 0.3 * Math.sin(i / 20))
+    const received = new Float32Array(samples.length + 1024)
+    received.set(samples.subarray(0, SR))
+    received.set(samples.subarray(SR), SR + 1024)
+    await s.createProject()
+    await s.storage.startSession({ id: 'crashed', projectId: id, trackId: (await s.storage.loadProject(id)).tracks[0].id, sampleRate: SR, start: 0, latency: 0.05, loop: null, slips: [{ frame: -500, frames: 1024 }, { frame: SR, frames: 1024 }] })
+    await s.storage.appendChunk('crashed', 0, received)
+    await s.openProject(id)
+    const [take] = s.project.tracks[0].takes
+    const got = s.buffers.get(take.assetId).getChannelData(0)
+    return { recovered: s.state.recovered, offset: take.offset - 0.05 - 1024 / SR, length: got.length - samples.length, same: got.every((v, i) => i > samples.length - 200 || v === samples[i]) }
+  })
+  console.log(JSON.stringify(gaps))
+  check(gaps.recovered === 1 && Math.abs(gaps.offset) < 1e-6 && gaps.length === 0 && gaps.same, 'a take recovered after a crash is in time too')
+
   const clipped = await page.evaluate(async () => {
     const s = window.studio
     await s.createProject('Loud')
@@ -223,6 +245,16 @@ try {
     tone.start()
     navigator.mediaDevices.getUserMedia = async () => out.stream.clone()
     await s.openMicrophone()
+    level.gain.value = 0.5
+    await sleep(1500)
+    await s.record(s.project.tracks[0].id, { countInBars: 1 })
+    const before = performance.now()
+    await s.stop()
+    const countIn = { wait: performance.now() - before, takes: s.project.tracks[0].takes.length, state: s.state.recordingTrackId, sessions: (await s.storage.listSessions(s.project.id)).length }
+    await s.record(s.project.tracks[0].id)
+    await sleep(700)
+    await s.stop()
+    const automatic = [s.state.inputChannel, Math.max(...s.recordingPeaks)]
     const results = []
     for (const [gain, channel] of [[0.9, null], [2, null], [2, 1], [0.9, 0], [2, 0]]) {
       level.gain.value = gain
@@ -233,9 +265,11 @@ try {
       await s.stop()
       results.push(s.state.inputClipped)
     }
-    return { results, channels: s.state.inputChannels }
+    return { countIn, automatic, results, channels: s.state.inputChannels }
   })
   console.log(JSON.stringify(clipped))
+  check(clipped.countIn.wait < 1000 && !clipped.countIn.takes && !clipped.countIn.state && !clipped.countIn.sessions, 'stopping during the count-in is immediate, and leaves nothing')
+  check(clipped.automatic[0] === 0 && clipped.automatic[1] > 0.45, 'the only input in use is recorded, at its full level')
   check(clipped.results.join() === 'false,true,false,false,true', 'an overloaded input is reported, on the recorded channel only')
 } finally {
   clearInterval(hissTimer)

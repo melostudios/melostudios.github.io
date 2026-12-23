@@ -37,6 +37,8 @@ export interface RecordingSession {
   latency: number
   /** Set when recording in a loop: each pass becomes a take. */
   loop: { start: number; end: number } | null
+  /** Gaps the browser inserted so far, in frames since the start: see `Microphone`. */
+  slips?: { frame: number; frames: number }[]
 }
 
 interface StoredProject extends ProjectSummary {
@@ -95,12 +97,15 @@ export class Storage implements ProjectStore {
   }
 
   private async begin(stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> {
+    // Projects and final takes are written to the disk itself, not only handed to the system: a power
+    // cut must not lose them.
+    const durability = mode === 'readwrite' && stores.some((s) => s === 'projects' || s === 'audio') ? 'strict' : 'default'
     try {
-      return this.db.transaction(stores, mode)
+      return this.db.transaction(stores, mode, { durability })
     } catch (e) {
       if (this.closed || (e as Error).name !== 'InvalidStateError') throw e
       await this.reopen()
-      return this.db.transaction(stores, mode)
+      return this.db.transaction(stores, mode, { durability })
     }
   }
 

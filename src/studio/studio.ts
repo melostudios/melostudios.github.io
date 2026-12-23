@@ -1,8 +1,9 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
-import { concat, Microphone, type InputChannel } from '../audio/microphone'
+import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
-import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, zipFiles } from './archive'
+import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, type Beat, type Drum, type Kit } from './beat'
+import { zipFiles } from './zip'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
@@ -15,7 +16,7 @@ import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession 
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
 import { SCALES } from './tune'
-import type { Settings } from './notes'
+import type { Settings } from './markdown'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
 import { listenForKey, toMono } from './listen'
@@ -147,6 +148,8 @@ export class Studio {
   private projects: ProjectStore
   private mic: Microphone | null = null
   private slippedAtCalibration = 0
+  /** The artist has picked an input, or asked for all of them. */
+  private channelChosen = false
   private stopTake: (() => void) | null = null
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
@@ -446,6 +449,7 @@ export class Studio {
       }
     }
     this.mic = mic
+    this.channelChosen = settings[CHANNEL]?.toLowerCase() === 'all' && deviceName(mic.track.label) === deviceName(settings[MICROPHONE] ?? '')
     mic.onClipped = () => this.set({ inputClipped: true })
     mic.onLost = () => {
       if (this.mic !== mic) return
@@ -458,7 +462,7 @@ export class Studio {
     const channel = Number(settings[CHANNEL]) - 1
     if (same && Number.isInteger(channel) && channel >= 0 && channel < mic.channels) this.setInputChannel(channel)
     // Only a choice is remembered: being without the usual microphone for a day is no reason to forget it.
-    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'All' })
+    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'Automatic' })
     await this.restoreDevices()
   }
 
@@ -478,10 +482,23 @@ export class Studio {
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
 
+  /**
+   * With one microphone on an interface of two inputs, mixing both would halve the voice and add the
+   * noise of the empty one. Unless the artist has chosen, record the only input that is in use.
+   */
+  private useOnlyActiveInput(mic: Microphone) {
+    if (this.channelChosen) return
+    const [loudest, next] = mic.channelPeaks.map((peak, channel) => ({ peak, channel })).sort((a, b) => b.peak - a.peak)
+    if (!next || loudest.peak < 0.01 || loudest.peak < 10 * next.peak) return
+    mic.selectChannel(loudest.channel)
+    this.set({ inputChannel: loudest.channel })
+  }
+
   /** Audio interfaces carry the microphone and the instrument on separate channels: pick one. */
   setInputChannel(inputChannel: InputChannel) {
     this.refuseWhileRecording()
     this.requireMic().selectChannel(inputChannel)
+    this.channelChosen = true
     this.set({ inputChannel })
     this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
   }
@@ -616,6 +633,7 @@ export class Studio {
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
     await this.wake()
+    this.useOnlyActiveInput(mic)
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
     const from = looping ? loop.start : this.transport.stop()
@@ -673,11 +691,19 @@ export class Studio {
       if (waiting.reduce((n, c) => n + c.length, 0) >= sr) write()
     })
 
+    // Kept with the take, in case it has to be recovered after a crash.
+    mic.onSlip = (slip) => {
+      session.slips = [...(session.slips ?? []), slip]
+      void this.storage.startSession({ ...session }).catch(() => {})
+    }
+
     this.stopTake = () => {
       this.stopTake = null
       this.transport.stop()
       // The last notes are still on their way in: wait for them.
-      mic.stop(Math.round((Math.max(this.ctx.currentTime, at) + this.latencyMs(mic) / 1000) * sr) + mixDelay(sr))
+      const { currentTime: now } = this.ctx
+      // During the count-in, there is nothing to wait for, and nothing to keep.
+      mic.stop(Math.round((now < at ? now : now + this.latencyMs(mic) / 1000) * sr) + mixDelay(sr))
     }
     this.take = (async () => {
       try {
@@ -686,6 +712,7 @@ export class Studio {
         await writes
         if (missing > sr / 100) this.set({ problem: 'The microphone signal dropped out during this take.' })
         // The delay may have grown during the count-in.
+        mic.onSlip = () => {}
         await this.keepTake({ ...session, latency: latency + (slippedBefore - slipped) / sr }, samples)
       } catch (e) {
         this.fail(e)
@@ -1193,9 +1220,12 @@ export class Studio {
 
     let recovered = 0
     for (const session of sessions) {
-      const samples = concat(await this.storage.loadChunks(session.id))
+      const recorded = concat(await this.storage.loadChunks(session.id))
+      const slips = session.slips ?? []
+      const samples = cutSlips(recorded, slips.filter((s) => s.frame >= 0), 0)
+      const late = slips.filter((s) => s.frame < 0).reduce((n, s) => n + s.frames, 0) / session.sampleRate
       const before = this.project
-      await this.keepTake(session, samples)
+      await this.keepTake({ ...session, latency: session.latency + late }, samples)
       if (this.project !== before) recovered++
     }
     if (recovered) this.set({ recovered })

@@ -30,6 +30,10 @@ export class Microphone {
   onClipped: () => void = () => {}
   /** Frames of delay the browser has added since the device was opened. The latency grows with it. */
   slipped = 0
+  /** Called when that happens during a recording. `frame` counts from its start, and is negative before it. */
+  onSlip: (slip: { frame: number; frames: number }) => void = () => {}
+  /** Loudest sample of each channel of the device since it was opened. */
+  channelPeaks: number[] = []
   private pending: Pending | null = null
   private take = 0
   private readonly meters: AnalyserNode[]
@@ -61,11 +65,15 @@ export class Microphone {
       if (data.take !== undefined && data.take !== this.take) return // From a recording given up.
       if (data.type === 'slip') {
         this.slipped += data.frames
-        this.pending?.slips.push(data)
+        if (this.pending) {
+          this.pending.slips.push(data)
+          this.onSlip({ frame: data.frame - this.pending.startFrame, frames: data.frames })
+        }
       } else if (data.type === 'chunk') {
         this.pending?.chunks.push(data.chunk)
         this.pending?.onChunk?.(data.chunk)
       } else if (data.type === 'clipped') this.onClipped()
+      else if (data.type === 'peaks') this.channelPeaks = data.peaks.map((p: number, i: number) => Math.max(p, this.channelPeaks[i] ?? 0))
       else if (data.type === 'done') this.finish(data.missing)
     }
   }

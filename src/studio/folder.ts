@@ -1,6 +1,6 @@
 import type { Asset, Project } from './model'
 import { isIdentifier, newId, toStored } from './model'
-import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './notes'
+import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './markdown'
 import type { ProjectStore, ProjectSummary } from './storage'
 
 /**

@@ -117,7 +117,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
-| `notes.ts` | The Markdown files of the folder: settings, and project summaries |
+| `markdown.ts` | The Markdown files of the folder: settings, and project summaries |
 | `folder.ts` | Projects in a folder of the computer |
 | `archive.ts` | `.melo` project files (a ZIP with `project.json` and the audio) |
 | `presets.ts` | Voice presets |
