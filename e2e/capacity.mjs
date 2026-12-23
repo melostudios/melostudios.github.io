@@ -1,5 +1,5 @@
-// Measures how many tracks the engine can run on this machine, with EQ, compressor and reverb on
-// every track: the time needed to process a song, compared with its length.
+// Measures how many tracks the engine can run on this machine: the time needed to process a song,
+// compared with its length. Live, the browser uses a single core, and needs some margin.
 import puppeteer from 'puppeteer-core'
 import { createServer } from 'vite'
 
@@ -12,14 +12,16 @@ try {
   const page = await browser.newPage()
   await page.goto('http://localhost:4182/e2e/harness.html')
   await page.waitForFunction(() => window.Studio)
-  for (const count of [8, 16, 32, 64]) {
-    const load = await page.evaluate(async (count) => {
-      const s = await Studio.create({ database: `capacity-${count}` })
+  for (const effects of ['none', 'usual', 'all']) for (const count of [8, 16, 32]) {
+    const load = await page.evaluate(async (count, kind) => {
+      const s = await Studio.create({ database: `capacity-${kind}-${count}` })
       const noise = () => Float32Array.from({ length: 48000 * 20 }, () => Math.random() * 0.02)
       await s.importFiles([new File([encodeWav([noise(), noise()], 48000, 24)], 'noise.wav')])
       s.edit((p) => {
         const [first] = p.tracks
-        const effects = { eq: { ...first.effects.eq, on: true, lowCutHz: 80, lowDb: 2, midDb: -2, highDb: 2 }, compressor: { ...first.effects.compressor, on: true }, reverb: 0.2 }
+        const on = Object.fromEntries(Object.entries(first.effects).map(([name, e]) => [name, typeof e === 'object' ? { ...e, on: true } : 0.2]))
+        const usual = { ...first.effects, eq: { ...first.effects.eq, on: true, lowCutHz: 80, lowDb: 2, midDb: -2, highDb: 2 }, compressor: { ...first.effects.compressor, on: true }, reverb: 0.2 }
+        const effects = { none: first.effects, usual, all: { ...on, eq: usual.eq } }[kind]
         const tracks = Array.from({ length: count }, (_, i) => ({
           ...first, id: `t${i}`, effects, clips: first.clips.map((c) => ({ ...c, id: `c${i}` })),
         }))
@@ -28,8 +30,8 @@ try {
       const start = performance.now()
       const out = await s.render()
       return (performance.now() - start) / 1000 / out.duration
-    }, count)
-    console.log(`${count} tracks: ${(load * 100).toFixed(0)}% of real time`)
+    }, count, effects)
+    console.log(`${count} tracks, effects: ${effects}: ${(load * 100).toFixed(0)}% of real time`)
   }
 } finally {
   await browser.close()

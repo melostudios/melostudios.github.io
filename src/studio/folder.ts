@@ -1,5 +1,5 @@
 import type { Asset, Project } from './model'
-import { isIdentifier, newId, toStored } from './model'
+import { isIdentifier, mentionedAudio, newId, toStored } from './model'
 import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Settings } from './markdown'
 import type { ProjectStore, ProjectSummary } from './storage'
 
@@ -12,6 +12,7 @@ import type { ProjectStore, ProjectSummary } from './storage'
  *     My song/audio/Lead voice 1b4e28ba-….wav     the recordings, as they were
  *     My song/exports/My song.mp3                 finished mixes
  *     My song/backup/previous.json                an earlier version of the project
+ *     My song/backup/Before a deletion ….json     versions that held more recordings
  *
  * The files belong to the artist, who may move, copy or back them up. So nothing is deleted here
  * unless they delete the project, or once a verified copy exists, and files we did not write are
@@ -49,6 +50,8 @@ const BACKUP_FOLDER = 'backup'
 const SETTINGS_FILES = ['Melo Studios.md', 'Melo Studios settings.md']
 const SUMMARIES = ['.md', ' - summary.md']
 const BACKUP_FILE = 'previous.json'
+const BEFORE_DELETION = 'Before a deletion '
+const MOST_DELETIONS = 30
 /** Marks a folder being filled by a renaming, until it is complete. */
 const UNFINISHED = 'unfinished-copy.txt'
 const BACKUP_EVERY_MS = 2 * 60 * 1000
@@ -98,6 +101,7 @@ export class FolderStore implements ProjectStore {
   saveProject(project: Project): Promise<void> {
     return this.alone(async () => {
       const place = await this.placeFor(project)
+      await this.keepDeleted(place, project).catch(() => {}) // Never in the way of saving. The recordings stay in the folder.
       if (Date.now() - (this.backedUp.get(project.id) ?? 0) > BACKUP_EVERY_MS) await this.backUp(project.id, place)
       const before = place.file
       await this.writeProject(place, toStored(project))
@@ -198,6 +202,7 @@ export class FolderStore implements ProjectStore {
       const backup = await optional(folder.getDirectoryHandle(BACKUP_FOLDER))
       if (backup) {
         await optional(backup.removeEntry(BACKUP_FILE))
+        for (const name of await names(backup)) if (DELETION.test(name)) await backup.removeEntry(name)
         await removeIfEmpty(folder, backup)
       }
       for (const name of (await summaries(folder, place.file)).keys()) await optional(folder.removeEntry(name))
@@ -339,12 +344,39 @@ export class FolderStore implements ProjectStore {
     Object.assign(place, { file, name: String(project.name), modified: Date.now(), damaged: false })
   }
 
+  /**
+   * Deleting a track takes its recordings out of the project, and undo ends with the page. So the
+   * last version that held them stays, dated, however long nobody notices.
+   */
+  private async keepDeleted({ folder, file }: Place, next: Project) {
+    const before = file && (await readProject(folder, file))
+    if (!before) return
+    const kept = mentionedAudio(next.tracks)
+    if ([...mentionedAudio(before.tracks)].every((id) => kept.has(id))) return
+    const backup = await folder.getDirectoryHandle(BACKUP_FOLDER, { create: true })
+    let now = Date.now()
+    const name = () => `${BEFORE_DELETION}${timestamp(new Date(now))}.json`
+    while (await optional(backup.getFileHandle(name()))) now += 1000
+    await write(backup, name(), new Blob([JSON.stringify(before)]))
+    const old = (await names(backup)).filter((name) => DELETION.test(name)).sort()
+    for (const name of old.slice(0, -MOST_DELETIONS)) await optional(backup.removeEntry(name))
+  }
+
   private async backUp(id: string, { folder, file }: Place) {
     const data = file && (await readProject(folder, file))
     if (!data) return
     await write(await folder.getDirectoryHandle(BACKUP_FOLDER, { create: true }), BACKUP_FILE, new Blob([JSON.stringify(data)]))
     this.backedUp.set(id, Date.now())
   }
+}
+
+const DELETION = new RegExp(`^${BEFORE_DELETION}\\d{4}(-\\d\\d){2} \\d\\d(\\.\\d\\d){2}\\.json$`)
+
+/** Local time, in an order that sorts, and that every system accepts in a file name. */
+function timestamp(now: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  const date = [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join('-')
+  return `${date} ${[now.getHours(), now.getMinutes(), now.getSeconds()].map(two).join('.')}`
 }
 
 /** Removes a folder we have just written to. A file can stay locked for a moment after a failed writing. */

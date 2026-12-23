@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 
-const PORT = 4192
+const PORT = 4196
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
@@ -18,7 +18,9 @@ try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: shots ? 2 : 1 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
+  // As in a browser that cannot open folders: exports are downloaded, where this test can read them.
   await page.evaluateOnNewDocument(() => {
+    delete window.showDirectoryPicker
     window.saved = []
     // A keyboard with one input: the test presses its keys through `window.key`.
     const input = { name: 'Test keyboard', onmidimessage: null }

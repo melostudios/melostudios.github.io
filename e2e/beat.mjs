@@ -16,6 +16,8 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
+  // As in a browser that cannot open folders: exports are downloaded, where this test can read them.
+  await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: shots ? 2 : 1 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   await page.evaluateOnNewDocument(() => {

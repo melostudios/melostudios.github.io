@@ -2,6 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. No sound card needed.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4186, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -12,6 +13,7 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   await page.setViewport({ width: 1280, height: 860 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}])`)).click()

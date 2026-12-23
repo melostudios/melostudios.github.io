@@ -93,7 +93,6 @@ export class Mixer {
     mid.type = 'peaking'
     high.type = 'highshelf'
     high.frequency.value = 7000
-    const compressor = this.dynamics()
     const split = ctx.createChannelSplitter(2)
     const left = ctx.createGain()
     const right = ctx.createGain()
@@ -101,26 +100,22 @@ export class Mixer {
     const fader = ctx.createGain()
     const send = ctx.createGain()
     const meter = this.analyser()
-    const echo = ctx.createDelay(2)
-    const feedback = ctx.createGain()
-    const echoMix = ctx.createGain()
 
-    input.connect(lowCut).connect(low).connect(mid).connect(high).connect(compressor).connect(split)
+    input.connect(lowCut).connect(low).connect(mid).connect(high).connect(split)
     split.connect(left, 0).connect(merge, 0, 0)
     split.connect(right, 1).connect(merge, 0, 1)
     merge.connect(fader).connect(this.bus)
-    merge.connect(echo).connect(echoMix).connect(fader)
-    echo.connect(feedback).connect(echo)
     fader.connect(send).connect(this.reverb)
     fader.connect(meter)
 
+    const dynamics = this.insert(high, split)
     const double = this.copies(merge, fader, DOUBLE)
     const chorus = this.copies(merge, fader, CHORUS)
-    const nodes = [input, lowCut, low, mid, high, compressor, split, left, right, merge, fader, send, echo, feedback, echoMix]
+    const echo = this.echo(merge, fader)
+    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, send]
 
     const apply = (p: Project, t: Track, smooth: boolean) => {
       const { eq, compressor: c, reverb, gate, deEsser, delay, saturation } = t.effects
-      const param = (name: string) => compressor.parameters.get(name)!
       this.set(fader.gain, isAudible(p, t) ? t.gain : 0, smooth)
       this.set(left.gain, t.pan > 0 ? Math.cos((t.pan * Math.PI) / 2) : 1, smooth)
       this.set(right.gain, t.pan < 0 ? Math.cos((t.pan * Math.PI) / 2) : 1, smooth)
@@ -130,29 +125,62 @@ export class Mixer {
       this.set(mid.gain, eq.on ? eq.midDb : 0, smooth)
       this.set(mid.frequency, eq.midHz, smooth)
       this.set(high.gain, eq.on ? eq.highDb : 0, smooth)
-      param('on').value = c.on ? 1 : 0
-      param('threshold').value = c.thresholdDb
-      param('ratio').value = c.ratio
-      param('attack').value = c.attackMs / 1000
-      param('release').value = c.releaseMs / 1000
-      param('makeup').value = c.makeupDb
-      param('gateOn').value = gate.on ? 1 : 0
-      param('gateThreshold').value = gate.thresholdDb
-      param('gateRelease').value = gate.releaseMs / 1000
-      param('deEss').value = deEsser.on ? deEsser.amount : 0
-      param('drive').value = saturation.on ? saturation.drive : 0
+      dynamics.set(c.on || gate.on || deEsser.on || saturation.on, {
+        on: c.on ? 1 : 0,
+        threshold: c.thresholdDb,
+        ratio: c.ratio,
+        attack: c.attackMs / 1000,
+        release: c.releaseMs / 1000,
+        makeup: c.makeupDb,
+        gateOn: gate.on ? 1 : 0,
+        gateThreshold: gate.thresholdDb,
+        gateRelease: gate.releaseMs / 1000,
+        deEss: deEsser.on ? deEsser.amount : 0,
+        drive: saturation.on ? saturation.drive : 0,
+      })
       double.set(t.effects.double.on ? t.effects.double.amount : 0, smooth)
       chorus.set(t.effects.chorus.on ? t.effects.chorus.amount : 0, smooth)
-      this.set(echo.delayTime, delay.seconds, smooth)
-      this.set(feedback.gain, delay.on ? delay.feedback : 0, smooth)
-      this.set(echoMix.gain, delay.on ? delay.mix : 0, smooth)
+      echo.set(delay, smooth)
     }
     return {
       input, apply, meter,
       dispose: () => {
         nodes.forEach((n) => n.disconnect())
+        dynamics.dispose()
         double.dispose()
         chorus.dispose()
+        echo.dispose()
+      },
+    }
+  }
+
+  /** Built only once needed, like the copies below: most tracks never use them. */
+  private echo(from: AudioNode, to: AudioNode) {
+    const { ctx } = this
+    let made: { delay: DelayNode; feedback: GainNode; mix: GainNode } | null = null
+    const make = () => {
+      const delay = ctx.createDelay(2)
+      const feedback = ctx.createGain()
+      const mix = ctx.createGain()
+      feedback.gain.value = 0
+      mix.gain.value = 0
+      from.connect(delay).connect(mix).connect(to)
+      delay.connect(feedback).connect(delay)
+      return { delay, feedback, mix }
+    }
+    return {
+      set: ({ on, seconds, feedback, mix }: Track['effects']['delay'], smooth: boolean) => {
+        if (!on && !made) return
+        // A change of time slides like a tape, but a new echo starts at the right one.
+        const fresh = !made
+        made ??= make()
+        this.set(made.delay.delayTime, seconds, smooth && !fresh)
+        this.set(made.feedback.gain, on ? feedback : 0, smooth)
+        this.set(made.mix.gain, on ? mix : 0, smooth)
+      },
+      dispose: () => {
+        if (made) for (const node of Object.values(made)) node.disconnect()
+        made = null
       },
     }
   }
@@ -196,6 +224,50 @@ export class Mixer {
         this.set(made.level.gain, amount * 0.7, smooth)
       },
       dispose,
+    }
+  }
+
+  /**
+   * Puts the dynamics between two nodes, only while they are needed: even idle, they take a third of
+   * the time of a track.
+   */
+  private insert(from: AudioNode, to: AudioNode) {
+    let node: AudioWorkletNode | null = null
+    let ready = false
+    let wanted = false
+    let through = false
+    const route = () => {
+      if (through === (wanted && ready)) return
+      through = !through
+      from.disconnect()
+      if (through) from.connect(node!).connect(to)
+      else {
+        node!.disconnect()
+        from.connect(to)
+      }
+    }
+    return {
+      set: (needed: boolean, values: Record<string, number>) => {
+        wanted = needed
+        if (needed && !node) {
+          node = this.dynamics()
+          // Until its code runs, a new node is silent: live, keep the direct path for that moment.
+          if (this.ctx instanceof OfflineAudioContext) ready = true
+          else {
+            node.port.onmessage = () => {
+              ready = true
+              route()
+            }
+          }
+        }
+        if (node) for (const [name, value] of Object.entries(values)) node.parameters.get(name)!.value = value
+        route()
+      },
+      dispose: () => {
+        wanted = false
+        route()
+        if (node) node.port.onmessage = null
+      },
     }
   }
 

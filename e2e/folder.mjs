@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -177,6 +177,27 @@ try {
     const mix = () => new File(['x'], 'Notes.mp3')
     const exported = [await s.saveExport(mix()), await s.saveExport(mix())]
     const { id } = s.project
+
+    // A track deleted by mistake, and noticed long after: the project has been saved and opened many times since.
+    await s.importFiles([wav('Best take.wav', pattern(1))])
+    await s.flush()
+    const [sung] = s.project.tracks.filter((t) => t.clips.length)
+    s.edit((p) => edit.removeTrack(p, sung.id))
+    await s.flush()
+    s.edit((p) => ({ ...p, tempo: 94 }))
+    await s.flush()
+    for (let n = 0; n < 2; n++) {
+      await s.createProject()
+      await s.openProject(id)
+    }
+    const inBackup = async () => (await tree(await folder.getDirectoryHandle('backup'))).filter((f) => f.startsWith('Before'))
+    const kept = await inBackup()
+    const before = await read(await folder.getDirectoryHandle('backup'), kept[0])
+    await s.createProject()
+    await put(folder, 'Notes.melo', before)
+    await s.openProject(id)
+    const restored = { files: kept.length, clips: s.project.tracks.flatMap((t) => t.clips).length, sound: (await s.render()).length > SR / 2, problem: s.state.problem }
+
     await s.createProject()
     await s.deleteProject(id)
     const left = (await tree(music)).filter((f) => f.startsWith('Notes/'))
@@ -185,10 +206,11 @@ try {
     await sleep(700)
     const settings = await read(music, 'Melo Studios.md')
     await put(music, 'Melo Studios.md', settings.replace('Wave', 'Reel') + '\nBuy strings!\n')
-    return { first, theirs, ours, exported, left, settings }
+    return { first, theirs, ours, exported, left, settings, restored }
   })
   console.log(JSON.stringify(pages, null, 1))
   check(pages.first.includes('Voice') && pages.theirs.includes('Call the drummer!') && !pages.theirs.includes('93') && pages.ours.includes('93 BPM'), 'each project has a summary, which never replaces a page of the artist')
+  check(pages.restored.files === 1 && pages.restored.clips === 1 && pages.restored.sound && !pages.restored.problem, 'the version before a track was deleted stays, and opens with its recordings')
   check(pages.exported.join() === 'music/Notes/exports/Notes.mp3,music/Notes/exports/Notes 2.mp3' && pages.left.join() === 'Notes/Copy for a friend.md,Notes/Notes.md,Notes/exports/Notes 2.mp3,Notes/exports/Notes.mp3', 'exports are kept with their project, and never overwritten')
 
   const damaged = await page.evaluate(async (id) => {
