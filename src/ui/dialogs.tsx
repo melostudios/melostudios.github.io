@@ -327,6 +327,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: 'Duplicate clip', shortcut: '⌘D', run: session.duplicateClips },
       { name: 'Delete clip', shortcut: '⌫', run: session.removeClips },
       { name: 'Add track', run: session.addTrack },
+      { name: 'Add a beat', run: session.addBeat },
       ...(track ? [{ name: 'Rename track, change its icon or color', run: () => setDialog('track') }] : []),
       { name: 'Import audio', run: session.pickFiles },
       { name: 'Export', shortcut: '⌘E', run: () => setDialog('export') },

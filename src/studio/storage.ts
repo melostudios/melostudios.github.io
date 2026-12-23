@@ -1,4 +1,4 @@
-import type { Asset, Project } from './model'
+import { toStored, type Asset, type Project } from './model'
 
 /** Everything stays on the device, in the browser's own database. */
 const NAME = 'melo-studios'
@@ -128,7 +128,7 @@ export class Storage implements ProjectStore {
   }
 
   saveProject(project: Project): Promise<void> {
-    const stored: StoredProject = { id: project.id, name: project.name, modified: Date.now(), project }
+    const stored: StoredProject = { id: project.id, name: project.name, modified: Date.now(), project: toStored(project) }
     return this.run(['projects'], 'readwrite', (tx) => void tx.objectStore('projects').put(stored))
   }
 

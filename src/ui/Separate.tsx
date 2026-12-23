@@ -1,11 +1,14 @@
 import type { Track } from '../studio/model'
 import { useSession } from './session'
 
-/** Offered on imported music: a voice recorded here, or already separated, has nothing to be separated from. */
+/** Offered on imported music: a beat, a voice recorded here or a part already separated has nothing to be separated from. */
 export function SeparateButton({ track }: { track: Track }) {
   const { studio, state, attempt, notify, select } = useSession()
   const takes = new Set(track.takes.map((t) => t.assetId))
-  const whole = (assetId: string) => !takes.has(assetId) && !/\((voice|instruments)\)$/.test(state.project.assets[assetId].name)
+  const whole = (assetId: string) => {
+    const { name, beat } = state.project.assets[assetId]
+    return !beat && !takes.has(assetId) && !/\((voice|instruments)\)$/.test(name)
+  }
   if (!track.clips.some((c) => whole(c.assetId))) return null
   return (
     <button

@@ -1,3 +1,5 @@
+import { DRUMS, newBeat, type Beat, type Drum, type Kit } from '../studio/beat'
+import { setTempo } from '../studio/edit'
 import { defaultEffects, type Effects, type Project } from '../studio/model'
 
 interface Recipe {
@@ -66,13 +68,13 @@ export const HARMONIES: { name: string; steps: number }[] = [
 /** Echo times that follow the tempo, in beats. */
 export const ECHO_BEATS: [label: string, beats: number][] = [['Short', 0.5], ['Bouncing', 0.75], ['On the beat', 1], ['Long', 1.5]]
 
-/** Changes the tempo. Echoes set to a number of beats keep that number. */
+/** Changes the tempo. Beats follow, and echoes set to a number of beats keep that number. */
 export function withTempo(p: Project, tempo: number): Project {
   const from = 60 / p.tempo
   const to = 60 / tempo
+  p = setTempo(p, tempo)
   return {
     ...p,
-    tempo,
     tracks: p.tracks.map((t) => {
       const { delay } = t.effects
       const beats = ECHO_BEATS.find(([, n]) => Math.abs(n * from - delay.seconds) < 0.001)?.[1]
@@ -110,3 +112,37 @@ function same(a: unknown, b: unknown): boolean {
   if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9)
   return Object.keys(a).every((key) => same(a[key as never], b[key as never]))
 }
+
+export const DRUM_NAMES: Record<Drum, string> = {
+  kick: 'Kick', snare: 'Snare', clap: 'Clap', hat: 'Hat', open: 'Open hat', tom: 'Tom', rim: 'Rim', shaker: 'Shaker',
+}
+export const KIT_NAMES: Record<Kit, string> = { punch: 'Punch', deep: 'Deep', dust: 'Dust' }
+
+/** One bar each. "x" is a full hit, "o" a soft one. */
+export const GROOVES: { name: string; swing: number; rows: Partial<Record<Drum, string>> }[] = [
+  { name: 'Easy', swing: 0, rows: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x.o.' } },
+  { name: 'Head nod', swing: 0.45, rows: { kick: 'x..o...x..x.....', snare: '....x.......x..o', hat: 'x.x.x.x.x.x.x...', open: '..............x.' } },
+  { name: 'Night drive', swing: 0, rows: { kick: 'x.....x...x.....', clap: '........x.......', hat: 'x.xxx.x.x.xxxooo', rim: '...........o....' } },
+  { name: 'Floor', swing: 0, rows: { kick: 'x...x...x...x...', clap: '....x.......x...', open: '..x...x...x...x.', shaker: 'o.oxo.oxo.oxo.ox' } },
+  { name: 'Island', swing: 0.15, rows: { kick: 'x...x...x...x...', snare: '...x..x....x..x.', hat: 'x.x.x.x.x.x.x.x.', rim: '......o.......o.' } },
+  { name: 'Drive', swing: 0, rows: { kick: 'x.....x.x.......', snare: '....x.......x...', open: 'x...............', hat: '..x.x.x.x.x.x.x.', tom: '..............oo' } },
+]
+
+const HITS: Record<string, number> = { x: 1, o: 0.45 }
+
+/** Fills a beat with a groove, bar after bar, and keeps its sounds. */
+export function withGroove(beat: Beat, groove: (typeof GROOVES)[number], stepsPerBar: number): Beat {
+  const rows = { ...newBeat(beat.length).rows }
+  for (const drum of DRUMS) {
+    const bar = groove.rows[drum]
+    rows[drum] = { ...rows[drum], level: beat.rows[drum].level }
+    if (bar) rows[drum].steps = rows[drum].steps.map((_, i) => HITS[bar[(i % stepsPerBar) % bar.length]] ?? 0)
+  }
+  return { ...beat, swing: groove.swing, rows }
+}
+
+export const matchGroove = (beat: Beat, stepsPerBar: number) =>
+  GROOVES.find((g) => {
+    const wanted = withGroove(beat, g, stepsPerBar)
+    return wanted.swing === beat.swing && DRUMS.every((d) => wanted.rows[d].steps.every((s, i) => s === beat.rows[d].steps[i]))
+  })?.name
