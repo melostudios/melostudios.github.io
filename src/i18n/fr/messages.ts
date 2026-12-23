@@ -84,6 +84,8 @@ export default {
   'The recordings of this project are in the folder next to it. Choose the folder that contains your projects, then open it from the list.':
     'Les prises de ce projet sont dans le dossier à côté de lui. Choisis le dossier qui contient tes projets, puis ouvre-le depuis la liste.',
   'This project is no longer in the folder.': 'Ce projet n’est plus dans le dossier.',
+  'This project is still in the browser. Close it in the other tabs, then choose the folder again.':
+    'Ce projet est encore dans le navigateur. Ferme-le dans les autres onglets, puis choisis à nouveau le dossier.',
   'The file "{file}" is damaged. Its recordings are still in "{folder}".': 'Le fichier « {file} » est abîmé. Ses prises sont toujours dans « {folder} ».',
   'This project cannot be read. Delete the folder "{folder}" yourself if you no longer need its recordings.':
     'Ce projet est illisible. Supprime toi-même le dossier « {folder} » si tu n’as plus besoin de ses prises.',

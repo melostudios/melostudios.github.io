@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 /** One second of sound that names its author and license, like many downloaded files. */
 function makeSong(path) {
@@ -61,6 +62,7 @@ try {
   const names = () => page.$$eval('.sites:not(.music) b', (all) => all.map((b) => b.textContent).join())
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` })
 
+  await withMusicFolder(page)
   await page.goto(`http://localhost:${PORT}/`)
   await click('New project')
   await click('find free music')

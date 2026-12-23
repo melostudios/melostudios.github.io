@@ -2,6 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4192, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -13,6 +14,7 @@ const check = (ok, message) => {
 
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   await page.setViewport({ width: 1280, height: 800 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))
@@ -26,6 +28,7 @@ try {
   await button('New project')
   await settle()
   check((await background()) === 'rgb(255, 255, 255)' && (await page.$('.hero h1')) !== null, 'a first visit gets a white page and a presentation')
+  const title = await page.$eval('.home h1', (h) => h.textContent)
   check((await picture()) === 0, 'the wave comes first')
   await page.evaluate(() => scrollTo(0, innerHeight * 1.1))
   await settle()
@@ -42,6 +45,16 @@ try {
   await settle()
   check(day === 'rgb(255, 255, 255)' && (await background()) === 'rgb(0, 0, 0)', 'the third mode follows the computer')
   await page.reload()
+  // Closing the window of the browser without choosing a folder.
+  await button('New project')
+  await page.evaluate(() => {
+    window.pick = window.showDirectoryPicker
+    window.showDirectoryPicker = () => Promise.reject(new DOMException('', 'AbortError'))
+  })
+  await click('New project')
+  await page.waitForFunction(() => document.querySelector('.home .note').textContent.includes('Choose a folder to carry on'))
+  check((await page.$('.studio')) === null, 'no project starts without a folder')
+  await page.evaluate(() => { window.showDirectoryPicker = window.pick })
   await click('New project')
   await page.waitForSelector('.project-name')
   check((await page.$eval('html', (h) => h.dataset.screen)) === 'studio', 'a project opens in the studio')
@@ -52,13 +65,53 @@ try {
   await settle()
   await click('Projects')
   await page.waitForSelector('.project')
-  check((await page.$eval('.project b', (b) => b.textContent)) === 'First song' && (await page.$('.hero')) === null, 'coming back shows the projects first')
+  check((await page.$eval('.project b', (b) => b.textContent)) === 'First song', 'coming back shows the projects')
+  check((await page.$eval('.home h1', (h) => h.textContent)) === title, 'under the same title')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.wave-strip canvas')
+    return canvas?.width > 300 && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((v) => v)
+  })
+  check(true, 'and the same wave')
+  check((await page.$eval('.project b', (b) => b.getBoundingClientRect().bottom)) < 800, 'without scrolling on a laptop')
+  await click('Continue “First song”')
+  await page.waitForSelector('.project-name')
+  check((await page.$eval('.project-name', (i) => i.value)) === 'First song', 'one click goes back to the last project')
+  await click('Projects')
+  await page.waitForSelector('.project')
   check((await background()) === 'rgb(0, 0, 0)', 'the home page remembers the night')
+  check((await page.$eval('.home .note', (n) => n.textContent)).includes('Saved in “My music”'), 'the home page says where the music is')
   await click('Delete First song')
   await click('Keep')
   check((await page.$$('.project')).length === 1, 'deleting asks first')
 
-  const calm = await browser.newPage()
+  // A project made before folders were asked for, and still open in another tab when the folder is chosen.
+  const apart = await browser.createBrowserContext()
+  const old = await apart.newPage()
+  await old.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
+  await old.goto('http://localhost:4192/')
+  await (await old.waitForSelector('.home-actions .main')).click()
+  await old.waitForSelector('.project-name')
+  await old.$eval('.project-name', (i) => i.select())
+  await old.keyboard.type('Old song')
+  await old.keyboard.press('Enter')
+  await settle()
+  const fresh = await apart.newPage()
+  await withMusicFolder(fresh)
+  await fresh.goto('http://localhost:4192/')
+  await (await fresh.waitForSelector('.project')).click()
+  await fresh.waitForFunction(() => document.querySelector('.toast.shown')?.textContent.includes('still in the browser'))
+  check((await fresh.$('.home')) !== null, 'a project open in another tab does not move, and the page says so')
+  await old.close()
+  await fresh.reload()
+  await (await fresh.waitForSelector('::-p-xpath(//button[normalize-space()="Change folder"])')).click()
+  await fresh.waitForSelector('.project:not(:disabled)')
+  await fresh.click('.project')
+  await fresh.waitForSelector('.project-name')
+  check(true, 'it moves once the other tab is closed')
+  await apart.close()
+
+  // A first visit again, by somebody who wants no movement.
+  const calm = await (await browser.createBrowserContext()).newPage()
   await calm.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   await calm.goto('http://localhost:4192/')
   await calm.waitForSelector('.scene img')
