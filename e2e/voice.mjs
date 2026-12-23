@@ -16,7 +16,7 @@ const noise = spawn('pacat', ['--device=melo_voice_loop', '--rate=48000', '--cha
 noise.stdin.on('error', () => {}) // Closing it at the end is not a failure.
 const hiss = Buffer.from(Int16Array.from({ length: 96000 }, () => (Math.random() < 0.5 ? -4 : 4)).buffer)
 const hissTimer = setInterval(() => noise.stdin.writableLength < hiss.length && noise.stdin.write(hiss), 200)
-const server = await createServer({ server: { port: 4183 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4183 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -232,6 +232,19 @@ try {
     s.setMonitoring(null)
     await s.stop()
     await sleep(500)
+    // Devices are remembered by name, whatever their identifier.
+    const chosen = s.state.outputs.at(-1)
+    await s.setOutput(chosen.id)
+    await s.openMicrophone(s.state.inputs.at(-1).id)
+    s.setInputChannel(1)
+    const { microphone } = s.state
+    await s.setOutput('')
+    s.saveSettings({ Output: chosen.name })
+    s.closeMicrophone()
+    await s.openMicrophone()
+    const remembered = { same: s.state.microphone === microphone, channel: s.state.inputChannel, output: s.state.outputs.find((d) => d.id === s.state.outputId)?.name === chosen.name, settings: s.state.settings }
+    await s.setOutput('')
+    s.setInputChannel(0)
     // Unplugged in the middle of a take.
     s.seek(0)
     await s.record(voice)
@@ -240,7 +253,7 @@ try {
     s.mic.track.dispatchEvent(new Event('ended'))
     await sleep(800)
     return {
-      channels, detected, inputChannel, peaks, outputId, calibration, heard, quiet: s.level(voice),
+      remembered, channels, detected, inputChannel, peaks, outputId, calibration, heard, quiet: s.level(voice),
       unplugged: { kept: s.project.tracks[1].takes.length - before, microphone: s.state.microphone, recording: s.state.recordingTrackId, problem: s.state.problem },
     }
   })
@@ -249,6 +262,7 @@ try {
   check(inputs.peaks[0] > 0.1 && inputs.peaks[1] < 0.001, 'records only the chosen input')
   check(inputs.outputId !== '' && inputs.calibration === null, 'changing the output asks for a new calibration')
   check(inputs.heard > 0.01 && inputs.quiet < 0.001, 'singers can hear themselves through their track')
+  check(inputs.remembered.same && inputs.remembered.channel === 1 && inputs.remembered.output, 'the microphone, its input and the output are found again by name')
   check(inputs.unplugged.kept === 1 && !inputs.unplugged.microphone && !inputs.unplugged.recording, 'a take survives unplugging the microphone')
 } finally {
   clearInterval(hissTimer)

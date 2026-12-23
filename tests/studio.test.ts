@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { cutSlips } from '../src/audio/microphone'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { zipFiles } from '../src/studio/zip'
 import { packProject, unpackProject } from '../src/studio/archive'
 import * as edit from '../src/studio/edit'
 import { fileSafe } from '../src/studio/folder'
 import { History } from '../src/studio/history'
 import { VOICE_PRESETS } from '../src/studio/presets'
 import { levelAt } from '../src/studio/schedule'
+import { mixBoost } from '../src/audio/microphone'
 import { checked, loudestChannel, splitPasses, suggestOutput } from '../src/studio/studio'
 import { clipEnd, isAudible, newProject, parseProject, snapTime, type Project } from '../src/studio/model'
 
@@ -25,6 +28,12 @@ describe('clips', () => {
     p = edit.addClip(p, p.tracks[0].id, { assetId: 'a', start: 5, duration: 1 })
     expect(layout(p)).toEqual([[4, 2, 1], [5, 0, 1], [6, 4, 2]])
     expect(new Set(p.tracks[0].clips.map((c) => c.id)).size).toBe(3)
+  })
+
+  it('keeps the fades of clips that only touch, whatever the rounding', () => {
+    let p = edit.updateClip(song(), 'c1', { fadeOut: 0.5 })
+    p = edit.addClip(p, p.tracks[0].id, { assetId: 'a', start: 8 - 1e-9, duration: 1 })
+    expect(p.tracks[0].clips[0].fadeOut).toBe(0.5)
   })
 
   it('trims within the limits of the audio', () => {
@@ -119,6 +128,30 @@ describe('project files', () => {
     expect(project.tracks).toEqual(p.tracks)
     expect(Object.keys(project.assets)).toEqual(['a'])
     expect(await audio.get('a')!.text()).toBe('sound of a')
+  })
+
+  it('opens a project packed again by another program, and refuses a hostile one', async () => {
+    const id = 'a'
+    const json = strToU8(JSON.stringify(song()))
+    const zipped = zipSync({ 'project.json': json, [`audio/${id}`]: new Uint8Array(100_000) }, { level: 9 })
+    const { audio } = await unpackProject(new Blob([zipped]))
+    expect(audio.get(id)!.size).toBe(100_000)
+    // Claims 10 bytes for a recording that unpacks to 100,000.
+    const lying = zipped.slice()
+    const view = new DataView(lying.buffer)
+    let at = lying.length - 22
+    at = view.getUint32(at + 16, true)
+    at += 46 + 'project.json'.length
+    view.setUint32(at + 24, 10, true)
+    expect((await unpackProject(new Blob([lying]))).audio.size).toBe(0)
+    for (const cut of [10, zipped.length >> 1, zipped.length - 5]) await expect(unpackProject(new Blob([zipped.slice(0, cut)]))).rejects.toThrow()
+  })
+
+  it('writes archives that other programs can open', async () => {
+    const zip = await zipFiles([{ path: 'é/one.txt', data: new Blob(['hello']) }, { path: 'two', data: new Blob([]) }])
+    const files = unzipSync(new Uint8Array(await zip.arrayBuffer()))
+    expect(strFromU8(files['é/one.txt'])).toBe('hello')
+    expect(files.two).toHaveLength(0)
   })
 
   it('refuses files that are not projects', async () => {
@@ -247,5 +280,12 @@ describe('audio devices', () => {
     expect(loudestChannel([0.001, 0.3])).toBe(1)
     expect(loudestChannel([0.2, 0.3])).toBeNull()
     expect(loudestChannel([0, 0.002])).toBeNull()
+  })
+  it('gives a lone input its level back, and forgets it when the other one is used', () => {
+    expect(mixBoost([0.5, 0.0001], 1)).toBe(2)
+    expect(mixBoost([0.0001, 0.4], 2)).toBe(2) // The other input, for the next take.
+    expect(mixBoost([0.5, 0.2], 2)).toBe(1)
+    expect(mixBoost([0.001, 0.0005], 2)).toBe(2) // Silence before a take: like the one before.
+    expect(mixBoost([0.5], 1)).toBe(1)
   })
 })

@@ -1,10 +1,15 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { ICON_STYLES, type IconStyle } from './icons'
 
 export type Theme = 'dark' | 'light'
+/** What the artist chose. "system" follows the computer, also when it changes during the day. */
+export type Mode = 'system' | Theme
+export const MODES: Mode[] = ['light', 'dark', 'system']
 export type LookName = 'minimal' | 'clips' | 'wave' | 'reel'
 export interface Appearance {
   look: LookName
+  mode: Mode
+  /** The mode on the screen, once the computer has been asked. */
   theme: Theme
   icons: IconStyle
 }
@@ -13,13 +18,13 @@ export interface Appearance {
 export const LOOKS: Record<LookName, { label: string; dark: string[]; light: string[] }> = {
   minimal: {
     label: 'Minimal',
-    dark: ['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#86d9b8', '#f0d36b'],
-    light: ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#35ac7f', '#c9a21c'],
+    dark: ['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#ff9fd0', '#f5d565'],
+    light: ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'],
   },
   clips: {
     label: 'Clips',
-    dark: ['#ff8f4a', '#cdbbff', '#a9dcc8', '#f7dc7a', '#b7c9ff', '#ffb889'],
-    light: ['#ee6a1c', '#9a7df0', '#3da583', '#d1a92a', '#6d86e8', '#f08a45'],
+    dark: ['#ff8f4a', '#cdbbff', '#f5a9c8', '#f7dc7a', '#b7c9ff', '#ffb889'],
+    light: ['#ee6a1c', '#9a7df0', '#d9578f', '#d1a92a', '#6d86e8', '#f08a45'],
   },
   wave: {
     label: 'Wave',
@@ -35,28 +40,50 @@ export const LOOKS: Record<LookName, { label: string; dark: string[]; light: str
 
 const KEY = 'melo:appearance'
 
-export function loadAppearance(): Appearance {
-  const theme: Theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+const night = globalThis.matchMedia?.('(prefers-color-scheme: dark)')
+const subscribe = (listener: () => void) => {
+  night?.addEventListener('change', listener)
+  return () => night?.removeEventListener('change', listener)
+}
+
+type Settings = Omit<Appearance, 'theme'>
+
+function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (saved && Object.hasOwn(LOOKS, saved.look) && (saved.theme === 'dark' || saved.theme === 'light') && Object.hasOwn(ICON_STYLES, saved.icons)) return saved
+    // Before modes existed, the theme was saved without having been chosen.
+    if (saved && Object.hasOwn(LOOKS, saved.look) && Object.hasOwn(ICON_STYLES, saved.icons)) {
+      return { look: saved.look, icons: saved.icons, mode: MODES.includes(saved.mode) ? saved.mode : 'light' }
+    }
   } catch {
     // Private browsing or damaged value: use the default.
   }
-  return { look: 'minimal', theme, icons: 'solid' }
+  return { look: 'minimal', icons: 'solid', mode: 'light' }
 }
 
-export function applyAppearance(appearance: Appearance) {
-  document.documentElement.dataset.look = appearance.look
-  document.documentElement.dataset.theme = appearance.theme
-  try {
-    localStorage.setItem(KEY, JSON.stringify(appearance))
-  } catch {
-    // Private browsing: the choice lasts until the page closes.
-  }
+/** The look and the mode, shared by the first screen and the studio, and kept for the next visit. */
+export function useAppearance(): [Appearance, (appearance: Settings) => void] {
+  const [settings, setSettings] = useState(loadSettings)
+  const { look, icons, mode } = settings
+  const system: Theme = useSyncExternalStore(subscribe, () => night?.matches ?? false) ? 'dark' : 'light'
+  const theme = mode === 'system' ? system : mode
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ look, icons, mode }))
+    } catch {
+      // Private browsing: the choice lasts until the page closes.
+    }
+  }, [look, icons, mode])
+  return [useMemo(() => ({ look, icons, mode, theme }), [look, icons, mode, theme]), setSettings]
 }
 
-export function trackColor({ look, theme }: Appearance, color: number): string {
+export function showAppearance({ look, theme }: Pick<Appearance, 'look' | 'theme'>, screen: 'home' | 'studio') {
+  Object.assign(document.documentElement.dataset, { look, theme, screen })
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', color)
+}
+
+export function trackColor({ look, theme }: Pick<Appearance, 'look' | 'theme'>, color: number): string {
   const colors = LOOKS[look][theme]
   return colors[color % colors.length]
 }

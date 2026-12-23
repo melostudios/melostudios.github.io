@@ -3,7 +3,9 @@ import { parseCredit, type Credit } from './credit'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
+/** Only the versions whose whole content is understood here: version 3 has instruments. */
+const READABLE: unknown[] = [1, 2, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -77,6 +79,8 @@ export interface Tune {
   speedMs: number
   /** Sings another note of the scale: 2 is a third above, -3 a fourth below, 7 an octave up in a scale of 7 notes. */
   harmony: number
+  /** Tuning of the song compared with A at 440 Hz, in hundredths of a semitone. */
+  cents: number
 }
 
 export interface Track {
@@ -109,7 +113,7 @@ export interface Project {
   assets: Record<string, Asset>
 }
 
-export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0 })
+export const defaultTune = (): Tune => ({ on: false, key: 0, scale: 'major', amount: 1, speedMs: 40, harmony: 0, cents: 0 })
 
 /** Every recording a stored project mentions, even in a part that `parseProject` would drop. */
 export function mentionedAudio(raw: unknown): Set<string> {
@@ -135,7 +139,7 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.credit) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.credit) ? FORMAT_VERSION : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the beats that are too long, so that together they fit in memory. */
@@ -208,9 +212,9 @@ export function snapTime(p: Project, time: number, division = 1): number {
  */
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
-  if (p.version !== 1 && p.version !== 2 && p.version !== FORMAT_VERSION) {
+  if (!READABLE.includes(p.version)) {
     throw new Error(
-      typeof p.version === 'number' && p.version > FORMAT_VERSION
+      typeof p.version === 'number' && p.version > 2
         ? 'This project was made with a newer version of Melo Studios.'
         : 'This is not a Melo Studios project.',
     )
@@ -326,6 +330,7 @@ function parseTune(raw: unknown): Tune {
     amount: number(t.amount, 0, 1, d.amount),
     speedMs: number(t.speedMs, 0, 500, d.speedMs),
     harmony: Math.round(number(t.harmony, -7, 7, d.harmony)),
+    cents: number(t.cents, -50, 50, d.cents),
   }
 }
 

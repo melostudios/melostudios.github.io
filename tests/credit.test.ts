@@ -42,7 +42,8 @@ describe('credits', () => {
     expect(creditsOf((await unpackProject(file)).project)).toEqual([music('by-nc')])
   })
   it('are never dropped by an older version, which refuses the project', () => {
-    expect(toStored(projectWith(music('by')))).toMatchObject({ version: 3 })
+    expect(toStored(projectWith(music('by')))).toMatchObject({ version: 4 })
+    expect(() => parseProject({ ...projectWith(music('by')), version: 3 })).toThrow('newer version')
     expect(toStored(projectWith(undefined))).toMatchObject({ version: 1 })
     expect(creditsOf(parseProject(JSON.parse(JSON.stringify(toStored(projectWith(music('by')))))))).toEqual([music('by')])
   })

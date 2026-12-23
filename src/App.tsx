@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage, useLanguage } from './i18n'
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
@@ -14,8 +14,9 @@ import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LibraryDialog } from './ui/Library'
 import { LanguageSwitch } from './ui/LanguageSwitch'
-import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
+import { LOOKS, Mark, showAppearance, useAppearance, type Appearance, type LookName } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
+import { ModeSwitch } from './ui/ModeSwitch'
 import { GROOVES, withGroove } from './ui/presets'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
@@ -24,10 +25,13 @@ export function App() {
   const [studio, setStudio] = useState<Studio | null>(null)
   const [failure, setFailure] = useState('')
   const [home, setHome] = useState(true)
-  const [appearance, setAppearance] = useState(loadAppearance)
+  const [appearance, setAppearance] = useAppearance()
   const [message, setMessage] = useState('')
 
-  useEffect(() => applyAppearance(appearance), [appearance])
+  // Before the screen is painted, so that a change of screen never flashes.
+  useLayoutEffect(() => {
+    showAppearance(home ? { ...appearance, look: 'minimal' } : appearance, home ? 'home' : 'studio')
+  }, [home, appearance])
   useEffect(() => {
     let opened: Studio | undefined
     let gone = false
@@ -57,13 +61,13 @@ export function App() {
   return (
     <>
       {failure && (
-        <main className="home">
+        <main className="home failure">
           <h1>{t('The studio could not start')}</h1>
           <p>{failure}</p>
           <p>{t('Use a recent version of Chrome or Edge, and check that the browser may store data for this site.')}</p>
         </main>
       )}
-      {studio && home && <Home studio={studio} appearance={appearance} onOpen={() => setHome(false)} notify={setMessage} />}
+      {studio && home && <Home studio={studio} appearance={appearance} setAppearance={setAppearance} onOpen={() => setHome(false)} notify={setMessage} />}
       {studio && !home && (
         <Workspace studio={studio} appearance={appearance} setAppearance={setAppearance} notify={setMessage} goHome={goHome} />
       )}
@@ -352,7 +356,7 @@ function EmptyProject() {
 }
 
 function TopBar() {
-  const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance } = useSession()
+  const { studio, state, view, setView, setDialog, goHome, undo, redo, importing, appearance, setAppearance } = useSession()
   const { project } = state
   const busy = state.recordingTrackId !== null
   return (
@@ -381,6 +385,7 @@ function TopBar() {
         <IconButton icon="redo" label="Redo" shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
         <IconButton icon="headphones" label="Audio input and output" onClick={() => setDialog('audio')} />
         <LanguageSwitch className="wide-only" />
+        <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>Export</button>
       </div>
@@ -407,11 +412,8 @@ function Menu() {
           {item('Tempo', `${Math.round(state.project.tempo * 10) / 10} BPM`, () => setDialog('tempo'))}
           {item('All commands', shortcut('⌘K'), () => setDialog('commands'))}
           <hr />
-          <Segments<Theme>
-            label="Day or night" value={appearance.theme} options={[['light', 'Day'], ['dark', 'Night']]}
-            onChange={(theme) => setAppearance({ ...appearance, theme })}
-          />
-          <LanguageSwitch className="narrow-only" />
+          <LanguageSwitch className="narrow-only" full />
+          <ModeSwitch className="narrow-only" full mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
           <div className="looks" role="group" aria-label="Look">
             {(Object.keys(LOOKS) as LookName[]).map((look) => (
               <button key={look} aria-pressed={appearance.look === look} onClick={() => setAppearance({ ...appearance, look })}>

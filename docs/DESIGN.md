@@ -15,7 +15,7 @@ Melo Studios should feel obvious to somebody who has never opened a studio, and 
 
 | Screen | Purpose |
 | --- | --- |
-| Home | Choose a working folder, create a project or continue one |
+| Home | Continue a project, or discover the studio and create one |
 | Arrange | Record and edit on the timeline |
 | Mix | Balance the tracks with faders |
 | Stage | Same balance, seen as a room: left to right is pan, back to front is volume |
@@ -23,20 +23,29 @@ Melo Studios should feel obvious to somebody who has never opened a studio, and 
 
 ## Looks
 
-Four looks share the same layout, each with a day and a night mode. **Minimal** is the default; the others are there to collect opinions.
+Four looks share the same layout, each with a day and a night mode. One icon in the top bar, on every screen, goes from day (the default) to night, then to the mode of the computer. **Minimal** is the default; the others are there to collect opinions.
 
 | Look | Character | Fonts |
 | --- | --- | --- |
-| Minimal | Neutral, quiet | Inter |
-| Clips | Deep green, lilac, orange | Gabarito, Figtree |
+| Minimal | Neutral, quiet | Geist |
+| Clips | Cocoa, lilac, orange | Gabarito, Figtree |
 | Wave | Blue with a lime accent | Sora |
 | Reel | Plum and yellow, rounded | Unbounded, Instrument Sans |
 
 Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/look.tsx`. Logos are in `design/logo/`. The fonts are served by the app, so nothing is loaded from another site.
 
+## Home page
+
+The home page is a tool first: somebody who comes back sees their projects before anything else. Somebody new sees one sentence, one main button, and the song "Night Bus" drawn as a wave.
+
+- White by day, black at night. It always uses the Minimal look.
+- **One strong moment.** Scrolling takes the wave apart until each bar sits on its track in a picture of the studio. Everything else stays still. People who ask their device to reduce motion see the wave and the picture, without movement.
+- Show the real studio, and only announce what is online. `node design/home-images.mjs` makes the pictures again, along with the data of the wave: run it when the studio changes.
+- No invented numbers, quotes or logos.
+
 ## Languages
 
-The studio speaks French and English. It starts in the language of the browser, and the FRA / ENG switch changes everything at once. The code and the documentation stay in English.
+The studio speaks French and English. It starts in the language of the browser, and a quiet “FR” or “EN”, always the other language, changes everything at once. The code and the documentation stay in English.
 
 ```tsx
 import { mark, t, useLanguage } from '../i18n'

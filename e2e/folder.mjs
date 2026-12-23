@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder', 'fflate'] } })
+const server = await createServer({ server: { port: 4184 }, logLevel: 'error', optimizeDeps: { include: ['mediabunny', '@mediabunny/mp3-encoder', '@mediabunny/flac-encoder'] } })
 await server.listen()
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
@@ -86,7 +86,7 @@ try {
   })
   console.log(JSON.stringify(moved, null, 1))
   check(moved.chosen && moved.folder === 'music' && moved.browserLeft === 0 && moved.list.length === 2, 'projects move from the browser to the folder')
-  check(moved.files.length === 6 && moved.files.some((f) => /^My song _ demo\/audio\/Lead voice [\w-]+\.wav$/.test(f)), 'the folder is readable by a person')
+  check(moved.files.length === 9 && moved.files.includes('Melo Studios.md') && moved.files.includes('My song _ demo/My song _ demo.md') && moved.files.some((f) => /^My song _ demo\/audio\/Lead voice [\w-]+\.wav$/.test(f)), 'the folder is readable by a person')
   check(moved.old === 1 && moved.name === 'Changed' && moved.diff === 0 && !moved.problem, 'projects reopen from the folder with their audio')
 
   const care = await page.evaluate(async () => {
@@ -153,10 +153,65 @@ try {
     return { before, after, old, reopened, same, added, other, stranger, failed, id }
   })
   console.log(JSON.stringify(renamed, null, 1))
-  check(renamed.after.length === 4 && renamed.after.includes('My hit/My hit.melo') && renamed.after.includes('My hit/chords.txt') && !renamed.old.length, 'renaming a project renames its folder and file, and keeps everything in it')
+  check(renamed.after.length === 5 && renamed.after.includes('My hit/My hit.md') && renamed.after.includes('My hit/My hit.melo') && renamed.after.includes('My hit/chords.txt') && !renamed.old.length, 'renaming a project renames its folder and file, and keeps everything in it')
   check(renamed.reopened === 'reopened' && renamed.same, 'the .melo file of a folder reopens the project')
   check(renamed.added === 'added' && renamed.other && renamed.stranger.includes('Choose the folder'), 'a complete .melo is added as a new project, and one without its audio explains itself')
   check(renamed.failed.kept.some((f) => f.endsWith('.wav')) && renamed.failed.kept.includes('My hit/My hit.melo') && !renamed.failed.partial.length && renamed.failed.problem.includes('previous name'), 'a renaming that fails loses nothing')
+
+  const pages = await page.evaluate(async () => {
+    const s = window.studio
+    const music = await root('music')
+    const put = async (folder, name, data) => { const w = await (await folder.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close() }
+    const read = async (folder, name) => (await (await folder.getFileHandle(name)).getFile()).text()
+    await s.createProject('Notes')
+    s.edit((p) => edit.addTrack(p, model.newTrack('Voice')))
+    await s.flush()
+    const folder = await music.getDirectoryHandle('Notes')
+    const first = await read(folder, 'Notes.md')
+    await put(folder, 'Copy for a friend.md', first)
+    await put(folder, 'Notes.md', first + 'Call the drummer!') // Now it belongs to the artist.
+    s.edit((p) => ({ ...p, tempo: 93 }))
+    await s.flush()
+    const theirs = await read(folder, 'Notes.md')
+    const ours = await read(folder, 'Notes - summary.md')
+    const mix = () => new File(['x'], 'Notes.mp3')
+    const exported = [await s.saveExport(mix()), await s.saveExport(mix())]
+    const { id } = s.project
+
+    // A track deleted by mistake, and noticed long after: the project has been saved and opened many times since.
+    await s.importFiles([wav('Best take.wav', pattern(1))])
+    await s.flush()
+    const [sung] = s.project.tracks.filter((t) => t.clips.length)
+    s.edit((p) => edit.removeTrack(p, sung.id))
+    await s.flush()
+    s.edit((p) => ({ ...p, tempo: 94 }))
+    await s.flush()
+    for (let n = 0; n < 2; n++) {
+      await s.createProject()
+      await s.openProject(id)
+    }
+    const inBackup = async () => (await tree(await folder.getDirectoryHandle('backup'))).filter((f) => f.startsWith('Before'))
+    const kept = await inBackup()
+    const before = await read(await folder.getDirectoryHandle('backup'), kept[0])
+    await s.createProject()
+    await put(folder, 'Notes.melo', before)
+    await s.openProject(id)
+    const restored = { files: kept.length, clips: s.project.tracks.flatMap((t) => t.clips).length, sound: (await s.render()).length > SR / 2, problem: s.state.problem }
+
+    await s.createProject()
+    await s.deleteProject(id)
+    const left = (await tree(music)).filter((f) => f.startsWith('Notes/'))
+
+    s.saveSettings({ Look: 'Wave' })
+    await sleep(700)
+    const settings = await read(music, 'Melo Studios.md')
+    await put(music, 'Melo Studios.md', settings.replace('Wave', 'Reel') + '\nBuy strings!\n')
+    return { first, theirs, ours, exported, left, settings, restored }
+  })
+  console.log(JSON.stringify(pages, null, 1))
+  check(pages.first.includes('Voice') && pages.theirs.includes('Call the drummer!') && !pages.theirs.includes('93') && pages.ours.includes('93 BPM'), 'each project has a summary, which never replaces a page of the artist')
+  check(pages.restored.files === 1 && pages.restored.clips === 1 && pages.restored.sound && !pages.restored.problem, 'the version before a track was deleted stays, and opens with its recordings')
+  check(pages.exported.join() === 'music/Notes/exports/Notes.mp3,music/Notes/exports/Notes 2.mp3' && pages.left.join() === 'Notes/Copy for a friend.md,Notes/Notes.md,Notes/exports/Notes 2.mp3,Notes/exports/Notes.mp3', 'exports are kept with their project, and never overwritten')
 
   const damaged = await page.evaluate(async (id) => {
     const s = window.studio
@@ -198,6 +253,10 @@ try {
     proto.queryPermission = real
     const again = await Studio.create({ database: 'e2e-folder' })
     const automatic = again.state.folder
+    const settings = { ...again.state.settings }
+    again.saveSettings({ Theme: 'Night' })
+    await sleep(700)
+    const written = await (await (await (await root('music')).getFileHandle('Melo Studios.md')).getFile()).text()
     pick('other')
     await again.chooseFolder()
     const other = (await again.listProjects()).length
@@ -205,11 +264,13 @@ try {
     const end = [again.state.folder, (await again.listProjects()).length]
     await again.dispose()
     const last = await Studio.create({ database: 'e2e-folder' })
-    return { waiting, refused, accepted, names, automatic, other, end, forgotten: last.state.folder }
+    return { settings, written, waiting, refused, accepted, names, automatic, other, end, forgotten: last.state.folder }
   })
   console.log(JSON.stringify(back))
   check(back.waiting[0] === null && back.waiting[1] && !back.refused && back.accepted && back.names === damaged.total + 1, 'access can be given again, and work done meanwhile joins the folder')
   check(back.automatic === 'music' && back.other === 0 && back.end[0] === null && back.end[1] === 0 && back.forgotten === null, 'the folder is remembered, changed and forgotten')
+
+  check(back.settings.Look === 'Reel' && back.written.includes('- Look: Reel\n- Theme: Night') && back.written.includes('Buy strings!'), 'settings changed by hand are read again, and the rest of the page is kept')
 
   // The disk is unplugged while working.
   const lost = await page.evaluate(async () => {
