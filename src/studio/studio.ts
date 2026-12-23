@@ -148,8 +148,6 @@ export class Studio {
   private projects: ProjectStore
   private mic: Microphone | null = null
   private slippedAtCalibration = 0
-  /** The artist has picked an input, or asked for all of them. */
-  private channelChosen = false
   private stopTake: (() => void) | null = null
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
@@ -449,7 +447,6 @@ export class Studio {
       }
     }
     this.mic = mic
-    this.channelChosen = settings[CHANNEL]?.toLowerCase() === 'all' && deviceName(mic.track.label) === deviceName(settings[MICROPHONE] ?? '')
     mic.onClipped = () => this.set({ inputClipped: true })
     mic.onLost = () => {
       if (this.mic !== mic) return
@@ -462,7 +459,7 @@ export class Studio {
     const channel = Number(settings[CHANNEL]) - 1
     if (same && Number.isInteger(channel) && channel >= 0 && channel < mic.channels) this.setInputChannel(channel)
     // Only a choice is remembered: being without the usual microphone for a day is no reason to forget it.
-    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'Automatic' })
+    if (deviceId !== undefined) this.saveSettings({ [MICROPHONE]: deviceName(mic.track.label), [CHANNEL]: 'All' })
     await this.restoreDevices()
   }
 
@@ -482,23 +479,10 @@ export class Studio {
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
 
-  /**
-   * With one microphone on an interface of two inputs, mixing both would halve the voice and add the
-   * noise of the empty one. Unless the artist has chosen, record the only input that is in use.
-   */
-  private useOnlyActiveInput(mic: Microphone) {
-    if (this.channelChosen) return
-    const [loudest, next] = mic.channelPeaks.map((peak, channel) => ({ peak, channel })).sort((a, b) => b.peak - a.peak)
-    if (!next || loudest.peak < 0.01 || loudest.peak < 10 * next.peak) return
-    mic.selectChannel(loudest.channel)
-    this.set({ inputChannel: loudest.channel })
-  }
-
   /** Audio interfaces carry the microphone and the instrument on separate channels: pick one. */
   setInputChannel(inputChannel: InputChannel) {
     this.refuseWhileRecording()
     this.requireMic().selectChannel(inputChannel)
-    this.channelChosen = true
     this.set({ inputChannel })
     this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
   }
@@ -633,7 +617,7 @@ export class Studio {
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
     await this.wake()
-    this.useOnlyActiveInput(mic)
+    mic.balance()
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
     const from = looping ? loop.start : this.transport.stop()

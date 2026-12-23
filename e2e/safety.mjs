@@ -255,6 +255,18 @@ try {
     await sleep(700)
     await s.stop()
     const automatic = [s.state.inputChannel, Math.max(...s.recordingPeaks)]
+    // Somebody sings in the other input, silent until then, once the take has begun.
+    const voice = s.ctx.createGain()
+    voice.gain.value = 0
+    tone.connect(voice).connect(both, 0, 1)
+    await s.record(s.project.tracks[0].id)
+    await sleep(700)
+    level.gain.value = 0
+    voice.gain.value = 0.3
+    await sleep(700)
+    await s.stop()
+    const other = Math.max(...s.recordingPeaks.slice(-40))
+    voice.gain.value = 0
     const results = []
     for (const [gain, channel] of [[0.9, null], [2, null], [2, 1], [0.9, 0], [2, 0]]) {
       level.gain.value = gain
@@ -265,11 +277,11 @@ try {
       await s.stop()
       results.push(s.state.inputClipped)
     }
-    return { countIn, automatic, results, channels: s.state.inputChannels }
+    return { countIn, automatic, other, results, channels: s.state.inputChannels }
   })
   console.log(JSON.stringify(clipped))
   check(clipped.countIn.wait < 1000 && !clipped.countIn.takes && !clipped.countIn.state && !clipped.countIn.sessions, 'stopping during the count-in is immediate, and leaves nothing')
-  check(clipped.automatic[0] === 0 && clipped.automatic[1] > 0.45, 'the only input in use is recorded, at its full level')
+  check(clipped.automatic[0] === null && clipped.automatic[1] > 0.45 && Math.abs(clipped.other - 0.3) < 0.03, 'the only input in use is recorded at its full level, and a voice that comes in on the other one is recorded too')
   check(clipped.results.join() === 'false,true,false,false,true', 'an overloaded input is reported, on the recorded channel only')
 } finally {
   clearInterval(hissTimer)

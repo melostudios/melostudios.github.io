@@ -88,14 +88,17 @@ class Recorder extends AudioWorkletProcessor {
     if (this.clipped) this.port.postMessage({ type: 'clipped', take: this.take })
   }
 
-  /** Which channels of the device are in use. Reported about once per second. */
+  /** How loud each channel of the device has been. Reported, then forgotten, about once per second. */
   watchChannels(channels) {
     channels.forEach((samples, c) => {
       let peak = this.peaks[c] ?? 0
       for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]))
       this.peaks[c] = peak
     })
-    if (currentFrame % (128 * 256) === 0 && channels.length) this.port.postMessage({ type: 'peaks', peaks: this.peaks })
+    if (currentFrame % (128 * 256) === 0) {
+      this.port.postMessage({ type: 'peaks', peaks: this.peaks })
+      this.peaks = []
+    }
   }
 
   process(inputs) {

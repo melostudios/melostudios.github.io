@@ -19,6 +19,9 @@ interface Pending {
   timer?: ReturnType<typeof setTimeout>
 }
 
+/** About ten seconds. */
+const RECENT_PEAKS = 14
+
 /** Which channel of the audio interface to record: 0 is the first, null mixes them all to mono. */
 export type InputChannel = number | null
 
@@ -32,8 +35,11 @@ export class Microphone {
   slipped = 0
   /** Called when that happens during a recording. `frame` counts from its start, and is negative before it. */
   onSlip: (slip: { frame: number; frames: number }) => void = () => {}
-  /** Loudest sample of each channel of the device since it was opened. */
-  channelPeaks: number[] = []
+  /** Loudest sample of each channel of the device, for each of the last seconds. */
+  private recentPeaks: number[][] = []
+  private channel: InputChannel = null
+  /** Raises the mix of all channels. */
+  private boost = 1
   private pending: Pending | null = null
   private take = 0
   private readonly meters: AnalyserNode[]
@@ -73,7 +79,7 @@ export class Microphone {
         this.pending?.chunks.push(data.chunk)
         this.pending?.onChunk?.(data.chunk)
       } else if (data.type === 'clipped') this.onClipped()
-      else if (data.type === 'peaks') this.channelPeaks = data.peaks.map((p: number, i: number) => Math.max(p, this.channelPeaks[i] ?? 0))
+      else if (data.type === 'peaks') this.recentPeaks = [...this.recentPeaks, data.peaks].slice(-RECENT_PEAKS)
       else if (data.type === 'done') this.finish(data.missing)
     }
   }
@@ -117,6 +123,8 @@ export class Microphone {
 
   selectChannel(channel: InputChannel) {
     if (channel !== null && !(channel in this.meters)) throw new Error('This input does not exist on the device.')
+    this.channel = channel
+    this.source.gain.value = channel === null ? this.boost : 1
     this.input.disconnect()
     this.input.connect(this.splitter)
     this.splitter.disconnect()
@@ -128,6 +136,17 @@ export class Microphone {
       this.splitter.connect(this.source, channel)
       this.splitter.connect(this.recorder, channel, 1)
     }
+  }
+
+  /**
+   * With one microphone on an interface of two inputs, mixing both halves the voice. This gives it back
+   * its level, from what was heard lately. No input is ever left out: whoever sings in the other one
+   * a moment later is recorded too.
+   */
+  balance() {
+    const peaks = Array.from({ length: this.channels }, (_, i) => Math.max(0, ...this.recentPeaks.map((p) => p[i] ?? 0)))
+    this.boost = mixBoost(peaks, this.boost)
+    if (this.channel === null) this.source.gain.value = this.boost
   }
 
   /** Current peak of one channel of the device, whether or not it is the one recorded. */
@@ -182,6 +201,14 @@ export class Microphone {
     const slippedBefore = this.slipped - during.reduce((n, s) => n + s.frames, 0)
     pending.resolve({ samples: cutSlips(samples, during, pending.startFrame), missing, slippedBefore })
   }
+}
+
+/** How much to raise the mix of two channels: twice when only one is in use, not at all when both are. */
+export function mixBoost(peaks: number[], before: number): number {
+  if (peaks.length !== 2) return 1
+  const loudest = Math.max(...peaks)
+  if (loudest < 0.01) return before // Nobody has made a sound yet: nothing new to decide on.
+  return Math.min(...peaks) < loudest / 10 ? 2 : 1
 }
 
 export function cutSlips(samples: Float32Array<ArrayBuffer>, slips: Pending['slips'], startFrame: number) {
