@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 import { withMusicFolder } from './music-folder.mjs'
 
-const server = await preview({ preview: { port: 4194, strictPort: true } })
+const server = await preview({ preview: { port: 4207, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
 const SIZES = [[320, 568], [390, 844], [600, 960], [768, 600], [960, 640], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]
 let failed = false
@@ -106,7 +106,7 @@ try {
     if (folder) await withMusicFolder(page)
     else await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
     await page.setViewport({ width: 1280, height: 800 })
-    await page.goto('http://localhost:4194/')
+    await page.goto('http://localhost:4207/')
     await page.waitForSelector('.home-actions')
     await look(page, folder ? 'a first visit' : 'a first visit, in a browser without folders')
     await page.setViewport({ width: 1280, height: 800 })
@@ -117,7 +117,7 @@ try {
       // The same project, seen by a browser that can open folders.
       const other = await context.newPage()
       await withMusicFolder(other)
-      await other.goto('http://localhost:4194/')
+      await other.goto('http://localhost:4207/')
       await other.waitForSelector('.project')
       await look(other, 'one project still in the browser, before choosing a folder')
       await context.close()
