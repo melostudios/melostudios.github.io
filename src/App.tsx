@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage, useLanguage } from './i18n'
 import { newBeat, STEPS_PER_BEAT } from './studio/beat'
 import { IMPORT_ACCEPT } from './studio/codecs'
@@ -15,7 +15,7 @@ import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
-import { appearanceSettings, applyAppearance, loadAppearance, LOOKS, Mark, readAppearance, type Appearance, type LookName, type Theme } from './ui/look'
+import { appearanceSettings, loadAppearance, loadHomeTheme, LOOKS, Mark, readAppearance, saveAppearance, saveHomeTheme, showAppearance, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
 import { explain, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
@@ -26,9 +26,16 @@ export function App() {
   const [failure, setFailure] = useState('')
   const [home, setHome] = useState(true)
   const [appearance, setAppearance] = useState(loadAppearance)
+  const [homeTheme, setHomeTheme] = useState(loadHomeTheme)
   const [message, setMessage] = useState('')
 
-  useEffect(() => applyAppearance(appearance), [appearance])
+  useEffect(() => saveAppearance(appearance), [appearance])
+  useEffect(() => saveHomeTheme(homeTheme), [homeTheme])
+  // Before the screen is painted, so that a change of screen never flashes.
+  useLayoutEffect(() => {
+    if (home) showAppearance({ look: 'minimal', theme: homeTheme }, 'home')
+    else showAppearance(appearance, 'studio')
+  }, [home, homeTheme, appearance])
   // The settings file of the folder has the last word: it may have been changed by hand, or on another computer.
   useEffect(() => {
     if (!studio) return
@@ -74,13 +81,13 @@ export function App() {
   return (
     <>
       {failure && (
-        <main className="home">
+        <main className="home failure">
           <h1>{t('The studio could not start')}</h1>
           <p>{failure}</p>
           <p>{t('Use a recent version of Chrome or Edge, and check that the browser may store data for this site.')}</p>
         </main>
       )}
-      {studio && home && <Home studio={studio} appearance={appearance} onOpen={() => setHome(false)} notify={setMessage} />}
+      {studio && home && <Home studio={studio} theme={homeTheme} setTheme={setHomeTheme} onOpen={() => setHome(false)} notify={setMessage} />}
       {studio && !home && (
         <Workspace studio={studio} appearance={appearance} setAppearance={changeAppearance} notify={setMessage} goHome={goHome} />
       )}
