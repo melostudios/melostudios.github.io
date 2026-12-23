@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { beatSeconds, DRUMS, drumSound, KITS, newBeat, parseBeat, renderBeat, resizeBeat, setStep } from '../src/studio/beat'
 import { packProject, unpackProject } from '../src/studio/archive'
-import { addAsset, addBeat, addClip, addTrack, changeBeat, moveClips, separateBeat, setTempo, splitClips, trimClip } from '../src/studio/edit'
-import { beatAsset, MAX_BEATS_DURATION, newId, newProject, newTrack, parseProject, toStored, usedAssets } from '../src/studio/model'
+import { addAsset, addPattern, addClip, addTrack, changeBeat, moveClips, separatePattern, setTempo, splitClips, trimClip } from '../src/studio/edit'
+import { patternOf, MAX_PATTERNS_DURATION, newId, newProject, newTrack, parseProject, toStored, usedAssets } from '../src/studio/model'
 import { GROOVES, matchGroove, withGroove } from '../src/ui/presets'
 
 const RATE = 48000
@@ -74,12 +74,12 @@ describe('beat', () => {
 })
 
 describe('beats in a song', () => {
-  const song = addBeat(newProject(), newTrack('Beat'), setStep(newBeat(), 'kick', 0, 1))
+  const song = addPattern(newProject(), newTrack('Beat'), { beat: setStep(newBeat(), 'kick', 0, 1) })
   const [clip] = song.tracks[0].clips
 
   it('fills an empty song with eight patterns, or an existing one to its end', () => {
     expect(clip.duration).toBe(16)
-    const other = addBeat(trimClip(song, clip.id, 'end', 9), newTrack('Other'), newBeat())
+    const other = addPattern(trimClip(song, clip.id, 'end', 9), newTrack('Other'), { beat: newBeat() })
     expect(other.tracks[1].clips[0].duration).toBe(10)
   })
 
@@ -104,7 +104,7 @@ describe('beats in a song', () => {
 
   it('gives a part its own variation', () => {
     const split = splitClips(song, [clip.id], 8)
-    const varied = separateBeat(split, split.tracks[0].clips[1].id)
+    const varied = separatePattern(split, split.tracks[0].clips[1].id)
     const [a, b] = varied.tracks[0].clips
     const changed = changeBeat(varied, b.assetId, (x) => setStep(x, 'clap', 4, 1))
     expect(changed.assets[a.assetId].beat!.rows.clap.steps[4]).toBe(0)
@@ -120,19 +120,19 @@ describe('beats in a song', () => {
 
   it('never takes more memory than an hour of sound', () => {
     let long = song
-    for (let i = 0; i < 3; i++) long = addBeat(trimClip(long, clip.id, 'end', 900), newTrack('More'), newBeat())
+    for (let i = 0; i < 3; i++) long = addPattern(trimClip(long, clip.id, 'end', 900), newTrack('More'), { beat: newBeat() })
     const total = (p: typeof song) => [...usedAssets(p)].reduce((sum, id) => sum + p.assets[id].duration, 0)
-    expect(total(long)).toBe(MAX_BEATS_DURATION)
-    expect(() => addBeat(long, newTrack('Fifth'), newBeat())).toThrow('one hour')
-    expect(() => separateBeat(long, clip.id)).toThrow('one hour')
-    expect(total(setTempo(long, 60))).toBe(MAX_BEATS_DURATION)
+    expect(total(long)).toBe(MAX_PATTERNS_DURATION)
+    expect(() => addPattern(long, newTrack('Fifth'), { beat: newBeat() })).toThrow('one hour')
+    expect(() => separatePattern(long, clip.id)).toThrow('one hour')
+    expect(total(setTempo(long, 60))).toBe(MAX_PATTERNS_DURATION)
 
     // A file made by hand, with forty beats of fifteen minutes.
     const ids = Array.from({ length: 40 }, () => newId())
     const clips = ids.map((assetId, i) => ({ ...clip, id: newId(), assetId, start: i * 900, duration: 900 }))
     const assets = Object.fromEntries(ids.map((id) => [id, { ...song.assets[clip.assetId], id, duration: 900 }]))
     const opened = parseProject({ ...song, assets, tracks: [{ ...song.tracks[0], clips }] })
-    expect(total(opened)).toBe(MAX_BEATS_DURATION)
+    expect(total(opened)).toBe(MAX_PATTERNS_DURATION)
     expect(opened.tracks[0].clips).toHaveLength(4)
   })
 
@@ -149,7 +149,7 @@ describe('beats in a song', () => {
     expect(missing).toEqual([])
     const { project, audio } = await unpackProject(file)
     expect(audio.size).toBe(0)
-    expect(beatAsset(project, project.tracks[0])!.beat).toEqual(song.assets[clip.assetId].beat)
+    expect(patternOf(project, project.tracks[0])!.beat).toEqual(song.assets[clip.assetId].beat)
   })
 })
 

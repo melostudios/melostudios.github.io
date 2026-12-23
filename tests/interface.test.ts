@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
+import { appearanceSettings, LOOKS, readAppearance, textOn } from '../src/ui/look'
 import { stepAside } from '../src/ui/stage'
 import {
   compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, tappedTempo, unit, unitAmount, withTempo,
@@ -109,5 +110,29 @@ describe('stage', () => {
     const next = stepAside(crowd.map((s) => (s.id === '0' ? { ...s, x: 200 } : s)), others, room)
     for (const [id, offset] of others) expect(next.get(id)).toEqual(offset)
     expect(next.get('0')).toEqual({ dx: 0, dy: 0 })
+  })
+})
+
+it('writes on every track color in a color that can be read', () => {
+  const light = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+    const v = parseInt((hex.length === 4 ? hex.replace(/\w/g, '$&$&') : hex).slice(1 + 2 * i, 3 + 2 * i), 16) / 255
+    return sum + k * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  }, 0)
+  for (const { dark, light: day } of Object.values(LOOKS)) for (const color of [...dark, ...day]) {
+    const [a, b] = [light(color), light(textOn(color))].sort((x, y) => y - x)
+    expect((a + 0.05) / (b + 0.05), color).toBeGreaterThan(4.5)
+  }
+})
+
+describe('settings file', () => {
+  const night = { look: 'reel', mode: 'dark', icons: 'dots' } as const
+  const day = { look: 'minimal', mode: 'light', icons: 'solid' } as const
+  it('writes the appearance in words, and reads it back', () => {
+    expect(appearanceSettings(night)).toEqual({ 'Day or night': 'Night', Look: 'Reel', 'Track icons': 'Dots' })
+    expect(readAppearance(appearanceSettings(night), day)).toEqual(night)
+  })
+  it('forgives what was typed by hand', () => {
+    expect(readAppearance({ 'Day or night': ' night ', Look: 'constructor', 'Track icons': '' }, day)).toEqual({ ...day, mode: 'dark' })
+    expect(readAppearance({}, day)).toBe(day)
   })
 })

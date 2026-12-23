@@ -2,7 +2,6 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. No sound card needed.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withMusicFolder } from './music-folder.mjs'
 
 const PORT = 4187
 const server = await preview({ preview: { port: PORT, strictPort: true } })
@@ -17,7 +16,8 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
-  await withMusicFolder(page)
+  // As in a browser that cannot open folders: exports are downloaded, where this test can read them.
+  await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: shots ? 2 : 1 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   await page.evaluateOnNewDocument(() => {
@@ -28,17 +28,21 @@ try {
       return createObjectURL(blob)
     }
   })
-  const find = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}])`)
+  const find = (name) => page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}][not(@disabled)])`)
   const click = async (name) => (await find(name)).click()
   const pressed = async (name) => (await find(name)).evaluate((b) => b.getAttribute('aria-pressed') === 'true')
   const count = async (selector) => (await page.$$(selector)).length
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` })
 
   /** Times, in seconds, where a sound starts in the exported mix. */
-  const exported = async () => {
+  const exported = async (what = 'mix') => {
     await click('Export')
     await page.waitForSelector('dialog select')
-    await page.select('dialog select', 'wav')
+    await page.select('dialog select', what)
+    if (what === 'excerpt') {
+      await shot('excerpt')
+      await click('10 s')
+    }
     const before = await page.evaluate(() => window.saved.length)
     await (await page.waitForSelector('dialog .button.main')).click()
     await page.waitForFunction((n) => window.saved.length > n, { timeout: 60000 }, before)
@@ -94,6 +98,16 @@ try {
   await click('Done')
   check(near(await exported(), (i) => 4 * i + 1), 'the beat follows the tempo')
 
+  const lane = await (await page.$('.loop-lane')).boundingBox()
+  await page.mouse.move(lane.x + 60, lane.y + lane.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(lane.x + 400, lane.y + lane.height / 2, { steps: 5 })
+  await page.mouse.up()
+  const excerpt = await exported('excerpt')
+  const length = await page.evaluate(async () => (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await window.saved.at(-1).arrayBuffer())).duration)
+  check(Math.abs(length - 10) < 0.01 && excerpt.length === 3, `ten seconds of the loop export as an excerpt (${excerpt.map((t) => t.toFixed(2)).join(' ')})`)
+  await click('Undo')
+
   await click('Play')
   await page.waitForFunction(() => document.querySelector('.beat .playing'), { timeout: 10000 })
   check(true, 'the step being played lights up')
@@ -104,11 +118,14 @@ try {
   await shot('beat-long')
 
   await page.waitForFunction(() => document.querySelector('.saving').textContent.startsWith('Saved'))
+  await page.evaluate(() => localStorage.setItem('melo:settings', JSON.stringify({ Look: 'wave', 'Day or night': 'Night', 'Track icons': 'nonsense' })))
   await page.reload()
   await (await page.waitForSelector('button.project')).click()
   await page.waitForSelector('.clip canvas')
   check((await count('.problem')) === 0, 'the project reopens without missing audio')
   check((await exported()).length === 8, 'and the beat still plays')
+  const { look, theme } = await page.evaluate(() => ({ ...document.documentElement.dataset }))
+  check(look === 'wave' && theme === 'dark', 'the settings written by hand are followed')
 } catch (e) {
   check(false, e.message)
 } finally {
