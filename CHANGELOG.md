@@ -30,6 +30,7 @@ First public version.
 ### Mix and save
 
 - Volume, pan, mute, solo, and a stage where tracks are placed by hand.
+- Tools that use AI are labelled, and exported files say when a track separated with AI can be heard.
 - Export of the mix, of a short excerpt, of every track, or of the whole project.
 - Projects saved in a folder of the computer, each with its `.melo` file, recordings, exports and a readable summary, or in the browser.
 - Settings kept in the same folder, in a text file that anyone can read and change.

@@ -4,13 +4,14 @@ import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
+import { aiIn, aiStatement } from './ai'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import { creditsFile, creditsOf, type Credit } from './credit'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
@@ -1048,7 +1049,7 @@ export class Studio {
   }
 
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
-    const file = await encodeAudio(await this.render(), format, kbps)
+    const file = await encodeAudio(await this.render(), format, { kbps, comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t))) })
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1058,7 +1059,7 @@ export class Studio {
     if (end - start < MIN_LOOP) throw new Error('This excerpt is too short.')
     // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
     const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
-    const file = await encodeAudio(excerpt, format)
+    const file = await encodeAudio(excerpt, format, { comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t), { start, end })) })
     return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1074,7 +1075,7 @@ export class Studio {
       }
       const buffer = await this.render(alone)
       const path = `${String(i + 1).padStart(2, '0')} ${safeName(track.name)}.${EXPORT_FORMATS[format].extension}`
-      files.push({ path, data: await encodeAudio(buffer, format) })
+      files.push({ path, data: await encodeAudio(buffer, format, { comment: aiStatement(aiIn(this.project, (t) => t === track)) }) })
     }
     if (!duration) throw new Error('There is nothing to export yet.')
     const credits = creditsOf(this.project)

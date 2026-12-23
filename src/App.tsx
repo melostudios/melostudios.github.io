@@ -11,6 +11,7 @@ import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
 import { IconButton, InputMeter, Segments } from './ui/controls'
+import { AiDialog } from './ui/Ai'
 import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Beta } from './ui/Beta'
@@ -429,6 +430,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'library' && <LibraryDialog onClose={close} />}
+      {dialog === 'ai' && <AiDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
       {dialog === 'feedback' && <Feedback onClose={close} />}
     </SessionContext>
