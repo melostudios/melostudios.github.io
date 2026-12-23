@@ -985,6 +985,7 @@ export class Studio {
           assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
         }
         this.edit((p) => edits.addSeparated(p, trackId, assets, name))
+        if (this.isHeavy()) this.set({ problem: HEAVY })
         const at = this.project.tracks.findIndex((t) => t.id === trackId)
         return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
       })
