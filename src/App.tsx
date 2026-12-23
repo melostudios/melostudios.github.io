@@ -139,7 +139,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         // An empty project takes the tempo of the file. Otherwise the notes follow the song.
         let next = p.tracks.length || !tempo ? p : edit.setTempo(p, Math.min(300, Math.max(20, tempo)))
         for (const { name, notes, drums } of played) {
-          const end = Math.max(...notes.map((n) => n.start + n.length))
+          const end = notes.reduce((last, n) => Math.max(last, n.start + n.length), 0)
           const beats = Math.min(MAX_PART, Math.max(1, Math.ceil(end / p.beatsPerBar - 0.01)) * p.beatsPerBar)
           const track = { ...newTrack((name || (drums ? 'Beat' : 'Keys')).slice(0, 200), next.tracks.length), ...(drums && { icon: 'drums' }) }
           const pattern = drums ? { beat: drumBeat(notes, beats) } : { part: addNotes(newPart(beats), notes) }

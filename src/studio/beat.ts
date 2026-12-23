@@ -80,7 +80,7 @@ export const stepTime = (beat: Beat, step: number, tempo: number) =>
 
 /** Plays the beat again and again for `seconds`, in mono. */
 export const renderBeat = (beat: Beat, tempo: number, seconds: number, sampleRate: number) =>
-  repeat(renderOnce(beat, tempo, sampleRate), beatSeconds(beat, tempo), seconds, sampleRate)
+  repeat(renderOnce(beat, tempo, sampleRate, seconds), beatSeconds(beat, tempo), seconds, sampleRate)
 
 /** Plays a sound every `period` seconds, for `seconds`. Its end may ring over the next one. */
 export function repeat(once: Float32Array, period: number, seconds: number, sampleRate: number): Float32Array<ArrayBuffer> {
@@ -96,8 +96,8 @@ export function repeat(once: Float32Array, period: number, seconds: number, samp
   return out
 }
 
-/** The pattern played once, until its last sound has faded. */
-function renderOnce(beat: Beat, tempo: number, sampleRate: number): Float32Array {
+/** The pattern played once, until its last sound has faded. Sounds that start after `limit` seconds are left out. */
+function renderOnce(beat: Beat, tempo: number, sampleRate: number, limit: number): Float32Array {
   const period = beatSeconds(beat, tempo)
   // The closed hat stops the open one, as on a real pair of cymbals.
   const closing = beat.rows.hat.level > 0 ? hits(beat, 'hat', tempo).map((h) => h.time) : []
@@ -105,12 +105,12 @@ function renderOnce(beat: Beat, tempo: number, sampleRate: number): Float32Array
     const { level } = beat.rows[drum]
     if (level === 0) return []
     const sound = drumSound(beat.kit, drum, sampleRate)
-    return hits(beat, drum, tempo).map(({ time, strength }) => {
-      const next = drum === 'open' ? Math.min(...closing.map((c) => (c > time ? c : c + period))) - time : Infinity
+    return hits(beat, drum, tempo).filter((h) => h.time < limit).map(({ time, strength }) => {
+      const next = drum === 'open' && closing.length ? (closing.find((c) => c > time) ?? closing[0] + period) - time : Infinity
       return { sound, gain: level * strength, at: Math.round(time * sampleRate), count: Math.min(sound.length, Math.round(next * sampleRate)) }
     })
   })
-  const out = new Float32Array(Math.max(0, ...played.map((h) => h.at + h.count)))
+  const out = new Float32Array(played.reduce((end, h) => Math.max(end, h.at + h.count), 0))
   for (const { sound, gain, at, count } of played) {
     const fade = count < sound.length ? Math.min(count, Math.round(0.005 * sampleRate)) : 1
     for (let i = 0; i < count; i++) out[at + i] += sound[i] * gain * Math.min(1, (count - i) / fade)
@@ -139,8 +139,8 @@ const CHARACTERS: Record<Kit, Character> = {
   dust: { kick: { from: 150, to: 58, drop: 0.022, decay: 0.12, click: 0.2 }, snare: { tone: 210, decay: 0.075, noise: 1 }, hat: { decay: 0.018, open: 0.12 }, tom: 135, ceiling: 6000, drive: 2.6 },
 }
 
-/** Loudest point of each drum, so that a plain pattern is already balanced. */
-const PEAKS: Record<Drum, number> = { kick: 0.8, snare: 0.55, clap: 0.45, hat: 0.2, open: 0.22, tom: 0.5, rim: 0.35, shaker: 0.16 }
+/** Loudest point of each drum: a plain pattern is balanced, and leaves room for a voice on top. */
+const PEAKS: Record<Drum, number> = { kick: 0.4, snare: 0.28, clap: 0.23, hat: 0.1, open: 0.11, tom: 0.25, rim: 0.18, shaker: 0.08 }
 
 const sounds = new Map<string, Float32Array<ArrayBuffer>>()
 

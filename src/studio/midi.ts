@@ -56,20 +56,24 @@ export function readMidi(data: ArrayBuffer): MidiFile {
         continue
       }
       let tick = 0
-      let status = 0
+      /** The last command of a channel, which the file may leave out when it does not change. */
+      let running = 0
       let name = ''
       const channels = new Map<number, Note[]>()
-      const held = new Map<number, { tick: number; strength: number }[]>()
+      const held = new Map<number, { on: { tick: number; strength: number }[]; next: number }>()
       const release = (channel: number, pitch: number) => {
-        const on = held.get(channel * 128 + pitch)?.shift()
-        if (!on) return
+        const key = held.get(channel * 128 + pitch)
+        const on = key?.on[key.next]
+        if (!key || !on) return
+        key.next++
         const notes = channels.get(channel) ?? []
         channels.set(channel, notes)
         notes.push({ pitch, start: on.tick / division, length: (tick - on.tick) / division, strength: on.strength })
       }
       while (at < end) {
         tick += variable()
-        if (bytes.getUint8(at) >= 128) status = byte()
+        const status = bytes.getUint8(at) >= 128 ? byte() : running
+        if (status < 0xf0) running = status
         if (status === 0xff) {
           const type = byte()
           const size = variable()
@@ -82,7 +86,8 @@ export function readMidi(data: ArrayBuffer): MidiFile {
           at = next
           if (type === 0x2f) break
         } else if (status === 0xf0 || status === 0xf7) {
-          at += variable()
+          const size = variable()
+          at += size
         } else {
           const channel = status & 15
           const event = status >> 4
@@ -91,12 +96,14 @@ export function readMidi(data: ArrayBuffer): MidiFile {
           const second = event === 12 || event === 13 ? 0 : byte()
           if (event === 9 && second > 0) {
             const key = channel * 128 + first
-            held.set(key, [...(held.get(key) ?? []), { tick, strength: second / 127 }])
+            const keys = held.get(key) ?? { on: [], next: 0 }
+            held.set(key, keys)
+            keys.on.push({ tick, strength: second / 127 })
           } else if (event === 8 || event === 9) release(channel, first)
         }
       }
       // Notes left on last until the end of the track.
-      for (const [key, list] of held) while (list.length) release(Math.floor(key / 128), key % 128)
+      for (const [key, { on }] of held) for (const _ of on) release(Math.floor(key / 128), key % 128)
       at = end
       for (const [channel, notes] of channels) {
         tracks.push({ name, drums: channel === DRUM_CHANNEL, notes: notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch) })

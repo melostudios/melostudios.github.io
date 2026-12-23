@@ -237,7 +237,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
         {uses.length > 1 && chosen && (
           <button
             className="button small" title="Change this clip without changing the others"
-            onClick={() => { studio.edit((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) }}
+            onClick={() => attempt(() => { studio.edit((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
           >
             Make a variation
           </button>

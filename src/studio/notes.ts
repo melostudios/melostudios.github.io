@@ -33,27 +33,47 @@ export interface Part {
 
 export const newPart = (length = 16): Part => ({ instrument: 'keys', length, notes: [] })
 
-const sameNote = (a: Note, b: Note) => a.pitch === b.pitch && Math.abs(a.start - b.start) < 1e-6
+const SAME = 1e-6
+const byStart = (a: Note, b: Note) => a.start - b.start || a.pitch - b.pitch
 
 /** Adds notes. One key plays one note at a time: earlier notes of the same pitch are shortened or replaced. */
 export function addNotes(part: Part, added: Note[]): Part {
-  let notes = part.notes
+  // The notes of each key, in order. They never overlap, so only the neighbors of a new note may change.
+  const keys = new Map<number, Note[]>()
+  const keyOf = (pitch: number) => {
+    const key = keys.get(pitch) ?? []
+    keys.set(pitch, key)
+    return key
+  }
+  for (const n of part.notes) keyOf(n.pitch).push(n)
+  let changed = false
   for (const raw of added) {
     const note = fit(raw, part.length)
     if (!note) continue
+    const key = keyOf(note.pitch)
     const end = note.start + note.length
-    notes = notes.flatMap((n) => {
-      if (n.pitch !== note.pitch || n.start >= end - 1e-6 || n.start + n.length <= note.start + 1e-6) return [n]
-      const length = note.start - n.start
-      return length >= SHORTEST_NOTE ? [{ ...n, length }] : []
-    })
-    notes = [...notes, note]
+    let first = 0
+    for (let last = key.length; first < last; ) {
+      const middle = (first + last) >> 1
+      if (key[middle].start + key[middle].length > note.start + SAME) last = middle
+      else first = middle + 1
+    }
+    let next = first
+    while (next < key.length && key[next].start < end - SAME) next++
+    const length = next > first ? note.start - key[first].start : 0
+    const shortened = length >= SHORTEST_NOTE ? [{ ...key[first], length }] : []
+    key.splice(first, next - first, ...shortened, note)
+    changed = true
   }
-  return notes === part.notes ? part : { ...part, notes: notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch).slice(0, MAX_NOTES) }
+  return changed ? { ...part, notes: [...keys.values()].flat().sort(byStart).slice(0, MAX_NOTES) } : part
 }
 
-export const removeNotes = (part: Part, removed: Note[]): Part =>
-  ({ ...part, notes: part.notes.filter((n) => !removed.some((r) => sameNote(n, r))) })
+const place = (n: Note) => Math.round(n.start / SAME) * 128 + n.pitch
+
+export function removeNotes(part: Part, removed: Note[]): Part {
+  const places = new Set(removed.map(place))
+  return { ...part, notes: part.notes.filter((n) => !places.has(place(n))) }
+}
 
 /** Replaces notes with changed versions, as at the end of a drag. */
 export const changeNotes = (part: Part, before: Note[], change: (n: Note) => Note): Part => addNotes(removeNotes(part, before), before.map(change))
@@ -61,7 +81,7 @@ export const changeNotes = (part: Part, before: Note[], change: (n: Note) => Not
 /** Makes the part longer by repeating it, or shorter by cutting its end. */
 export function resizePart(part: Part, length: number): Part {
   const notes: Note[] = []
-  for (let from = 0; from < length; from += part.length) {
+  for (let from = 0; from < length && notes.length < MAX_NOTES; from += part.length) {
     for (const n of part.notes) {
       const note = fit({ ...n, start: n.start + from }, length)
       if (note) notes.push(note)
@@ -83,19 +103,18 @@ export function parsePart(data: unknown): Part {
   const raw = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>
   const number = (v: unknown, otherwise: number) => (typeof v === 'number' && Number.isFinite(v) ? v : otherwise)
   const length = Math.min(MAX_PART, Math.max(1, number(raw.length, 16)))
-  const notes = (Array.isArray(raw.notes) ? raw.notes.slice(0, MAX_NOTES) : []).flatMap((n: unknown) => {
+  const notes = (Array.isArray(raw.notes) ? raw.notes.slice(0, MAX_NOTES) : []).map((n: unknown) => {
     const v = (typeof n === 'object' && n !== null ? n : {}) as Record<string, unknown>
-    const note = fit({ pitch: number(v.pitch, 60), start: number(v.start, 0), length: number(v.length, 1), strength: number(v.strength, 0.8) }, length)
-    return note ? [note] : []
+    return { pitch: number(v.pitch, 60), start: number(v.start, 0), length: number(v.length, 1), strength: number(v.strength, 0.8) }
   })
-  return { instrument: INSTRUMENTS.find((i) => i === raw.instrument) ?? 'keys', length, notes }
+  return addNotes({ instrument: INSTRUMENTS.find((i) => i === raw.instrument) ?? 'keys', length, notes: [] }, notes)
 }
 
 export const partSeconds = (part: Part, tempo: number) => (part.length * 60) / tempo
 
-/** The part played once, with room for its last note to fade. */
-export function renderPart(part: Part, tempo: number, sampleRate: number): Float32Array<ArrayBuffer> {
-  const seconds = partSeconds(part, tempo) + releaseOf(part.instrument) * 5
+/** The part played once, with room for its last note to fade. Stops after `limit` seconds, if it is longer. */
+export function renderPart(part: Part, tempo: number, sampleRate: number, limit = Infinity): Float32Array<ArrayBuffer> {
+  const seconds = Math.min(limit, partSeconds(part, tempo)) + releaseOf(part.instrument) * 5
   const out = new Float32Array(Math.ceil(seconds * sampleRate) + 2)
   mixNotes(out, part, part.notes, tempo, sampleRate, 1)
   return out
@@ -119,7 +138,9 @@ export function updatePart(sound: Float32Array, before: Part, after: Part, tempo
 
 function mixNotes(out: Float32Array, { instrument }: Part, notes: Note[], tempo: number, sampleRate: number, sign: 1 | -1) {
   const beat = (60 / tempo) * sampleRate
-  for (const n of notes) addNote(out, Math.round(n.start * beat), instrument, n.pitch, Math.round(n.length * beat), sampleRate, sign * loudness(n.strength))
+  // Key after key, so that each one is computed only once, however long the song is.
+  const sorted = [...notes].sort((a, b) => a.pitch - b.pitch)
+  for (const n of sorted) addNote(out, Math.round(n.start * beat), instrument, n.pitch, Math.round(n.length * beat), sampleRate, sign * loudness(n.strength))
 }
 
 export const loudness = (strength: number) => 0.3 + 0.7 * strength
@@ -132,6 +153,7 @@ interface Voice {
   decay: number
   sustain: number
   release: number
+  /** Low enough for a chord played with both hands to leave room for a voice. */
   level: number
   /** Makes the sound of one note, sample after sample. `held` is the length of the note. */
   start: (hz: number, rate: number) => (t: number) => number
@@ -142,7 +164,7 @@ const TURN = 2 * PI
 
 const VOICES: Record<Instrument, Voice> = {
   keys: {
-    attack: 0.002, decay: 1.4, sustain: 0, release: 0.09, level: 0.3,
+    attack: 0.002, decay: 1.4, sustain: 0, release: 0.09, level: 0.15,
     start: (hz) => {
       const bright = Math.min(1.4, 330 / hz)
       return (t) => {
@@ -152,7 +174,7 @@ const VOICES: Record<Instrument, Voice> = {
     },
   },
   organ: {
-    attack: 0.006, decay: 1, sustain: 1, release: 0.03, level: 0.17,
+    attack: 0.006, decay: 1, sustain: 1, release: 0.03, level: 0.085,
     start: (hz, rate) => {
       // Every pipe is a multiple of the lowest: one turn of the whole sound fits in a table.
       const pipes = [[1, 0.6], [2, 1], [4, 0.6], [6, 0.35], [8, 0.3], [12, 0.12], [16, 0.12]].filter(([n]) => (n * hz) / 2 < rate * 0.45)
@@ -166,11 +188,11 @@ const VOICES: Record<Instrument, Voice> = {
     },
   },
   bells: {
-    attack: 0.001, decay: 1.6, sustain: 0, release: 0.5, level: 0.24,
+    attack: 0.001, decay: 1.6, sustain: 0, release: 0.5, level: 0.12,
     start: (hz) => (t) => sin(TURN * hz * t + Math.min(2, 900 / hz) * exp(-t / 0.6) * sin(TURN * hz * 3.5 * t)) + 0.3 * sin(TURN * hz * 2 * t) * exp(-t / 0.3),
   },
   pluck: {
-    attack: 0.001, decay: 3, sustain: 0, release: 0.06, level: 0.45,
+    attack: 0.001, decay: 3, sustain: 0, release: 0.06, level: 0.225,
     start: (hz, rate) => {
       // A burst of noise that goes round and loses its brightness, as a string does.
       const period = rate / hz - 0.5
@@ -200,7 +222,7 @@ const VOICES: Record<Instrument, Voice> = {
     },
   },
   pad: {
-    attack: 0.35, decay: 1, sustain: 1, release: 0.45, level: 0.2,
+    attack: 0.35, decay: 1, sustain: 1, release: 0.45, level: 0.1,
     start: (hz, rate) => {
       const saws = [saw(hz * 0.995, rate, 0.1), saw(hz, rate, 0.6), saw(hz * 1.005, rate, 0.3)]
       const soft = lowPass(rate)
@@ -208,7 +230,7 @@ const VOICES: Record<Instrument, Voice> = {
     },
   },
   lead: {
-    attack: 0.008, decay: 0.3, sustain: 0.75, release: 0.07, level: 0.26,
+    attack: 0.008, decay: 0.3, sustain: 0.75, release: 0.07, level: 0.13,
     start: (hz, rate) => {
       const a = saw(hz, rate, 0)
       const b = saw(hz * 1.002, rate, 0.5)
@@ -217,7 +239,7 @@ const VOICES: Record<Instrument, Voice> = {
     },
   },
   bass: {
-    attack: 0.004, decay: 0.5, sustain: 0.6, release: 0.05, level: 0.42,
+    attack: 0.004, decay: 0.5, sustain: 0.6, release: 0.05, level: 0.21,
     start: (hz, rate) => {
       const body = saw(hz, rate, 0)
       const soft = lowPass(rate)
@@ -261,6 +283,8 @@ function lowPass(rate: number): (x: number, hz: () => number) => number {
 /** Keys held down, by instrument and pitch. A longer version replaces a shorter one. */
 const tones = new Map<string, Float32Array<ArrayBuffer>>()
 let cached = 0
+/** In seconds. A note held longer ends there. */
+export const LONGEST_KEY = 30
 /** About 120 MB. */
 const CACHE_SAMPLES = 30e6
 
@@ -275,7 +299,8 @@ export function heldKey(instrument: Instrument, pitch: number, samples: number, 
   if (known && known.length >= samples) return known
   const { attack, decay, sustain, level, start } = VOICES[instrument]
   const next = start(440 * 2 ** ((pitch - 69) / 12), rate)
-  const out = new Float32Array(rate * 2 ** Math.max(0, Math.ceil(Math.log2(samples / rate))))
+  const longest = LONGEST_KEY * rate + releaseSamples(instrument, rate)
+  const out = new Float32Array(Math.max(samples, Math.min(longest, rate * 2 ** Math.max(0, Math.ceil(Math.log2(samples / rate))))))
   const fading = exp(-1 / (decay * rate))
   let above = 1 - sustain
   for (let i = 0; i < out.length; i++) {
@@ -293,14 +318,17 @@ export function heldKey(instrument: Instrument, pitch: number, samples: number, 
 }
 
 /** Adds one note to a recording: the key held, then released. */
-function addNote(out: Float32Array, at: number, instrument: Instrument, pitch: number, held: number, rate: number, gain: number) {
+function addNote(out: Float32Array, at: number, instrument: Instrument, pitch: number, length: number, rate: number, gain: number) {
+  if (at >= out.length) return
+  const held = Math.min(length, LONGEST_KEY * rate, out.length - at)
   const tail = releaseSamples(instrument, rate)
   const key = heldKey(instrument, pitch, held + tail, rate)
   for (let i = 0; i < held; i++) out[at + i] += key[i] * gain
   const falling = exp(-1 / (releaseOf(instrument) * rate))
   const last = Math.round(0.01 * rate)
   let left = gain
-  for (let i = 0; i < tail; i++) {
+  const count = Math.min(tail, out.length - at - held)
+  for (let i = 0; i < count; i++) {
     // The very end goes to zero, without a click.
     out[at + held + i] += key[held + i] * left * Math.min(1, (tail - 1 - i) / last)
     left *= falling

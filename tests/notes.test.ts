@@ -32,6 +32,13 @@ describe('instruments', () => {
     }
   })
 
+  it('leave room for a voice, even with both hands on the keys', () => {
+    for (const instrument of INSTRUMENTS) {
+      const chord = renderPart({ ...newPart(8), instrument, notes: [48, 55, 60, 64, 67].map((p) => note(p, 0, 4, 0.8)) }, 120, RATE)
+      expect(loudest(chord), instrument).toBeLessThan(0.75)
+    }
+  })
+
   it('play in tune, within 6 cents', () => {
     for (const instrument of INSTRUMENTS) {
       for (const pitch of [48, 60, 72]) {
@@ -84,12 +91,35 @@ describe('parts', () => {
     expect(parsePart('x')).toEqual(newPart())
     const odd = parsePart({ length: 1e9, instrument: 'constructor', notes: [{ pitch: 1e9, start: -4, length: 1e12, strength: 9 }, null, { start: NaN }] })
     expect(odd.length).toBe(2048)
-    expect(odd.notes[0]).toEqual(note(108, 0, 2048))
+    expect(odd.notes).toContainEqual(note(108, 0, 2048))
+  })
+})
+
+describe('long songs', () => {
+  const many = Array.from({ length: 20000 }, (_, i) => note(40 + (i % 40), Math.floor(i / 40) * 2 + (i % 7) / 8, 0.5))
+
+  it('are read, changed and saved at once', () => {
+    const from = performance.now()
+    const part = addNotes(newPart(2048), many)
+    expect(part.notes).toHaveLength(20000)
+    expect(changeNotes(part, part.notes, (n) => ({ ...n, pitch: n.pitch + 1 })).notes).toHaveLength(20000)
+    expect(parsePart(JSON.parse(JSON.stringify(part)))).toEqual(part)
+    expect(resizePart({ ...part, length: 1 }, 2048).notes.length).toBeLessThanOrEqual(20000)
+    expect(performance.now() - from).toBeLessThan(2000)
+  })
+
+  it('take only the memory of what is played', () => {
+    const drone = { ...newPart(2048), instrument: 'organ' as const, notes: [note(60, 0, 2048)] }
+    const x = renderPart(drone, 60, RATE, 20)
+    expect(x.length).toBeLessThan(21 * RATE)
+    expect(loudest(x, 19 * RATE, 20 * RATE)).toBeGreaterThan(0.05)
+    // A key is held for half a minute at most.
+    expect(loudest(renderPart(drone, 60, RATE, 40), 31 * RATE)).toBe(0)
   })
 })
 
 describe('MIDI files', () => {
-  const chunk = (kind: string, bytes: number[]) => [...[...kind].map((c) => c.charCodeAt(0)), 0, 0, bytes.length >> 8, bytes.length & 255, ...bytes]
+  const chunk = (kind: string, bytes: number[]) => [...[...kind].map((c) => c.charCodeAt(0)), 0, bytes.length >> 16, (bytes.length >> 8) & 255, bytes.length & 255, ...bytes]
   const file = (...tracks: number[][]) =>
     new Uint8Array([...chunk('MThd', [0, 1, 0, tracks.length, 0, 96]), ...tracks.flatMap((t) => chunk('MTrk', t))]).buffer
   const end = [0, 0xff, 0x2f, 0]
@@ -105,6 +135,24 @@ describe('MIDI files', () => {
     expect(midi.tracks).toHaveLength(2)
     expect(midi.tracks[0]).toEqual({ name: 'Bass', drums: false, notes: [note(60, 0, 1), note(64, 3, 0.5)] })
     expect(midi.tracks[1].drums).toBe(true)
+  })
+
+  it('skips what is not a note, and still finds the notes', () => {
+    const midi = readMidi(file([
+      0, 0xf0, 5, 0x7e, 0x7f, 9, 1, 0xf7, // A reset, at the head of many files.
+      0, 0x90, 60, 127,
+      0, 0xff, 1, 2, 72, 105, // Words, in the middle of notes that do not repeat their command.
+      96, 60, 0, 0, 64, 127, 96, 64, 0, ...end,
+    ]))
+    expect(midi.tracks[0].notes).toEqual([note(60, 0, 1), note(64, 1, 1)])
+  })
+
+  it('reads a key pressed thousands of times', () => {
+    const from = performance.now()
+    const bytes: number[] = [0, 0x90]
+    for (let i = 0; i < 60000; i++) bytes.push(...(i ? [0] : []), 60, 127)
+    expect(readMidi(file([...bytes, ...end])).tracks[0].notes).toHaveLength(60000)
+    expect(performance.now() - from).toBeLessThan(1000)
   })
 
   it('refuses anything else in plain words, and never hangs', () => {

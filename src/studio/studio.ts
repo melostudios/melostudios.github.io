@@ -1,14 +1,14 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
 import { concat, Microphone, type InputChannel } from '../audio/microphone'
 import { encodeWav } from '../audio/wav'
-import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, usedAssets, zipFiles } from './archive'
+import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject, zipFiles } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { decodeAudio, encodeAudio, EXPORT_FORMATS, prepareCodecs, type ExportFormat } from './codecs'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
+import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, usedAssets, type Asset, type Project } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
@@ -118,7 +118,7 @@ export class Studio {
   private readonly transport: Transport
   private readonly tuner: Tuner
   /** What the sound of each beat or part was computed from. */
-  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array }>()
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array; limit: number }>()
   private current: StudioState
 
   private constructor(
@@ -297,14 +297,17 @@ export class Studio {
       const known = this.patterns.get(id)
       if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
       let once: Float32Array | undefined
+      let limit = 0
       if (part) {
-        const updated = known?.once && known.tempo === tempo && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
-        once = updated ? known.once : renderPart(part, tempo, sampleRate)
+        // A long part is computed only as far as it is played: that is what bounds the memory it takes.
+        limit = Math.min(duration, partSeconds(part, tempo))
+        const updated = known?.once && known.tempo === tempo && known.limit === limit && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
+        once = updated ? known.once : renderPart(part, tempo, sampleRate, limit)
       }
       const samples = beat ? renderBeat(beat, tempo, duration, sampleRate) : repeat(once!, partSeconds(part!, tempo), duration, sampleRate)
       this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.patterns.set(id, { pattern, duration, tempo, once })
+      this.patterns.set(id, { pattern, duration, tempo, once, limit })
       changed.add(id)
     }
     return changed

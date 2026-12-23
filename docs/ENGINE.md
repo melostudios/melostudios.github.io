@@ -80,6 +80,7 @@ My song/backup/previous.json
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
+- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat, or 3 when it has notes. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - `backup` holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
 - Changes are saved by themselves, about half a second after each edit.
