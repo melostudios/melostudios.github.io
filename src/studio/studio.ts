@@ -368,11 +368,15 @@ export class Studio {
   /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
   pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
     void this.ctx.resume()
-    const { sampleRate } = this.ctx
-    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, LONGEST_KEY * sampleRate, sampleRate), loudness(strength))
+    const { currentTime, sampleRate } = this.ctx
+    const release = releaseOf(instrument)
+    const samples = Math.ceil((LONGEST_KEY + release * 8) * sampleRate)
+    const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, samples, sampleRate), loudness(strength))
+    // A key that nobody lets go of fades out as well, instead of stopping with a click.
+    gain.gain.setTargetAtTime(0, currentTime + LONGEST_KEY, release)
     return () => {
       const now = this.ctx.currentTime
-      const release = releaseOf(instrument)
+      gain.gain.cancelScheduledValues(now)
       gain.gain.setTargetAtTime(0, now, release)
       source.stop(now + release * 8)
     }
