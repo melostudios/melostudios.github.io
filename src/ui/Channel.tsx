@@ -153,26 +153,26 @@ export function Channel() {
 
 /** Ready-made patterns to start from. */
 function Grooves({ assetId, beat }: { assetId: string; beat: Beat }) {
-  const { studio, state } = useSession()
+  const { editSong, state } = useSession()
   const perBar = state.project.beatsPerBar * STEPS_PER_BEAT
   const current = matchGroove(beat, perBar)
   return (
     <div className="styles" role="group" aria-label="Groove">
       {GROOVES.map((g) => (
-        <button key={g.name} aria-pressed={current === g.name} onClick={() => studio.edit((p) => edit.changeBeat(p, assetId, (b) => withGroove(b, g, perBar)))}>{g.name}</button>
+        <button key={g.name} aria-pressed={current === g.name} onClick={() => editSong((p) => edit.changeBeat(p, assetId, (b) => withGroove(b, g, perBar)))}>{g.name}</button>
       ))}
     </div>
   )
 }
 
 function Instruments({ assetId, part }: { assetId: string; part: Part }) {
-  const { studio } = useSession()
+  const { editSong } = useSession()
   return (
     <div className="styles" role="group" aria-label="Instrument">
       {INSTRUMENTS.map((instrument) => (
         <button
           key={instrument} aria-pressed={part.instrument === instrument}
-          onClick={() => studio.edit((p) => edit.changePart(p, assetId, (x) => (x.instrument === instrument ? x : { ...x, instrument })))}
+          onClick={() => editSong((p) => edit.changePart(p, assetId, (x) => (x.instrument === instrument ? x : { ...x, instrument })))}
         >
           {INSTRUMENT_NAMES[instrument]}
         </button>

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TARGET_MS, type Verification } from '../audio/calibration'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
-import { Field, Switch } from './controls'
-import { clamp, dbToTravel, gainToDb, shortcut } from './format'
+import { projectDuration } from '../studio/model'
+import { Field, Segments, Switch } from './controls'
+import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { LOOKS, trackColor, withColor, type LookName } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
@@ -32,6 +33,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const { loop } = state.project
+  // An excerpt starts where the loop does or, without a loop, where the song is stopped.
+  const [playhead] = useState(() => (studio.position < projectDuration(state.project) ? studio.position : 0))
+  const [seconds, setSeconds] = useState(loop.on ? 'loop' : '15')
+  const from = loop.on ? loop.start : playhead
+  const to = seconds === 'loop' ? loop.end : Math.min(from + Number(seconds), projectDuration(state.project))
 
   useEffect(() => {
     let open = true
@@ -47,7 +53,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     setWorking(true)
     setError('')
     try {
-      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
+      const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format, { start: from, end: to }) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
       // A copy of the project is meant to go elsewhere. The rest belongs next to the song, when there is a folder.
       const path = content === 'project' ? null : await studio.saveExport(file).catch(() => null)
       if (!path) saveFile(file)
@@ -71,10 +77,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </select>
       </Field>
       {content === 'excerpt' && (
-        <p className="quiet">
-          The section inside the loop: {Math.round((loop.end - loop.start) * 10) / 10} seconds, with a soft ending. To choose
-          another one, drag along the top of the timeline.
-        </p>
+        <>
+          <Segments
+            label="Length of the excerpt" value={seconds} onChange={setSeconds}
+            options={[...(loop.on ? [['loop', 'The loop'] as [string, string]] : []), ['10', '10 s'], ['15', '15 s'], ['30', '30 s']]}
+          />
+          <p className="quiet">
+            From {formatTime(from)} to {formatTime(to)}, with a soft ending. To choose the section, drag along the top of the timeline.
+          </p>
+        </>
       )}
       {content !== 'project' && (
         <Field label="Format">

@@ -888,11 +888,10 @@ export class Studio {
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
-  /** The part of the mix inside the loop, for a short post. It fades out, and starts without a click. */
-  async exportExcerpt(format: ExportFormat): Promise<File> {
-    const { start, end } = this.project.loop
-    if (end - start < MIN_LOOP) throw new Error('The loop is too short.')
-    if (start >= projectDuration(this.project)) throw new Error('There is no music inside the loop.')
+  /** A section of the mix, the loop unless another is given, for a short post. It fades out, and starts without a click. */
+  async exportExcerpt(format: ExportFormat, { start, end }: { start: number; end: number } = this.project.loop): Promise<File> {
+    if (start >= projectDuration(this.project)) throw new Error('There is no music in this section.')
+    if (end - start < MIN_LOOP) throw new Error('This excerpt is too short.')
     // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
     const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
     const file = await encodeAudio(excerpt, format)

@@ -10,13 +10,13 @@ const SOFT = 0.45
 
 /** The steps of a beat, one row per drum. */
 export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; beat: Beat }) {
-  const { studio, state, attempt, clipIds, select } = useSession()
+  const { studio, state, attempt, editSong, clipIds, select } = useSession()
   const { beatsPerBar, tempo } = state.project
   const perBar = beatsPerBar * STEPS_PER_BEAT
   const bars = beat.length / perBar
   const grid = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<[drum: number, step: number]>([0, 0])
-  const change = (next: (b: Beat) => Beat, group?: string) => studio.edit((p) => edit.changeBeat(p, asset.id, next), group)
+  const change = (next: (b: Beat) => Beat, group?: string) => editSong((p) => edit.changeBeat(p, asset.id, next), group)
   const hear = (drum: Drum) => attempt(() => studio.playDrum(track.id, beat.kit, drum))
   const uses = track.clips.filter((c) => c.assetId === asset.id)
   const chosen = uses.find((c) => clipIds.includes(c.id))
@@ -86,7 +86,7 @@ export function BeatPanel({ track, asset, beat }: { track: Track; asset: Asset; 
         {uses.length > 1 && chosen && (
           <button
             className="button small" title="Change this clip without changing the others"
-            onClick={() => attempt(() => { studio.edit((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
+            onClick={() => attempt(() => { editSong((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
           >
             Make a variation
           </button>

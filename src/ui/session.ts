@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import type { KeyResult } from '../studio/key'
-import type { Track } from '../studio/model'
+import type { Project, Track } from '../studio/model'
 import type { Studio, StudioState } from '../studio/studio'
 import type { Appearance } from './look'
 import type { Style } from './presets'
@@ -32,6 +32,8 @@ export interface Session {
   findKey: (trackId: string) => Promise<KeyResult | null>
   /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
   setStyle: (trackId: string, style: Style) => void
+  /** Like `studio.edit`, for what must not change under a take in progress. */
+  editSong: (change: (project: Project) => Project, group?: string) => void
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
   setAppearance: (appearance: Appearance) => void

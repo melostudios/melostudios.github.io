@@ -18,7 +18,7 @@ const isBlack = (pitch: number) => [1, 3, 6, 8, 10].includes(pitch % 12)
 
 /** The notes of an instrument: time from left to right, pitch from bottom to top. */
 export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset; part: Part }) {
-  const { studio, state, attempt, notify, clipIds, select } = useSession()
+  const { studio, state, attempt, editSong, notify, clipIds, select } = useSession()
   const { beatsPerBar } = state.project
   const [grid, setGrid] = useState(1 / 4)
   const [writing, setWriting] = useState(false)
@@ -28,7 +28,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
   const scroller = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const playhead = useRef<HTMLElement>(null)
-  const change = (next: (p: Part) => Part, group?: string) => studio.edit((p) => edit.changePart(p, asset.id, next), group)
+  const change = (next: (p: Part) => Part, group?: string) => editSong((p) => edit.changePart(p, asset.id, next), group)
   const uses = track.clips.filter((c) => c.assetId === asset.id)
   const chosen = uses.find((c) => clipIds.includes(c.id))
   const bars = part.length / beatsPerBar
@@ -237,7 +237,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
         {uses.length > 1 && chosen && (
           <button
             className="button small" title="Change this clip without changing the others"
-            onClick={() => attempt(() => { studio.edit((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
+            onClick={() => attempt(() => { editSong((p) => edit.separatePattern(p, chosen.id)); select(track.id, [chosen.id]) })}
           >
             Make a variation
           </button>

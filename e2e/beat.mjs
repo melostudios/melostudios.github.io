@@ -37,7 +37,10 @@ try {
     await click('Export')
     await page.waitForSelector('dialog select')
     await page.select('dialog select', what)
-    if (what === 'excerpt') await shot('excerpt')
+    if (what === 'excerpt') {
+      await shot('excerpt')
+      await click('10 s')
+    }
     const before = await page.evaluate(() => window.saved.length)
     await (await page.waitForSelector('dialog .button.main')).click()
     await page.waitForFunction((n) => window.saved.length > n, { timeout: 60000 }, before)
@@ -99,7 +102,8 @@ try {
   await page.mouse.move(lane.x + 400, lane.y + lane.height / 2, { steps: 5 })
   await page.mouse.up()
   const excerpt = await exported('excerpt')
-  check(excerpt.length > 0 && excerpt.length < 8, `the loop exports as an excerpt (${excerpt.map((t) => t.toFixed(2)).join(' ')})`)
+  const length = await page.evaluate(async () => (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await window.saved.at(-1).arrayBuffer())).duration)
+  check(Math.abs(length - 10) < 0.01 && excerpt.length === 3, `ten seconds of the loop export as an excerpt (${excerpt.map((t) => t.toFixed(2)).join(' ')})`)
   await click('Undo')
 
   await click('Play')

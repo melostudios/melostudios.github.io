@@ -170,6 +170,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     return {
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
+      editSong: unlessRecording((change, group) => studio.edit(change, group)),
       setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error('Wait for the import to finish.')

@@ -165,7 +165,7 @@ try {
   })
   console.log(JSON.stringify(excerpt))
   check(Math.abs(excerpt.seconds - 1.5) < 0.001 && excerpt.diff < 1e-4 && excerpt.ends.every((v) => v === 0), 'an excerpt sounds like the mix, and fades at both ends')
-  check(excerpt.empty === 'There is no music inside the loop.', 'an empty loop is refused')
+  check(excerpt.empty === 'There is no music in this section.', 'an empty loop is refused')
 
   const saved = await page.evaluate(async () => {
     const s = window.studio
