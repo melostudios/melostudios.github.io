@@ -29,6 +29,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y pulseaudio pulseaudio-utils
       - run: pulseaudio --start --exit-idle-time=-1
       - run: npm run build
+      - run: node e2e/home.mjs
       - run: node e2e/stage.mjs
       - run: node e2e/offline.mjs
       - run: node e2e/folder.mjs

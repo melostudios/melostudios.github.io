@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { IMPORT_ACCEPT } from './studio/codecs'
 import * as edit from './studio/edit'
 import { newTrack } from './studio/model'
@@ -10,7 +10,7 @@ import { CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } fr
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { Home } from './ui/Home'
 import { ICON_STYLES, TrackIcon, type IconStyle } from './ui/icons'
-import { applyAppearance, loadAppearance, LOOKS, Mark, type Appearance, type LookName, type Theme } from './ui/look'
+import { loadAppearance, loadHomeTheme, LOOKS, Mark, saveAppearance, saveHomeTheme, showAppearance, type Appearance, type LookName, type Theme } from './ui/look'
 import { Mix, Stage } from './ui/Mix'
 import { explain, MICROPHONE_KEY, OUTPUT_KEY, remember, remembered, saveFile, SessionContext, useFrame, useSession, type DialogName, type Session, type View } from './ui/session'
 
@@ -19,9 +19,16 @@ export function App() {
   const [failure, setFailure] = useState('')
   const [home, setHome] = useState(true)
   const [appearance, setAppearance] = useState(loadAppearance)
+  const [homeTheme, setHomeTheme] = useState(loadHomeTheme)
   const [message, setMessage] = useState('')
 
-  useEffect(() => applyAppearance(appearance), [appearance])
+  useEffect(() => saveAppearance(appearance), [appearance])
+  useEffect(() => saveHomeTheme(homeTheme), [homeTheme])
+  // Before the screen is painted, so that a change of screen never flashes.
+  useLayoutEffect(() => {
+    if (home) showAppearance({ look: 'minimal', theme: homeTheme }, 'home')
+    else showAppearance(appearance, 'studio')
+  }, [home, homeTheme, appearance])
   useEffect(() => {
     let opened: Studio | undefined
     let gone = false
@@ -51,13 +58,13 @@ export function App() {
   return (
     <>
       {failure && (
-        <main className="home">
+        <main className="home failure">
           <h1>The studio could not start</h1>
           <p>{failure}</p>
           <p>Use a recent version of Chrome or Edge, and check that the browser may store data for this site.</p>
         </main>
       )}
-      {studio && home && <Home studio={studio} appearance={appearance} onOpen={() => setHome(false)} notify={setMessage} />}
+      {studio && home && <Home studio={studio} theme={homeTheme} setTheme={setHomeTheme} onOpen={() => setHome(false)} notify={setMessage} />}
       {studio && !home && (
         <Workspace studio={studio} appearance={appearance} setAppearance={setAppearance} notify={setMessage} goHome={goHome} />
       )}
