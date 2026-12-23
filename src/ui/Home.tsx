@@ -3,6 +3,7 @@ import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { Beta } from './Beta'
+import { Feedback } from './Feedback'
 import { formatDate } from './format'
 import { Icon } from './icons'
 import { Mark, trackColor, withColor, type Appearance, type Theme } from './look'
@@ -36,6 +37,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
+  const [writing, setWriting] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -74,7 +76,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   })
   useEffect(() => void run(async () => { await studio.flush(); await refresh() }).then(() => setReady(true)), [studio, folder])
 
-  const returning = folder !== null || folderNeedsPermission || (projects !== null && projects.length > 0)
+  const returning = folderNeedsPermission || (projects !== null && projects.length > 0)
   const last = projects?.find((p) => !p.damaged)
   const start = (
     <>
@@ -112,7 +114,6 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
       <header className="home-bar"><div>
         <div className="brand"><Mark look="minimal" />Melo Studios<Beta /></div>
         <nav aria-label={t('Settings')}>
-          <a className="wide-only" href={REPO}>{t('Source code')}</a>
           <LanguageSwitch />
           <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
         </nav>
@@ -197,10 +198,11 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
         )}
         {ready && <Tour theme={theme} />}
       </main>
+      {writing && <Feedback onClose={() => setWriting(false)} />}
       <footer>
         <nav aria-label={t('About')}>
-          <a href={REPO}>{t('Source code')}</a><a href={`${REPO}/issues`}>{t('Report a problem')}</a>
-          <a href="./mockup/">{t('Design preview')}</a><a href="./third-party-licenses.txt">{t('Licenses')}</a>
+          <a href={REPO}>{t('Source code')}</a><button onClick={() => setWriting(true)}>{t('Report a problem')}</button>
+          <a href="./third-party-licenses.txt">{t('Licenses')}</a>
         </nav>
         <p>© 2026 {t('Melo Studios contributors')} · {before}<span role="img" aria-label={t('love')}>❤️</span>{after}</p>
       </footer>
@@ -241,6 +243,10 @@ function Tour({ theme }: { theme: Theme }) {
         <h2>{t('Walk into the mix.')}</h2>
         <p className="lead">{t('Every track is a circle. Slide it left or right, bring it closer to make it louder.')}</p>
         <img className="shot" src={`./home/stage-${theme}.webp`} width="1440" height="820" loading="lazy" alt={t('The stage: eight circles named after their tracks, spread from left to right around the lead vocal.')} />
+      </section>
+      <section>
+        <h2>{t('Start from anything.')}</h2>
+        <p className="lead">{t('A beat, a free track from the library, or a song you love: take its voice out and sing over it, with the lyrics on screen. Hum a melody, and it becomes notes.')}</p>
       </section>
       <section className="promise">
         <h2>{t('No account. No ads. No upload.')}</h2>

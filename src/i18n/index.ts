@@ -61,13 +61,14 @@ export function setLanguage(language: Language) {
   for (const listener of listeners) listener()
 }
 
-function subscribe(listener: () => void) {
+/** Calls back after each change of language. Returns a function that stops it. */
+export function onLanguageChange(listener: () => void) {
   listeners.add(listener)
   return () => void listeners.delete(listener)
 }
 
 /** The language in use. The component is drawn again when it changes. */
-export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage)
+export const useLanguage = () => useSyncExternalStore(onLanguageChange, getLanguage)
 
 /** For dates and numbers: the regional version chosen in the browser, such as fr-CH, when there is one. */
 export const locale = () => globalThis.navigator?.languages?.find((tag) => tag.toLowerCase().split('-')[0] === current) ?? current

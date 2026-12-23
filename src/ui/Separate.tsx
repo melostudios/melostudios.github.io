@@ -1,11 +1,13 @@
 import { t } from '../i18n'
+import { aiIn } from '../studio/ai'
 import type { NamePart } from '../studio/edit'
 import { isPattern, type Track } from '../studio/model'
+import { AiBadge } from './Ai'
 import { useSession } from './session'
 
 const nameOf: NamePart = (name, part) => (part === 'voice' ? t('{name} (voice)', { name }) : t('{name} (instruments)', { name }))
 
-/** Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
+/** Labelled as AI, and so are the parts it made. Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
 export function SeparateButton({ track }: { track: Track }) {
   const { studio, state, attempt, notify, select } = useSession()
   const takes = new Set(track.takes.map((k) => k.assetId))
@@ -13,9 +15,9 @@ export function SeparateButton({ track }: { track: Track }) {
     const asset = state.project.assets[assetId]
     return !asset.stem && !isPattern(asset) && !takes.has(assetId)
   }
-  if (!track.clips.some((c) => whole(c.assetId))) return null
+  if (!track.clips.some((c) => whole(c.assetId))) return aiIn(state.project, (t) => t.id === track.id).length ? <AiBadge made /> : null
   return (
-    <button
+    <span className="separate"><button
       className="button small" disabled={state.separation !== null || state.recordingTrackId !== null}
       title={t('Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere.')}
       onClick={() => attempt(async () => {
@@ -26,7 +28,7 @@ export function SeparateButton({ track }: { track: Track }) {
       })}
     >
       {t('Separate voice')}
-    </button>
+    </button><AiBadge /></span>
   )
 }
 

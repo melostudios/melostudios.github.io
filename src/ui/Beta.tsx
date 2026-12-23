@@ -1,11 +1,11 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { t } from '../i18n'
-
-const ISSUES = 'https://github.com/melostudios/melostudios.github.io/issues'
+import { Feedback } from './Feedback'
 
 /** A quiet word next to the logo: the studio is young, so keep a copy, and tell us what breaks. */
 export function Beta() {
   const button = useRef<HTMLButtonElement>(null)
+  const [writing, setWriting] = useState(false)
   return (
     <>
       <button ref={button} className="beta" popoverTarget="beta" title={t('About this version')}>{t('Beta')}</button>
@@ -19,8 +19,9 @@ export function Beta() {
         }}
       >
         <p>{t('This is a beta version: some things may not work yet. Keep a copy of the songs that matter to you.')}</p>
-        <a href={ISSUES} target="_blank" rel="noreferrer">{t('Report a problem')}</a>
+        <button className="link" onClick={(e) => { e.currentTarget.parentElement!.hidePopover(); setWriting(true) }}>{t('Report a problem')}</button>
       </div>
+      {writing && <Feedback onClose={() => setWriting(false)} />}
     </>
   )
 }

@@ -7,9 +7,12 @@ import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { ENGLISH_FILE, JAPANESE_FILES } from './src/lyrics/files.ts'
 
+/** Receives what people write in "Report a problem". Its address is public, and only accepts messages. */
+const FEEDBACK_FORM = 'https://formspree.io/f/xeakpvwv'
+
 /**
- * The studio only talks to its own site, and the browser enforces it. The one exception is the lyrics
- * search, which sends a title and an artist when somebody asks for it (src/lyrics/find.ts).
+ * The studio only talks to its own site, and the browser enforces it. The two exceptions wait for somebody
+ * to ask: the lyrics search, which sends a title and an artist (src/lyrics/find.ts), and that form.
  */
 const POLICY = [
   "default-src 'self'",
@@ -18,7 +21,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "connect-src 'self' blob: data: https://lrclib.net",
+  `connect-src 'self' blob: data: https://lrclib.net ${FEEDBACK_FORM}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -80,6 +83,10 @@ export default defineConfig({
   // Relative paths let the same build run from any folder, such as GitHub Pages.
   base: './',
   plugins: [react(), dictionaries, securityPolicy, offline],
+  define: {
+    __FEEDBACK_FORM__: JSON.stringify(FEEDBACK_FORM),
+    __VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'),
+  },
   // AudioWorklet modules must stay real files: inlined data: URLs are not accepted everywhere.
   build: { assetsInlineLimit: 0 },
   worker: { format: 'es' },

@@ -18,6 +18,25 @@ describe('settings file', () => {
     expect(next).toContain('Buy strings!')
   })
 
+  it('always holds every setting, explained, without touching what is there', () => {
+    const all = [{ name: 'Look', value: 'Minimal', choices: ['Minimal', 'Wave'] }, { name: 'Output', value: 'Default', choices: 'Default, or a name' }]
+    const empty = writeSettings(undefined, {})
+    for (const text of [undefined, empty]) {
+      const full = writeSettings(text, {}, all)
+      expect(readSettings(full)).toEqual({ Look: 'Minimal', Output: 'Default' })
+      expect(full).toContain('| Look | Minimal, Wave |\n| Output | Default, or a name |\n')
+      expect(writeSettings(full, {}, all)).toBe(full)
+    }
+    const mine = `${empty}* Look :   wave\nBuy strings!`.replaceAll('\n', '\r\n')
+    const completed = writeSettings(mine, {}, all)
+    expect(completed).toContain('* Look :   wave\r\n- Output: Default\r\nBuy strings!\r\n')
+    expect(readSettings(completed)).toEqual({ Look: 'wave', Output: 'Default' })
+    const later = writeSettings(completed, { Look: 'Minimal' }, [...all, { name: 'New', value: 'a', choices: ['a', 'b'] }])
+    expect(readSettings(later)).toEqual({ Look: 'Minimal', Output: 'Default', New: 'a' })
+    expect(later.match(/What you can write/g)).toHaveLength(1)
+    expect(later).toContain('| New | a, b |')
+  })
+
   it('survives anything', () => {
     for (const text of ['', '- : x', '- a', '- __proto__: x\n- constructor: y', '\u0000\ud800', '- x:'.repeat(50000)]) expect(() => readSettings(text)).not.toThrow()
     expect(Object.keys(readSettings(Array.from({ length: 500 }, (_, i) => `- n${i}: v`).join('\n')))).toHaveLength(100)

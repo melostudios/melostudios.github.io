@@ -29,10 +29,25 @@ export default {
   'Source code': 'Code source',
   'Report a problem': 'Signaler un problème',
   'Beta': 'Bêta',
+  'What happened?': 'Que s’est-il passé ?',
+  'Write a few words first.': 'Écris d’abord quelques mots.',
+  'Your email, only if you want an answer': 'Ton e-mail, seulement si tu veux une réponse',
+  'Sent with your message: version {version}, {browser}. Nothing from your songs.':
+    'Envoyé avec ton message : version {version}, {browser}. Rien de tes morceaux.',
+  'Messages go through Formspree, in the United States, which may keep them. Your address is only used to answer you.':
+    'Les messages passent par Formspree, aux États-Unis, qui peut les conserver. Ton adresse ne sert qu’à te répondre.',
+  'The message could not be sent. Your text is still here: try again, or copy it for later.':
+    'Le message n’est pas parti. Ton texte est toujours là : réessaie, ou copie-le pour plus tard.',
+  'Thank you, your message is sent.': 'Merci, ton message est envoyé.',
+  'Try again': 'Réessayer',
+  'Copy': 'Copier',
+  'Copied': 'Copié',
+  'Send': 'Envoyer',
+  'Sending…': 'Envoi…',
+  'Close': 'Fermer',
   'About this version': 'À propos de cette version',
   'This is a beta version: some things may not work yet. Keep a copy of the songs that matter to you.':
     'C’est une version bêta : des défauts sont possibles. Garde une copie des morceaux qui comptent pour toi.',
-  'Design preview': 'Aperçu du design',
   'Licenses': 'Licences',
   'Melo Studios contributors': 'Les contributeurs de Melo Studios',
   'Made with ❤️ in Switzerland': 'Fait avec ❤️ en Suisse',
@@ -52,9 +67,12 @@ export default {
   'Walk into the mix.': 'Entre dans le mix.',
   'Every track is a circle. Slide it left or right, bring it closer to make it louder.':
     'Chaque piste est un cercle. Glisse-le à gauche ou à droite, rapproche-le pour l’entendre plus fort.',
-  'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Rien n’est envoyé.',
+  'Start from anything.': 'Pars de ce que tu veux.',
+  'A beat, a free track from the library, or a song you love: take its voice out and sing over it, with the lyrics on screen. Hum a melody, and it becomes notes.':
+    'Un beat, un titre libre de la bibliothèque, ou un morceau que tu aimes : retire la voix et chante dessus, paroles à l’écran. Fredonne une mélodie, elle devient des notes.',
+  'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Ta musique reste chez toi.',
   'Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.':
-    'Ta musique reste sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
+    'Tout se passe sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
   'The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.':
     'Le studio : un morceau de huit pistes, de la voix principale au shaker, sur une ligne de temps.',
   'The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice.':

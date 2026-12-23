@@ -10,6 +10,14 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 - Do not decompile a competing app to contribute here.
 - For any sound or image, state the author and license in the pull request.
 
+## Use of AI
+
+[docs/AI.md](docs/AI.md) tells musicians exactly what uses AI. Keep it true.
+
+- A tool that relies on a neural network is optional, labelled in the interface and named in exported files: see [the engine guide](docs/ENGINE.md#saying-where-ai-is-used). State the license of its **weights** and what it was trained on.
+- Discuss any tool that would generate music, voices or lyrics in an issue first.
+- Contributions written with the help of an AI are welcome. Say so in the pull request, and make sure you understand and have tested them.
+
 ## Without coding
 
 - **Measure latency** on your own hardware and attach the report to an issue (see the README).
