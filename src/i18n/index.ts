@@ -10,9 +10,9 @@ import { useSyncExternalStore } from 'react'
 export type Language = 'en' | 'fr'
 
 /** To add a language: one line here, and a folder with its translations. */
-export const LANGUAGES: Record<Language, { short: string; name: string }> = {
-  fr: { short: 'FRA', name: 'Français' },
-  en: { short: 'ENG', name: 'English' },
+export const LANGUAGES: Record<Language, { short: string; name: string; invite: string }> = {
+  fr: { short: 'FR', name: 'Français', invite: 'Passer en français' },
+  en: { short: 'EN', name: 'English', invite: 'Switch to English' },
 }
 
 const files = import.meta.glob<Record<string, string>>('./*/*.ts', { eager: true, import: 'default' })
