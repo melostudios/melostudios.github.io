@@ -9,7 +9,7 @@ import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './f
 import { History } from './history'
 import { Mixer, effectsTail, mixDelay } from './mixer'
 import { isIdentifier, MAX_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, projectDuration, type Asset, type Project } from './model'
-import { heldKey, loudness, partSeconds, releaseOf, renderPart, type Instrument, type Part } from './notes'
+import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleTrack } from './schedule'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
@@ -118,7 +118,7 @@ export class Studio {
   private readonly transport: Transport
   private readonly tuner: Tuner
   /** What the sound of each beat or part was computed from. */
-  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number }>()
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array }>()
   private current: StudioState
 
   private constructor(
@@ -296,12 +296,15 @@ export class Studio {
       const { tempo } = project
       const known = this.patterns.get(id)
       if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
-      const samples = beat
-        ? renderBeat(beat, tempo, duration, sampleRate)
-        : repeat(renderPart(part!, tempo, sampleRate), partSeconds(part!, tempo), duration, sampleRate)
+      let once: Float32Array | undefined
+      if (part) {
+        const updated = known?.once && known.tempo === tempo && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
+        once = updated ? known.once : renderPart(part, tempo, sampleRate)
+      }
+      const samples = beat ? renderBeat(beat, tempo, duration, sampleRate) : repeat(once!, partSeconds(part!, tempo), duration, sampleRate)
       this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.patterns.set(id, { pattern, duration, tempo })
+      this.patterns.set(id, { pattern, duration, tempo, once })
       changed.add(id)
     }
     return changed

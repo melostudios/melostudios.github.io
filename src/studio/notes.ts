@@ -93,16 +93,33 @@ export function parsePart(data: unknown): Part {
 
 export const partSeconds = (part: Part, tempo: number) => (part.length * 60) / tempo
 
-/** The part played once, until its last note has faded. */
+/** The part played once, with room for its last note to fade. */
 export function renderPart(part: Part, tempo: number, sampleRate: number): Float32Array<ArrayBuffer> {
-  const beat = 60 / tempo
-  const tail = releaseSamples(part.instrument, sampleRate)
-  const end = part.notes.reduce((m, n) => Math.max(m, n.start + n.length), 0)
-  const out = new Float32Array(part.notes.length ? Math.ceil(end * beat * sampleRate) + tail + 1 : 0)
-  for (const n of part.notes) {
-    addNote(out, Math.round(n.start * beat * sampleRate), part.instrument, n.pitch, Math.round(n.length * beat * sampleRate), sampleRate, loudness(n.strength))
-  }
+  const seconds = partSeconds(part, tempo) + releaseOf(part.instrument) * 5
+  const out = new Float32Array(Math.ceil(seconds * sampleRate) + 2)
+  mixNotes(out, part, part.notes, tempo, sampleRate, 1)
   return out
+}
+
+/**
+ * Turns the sound of `before` into the sound of `after`, by taking out the notes that left and adding
+ * those that came. In a long song, moving one note is then immediate. False if all must be computed again.
+ */
+export function updatePart(sound: Float32Array, before: Part, after: Part, tempo: number, sampleRate: number): boolean {
+  if (before.instrument !== after.instrument || before.length !== after.length) return false
+  const old = new Set(before.notes)
+  const now = new Set(after.notes)
+  const left = before.notes.filter((n) => !now.has(n))
+  const came = after.notes.filter((n) => !old.has(n))
+  if (left.length + came.length > after.notes.length / 2) return false
+  mixNotes(sound, before, left, tempo, sampleRate, -1)
+  mixNotes(sound, after, came, tempo, sampleRate, 1)
+  return true
+}
+
+function mixNotes(out: Float32Array, { instrument }: Part, notes: Note[], tempo: number, sampleRate: number, sign: 1 | -1) {
+  const beat = (60 / tempo) * sampleRate
+  for (const n of notes) addNote(out, Math.round(n.start * beat), instrument, n.pitch, Math.round(n.length * beat), sampleRate, sign * loudness(n.strength))
 }
 
 export const loudness = (strength: number) => 0.3 + 0.7 * strength

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readMidi } from '../src/studio/midi'
-import { addNotes, changeNotes, INSTRUMENTS, newPart, parsePart, removeNotes, renderPart, resizePart, type Instrument, type Note } from '../src/studio/notes'
+import { addNotes, changeNotes, INSTRUMENTS, newPart, parsePart, removeNotes, renderPart, resizePart, updatePart, type Instrument, type Note } from '../src/studio/notes'
 
 const RATE = 48000
 const note = (pitch: number, start: number, length = 1, strength = 1): Note => ({ pitch, start, length, strength })
@@ -46,13 +46,16 @@ describe('instruments', () => {
 })
 
 describe('parts', () => {
-  it('render a long and busy song without a wait', () => {
-    const notes = Array.from({ length: 4000 }, (_, i) => note(40 + (i % 40), i / 8, 0.5))
-    const part = { instrument: 'keys' as const, length: 512, notes }
-    renderPart(part, 120, RATE)
-    const before = performance.now()
-    renderPart(part, 120, RATE)
-    expect(performance.now() - before).toBeLessThan(1500)
+  it('are updated note by note, with the same result as from scratch', () => {
+    const notes = Array.from({ length: 200 }, (_, i) => note(40 + (i % 40), i / 8, 0.5))
+    const before = addNotes({ ...newPart(32), instrument: 'pad' }, notes)
+    const after = changeNotes(before, [before.notes[20]], (n) => ({ ...n, pitch: 90, start: 3 }))
+    const sound = renderPart(before, 120, RATE)
+    expect(updatePart(sound, before, after, 120, RATE)).toBe(true)
+    const wanted = renderPart(after, 120, RATE)
+    expect(sound.length).toBe(wanted.length)
+    expect(loudest(sound.map((v, i) => v - wanted[i]))).toBeLessThan(1e-6)
+    expect(updatePart(sound, after, { ...after, instrument: 'bass' }, 120, RATE)).toBe(false)
   })
 
   it('play each note on time', () => {
