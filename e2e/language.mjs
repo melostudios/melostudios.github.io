@@ -16,8 +16,8 @@ const check = (ok, message) => {
   if (!ok) failed = true
 }
 const TOUR = {
-  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste'] },
-  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track'] },
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Qu’est-ce qui utilise l’IA'] },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'What uses AI?'] },
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [

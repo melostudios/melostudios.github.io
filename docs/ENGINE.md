@@ -93,6 +93,14 @@ It adds a track for the voice and one for the instruments under the song, and mu
 
 The network is the "2stems" model of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); it was trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original file. Do not replace it without checking the license of the **weights**, not only of the code.
 
+## Saying where AI is used
+
+`ai.ts` lists the tools that rely on a neural network and how to recognise the sounds they made. The badge in the interface, the summary of the project and the exported files all read it, and [AI.md](AI.md) explains it to musicians. A tool that is not listed there must not ship.
+
+- `aiIn(project, heard, range)` gives the tools behind what is heard. A mix leaves out muted tracks, an excerpt what is outside it, and each separate track speaks for itself.
+- `aiStatement(tools)` is the sentence written in the comment of the file (WAV, FLAC, MP3, Opus, M4A). It never contains the name of a song or a track.
+- An exported file that is imported again is an ordinary sound: its comment is not read back.
+
 ## Where projects live
 
 By default in the browser's own storage. In Chrome and Edge (`folderSupported`), the artist can choose a folder of the computer instead:
