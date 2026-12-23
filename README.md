@@ -44,6 +44,7 @@ Free and open source. No account, no ads, and your music stays on your device.
 ### Build, mix and export
 
 - **Import** a song or stems (WAV, FLAC, MP3, Opus, M4A), or write a rhythm with the **beat machine**.
+- **Separate** the voice and the instruments of a song, on your computer.
 - **Edit** by dragging: move, trim, fade, split, duplicate, loop, undo.
 - **Mix** with faders, or on the **Stage**: slide a track left or right, bring it closer to make it louder.
 - **Export** the mix, every track, or the whole project as a `.melo` file.
