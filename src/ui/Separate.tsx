@@ -1,17 +1,17 @@
 import { t } from '../i18n'
 import type { NamePart } from '../studio/edit'
-import type { Track } from '../studio/model'
+import { isPattern, type Track } from '../studio/model'
 import { useSession } from './session'
 
 const nameOf: NamePart = (name, part) => (part === 'voice' ? t('{name} (voice)', { name }) : t('{name} (instruments)', { name }))
 
-/** Offered on imported music: a beat, a voice recorded here or a part already separated has nothing to be separated from. */
+/** Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
 export function SeparateButton({ track }: { track: Track }) {
   const { studio, state, attempt, notify, select } = useSession()
   const takes = new Set(track.takes.map((k) => k.assetId))
   const whole = (assetId: string) => {
-    const { part, beat } = state.project.assets[assetId]
-    return !part && !beat && !takes.has(assetId)
+    const asset = state.project.assets[assetId]
+    return !asset.stem && !isPattern(asset) && !takes.has(assetId)
   }
   if (!track.clips.some((c) => whole(c.assetId))) return null
   return (

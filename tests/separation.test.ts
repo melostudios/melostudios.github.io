@@ -88,11 +88,11 @@ describe('a separated song in the project', () => {
   })
 
   it('remembers which part is which', () => {
-    const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), part: 'voice' }), { ...asset('x'), part: 'drums' as 'voice' })))
+    const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), stem: 'voice' }), { ...asset('x'), stem: 'drums' as 'voice' })))
     const clips = [{ ...project.tracks[0].clips[0], id: 'v1', assetId: 'v', start: 20 }, { ...project.tracks[0].clips[0], id: 'x1', assetId: 'x', start: 30 }]
     saved.tracks[1].clips = clips
     const read = parseProject(saved)
-    expect([read.assets.v.part, read.assets.x.part, read.assets.a.part]).toEqual(['voice', undefined, undefined])
+    expect([read.assets.v.stem, read.assets.x.stem, read.assets.a.stem]).toEqual(['voice', undefined, undefined])
   })
 
   it('says so when the song is gone', () => {

@@ -68,7 +68,7 @@ const made = await studio.separateVoice(trackId)   // { voice, instruments }, or
 studio.cancelSeparation()
 ```
 
-It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.part` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
+It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.stem` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
 
 - **Everything happens on the device.** The first use downloads about 24 MB, kept by the browser for later, network or not.
 - **Both parts together are exactly the original**, because the instruments are the song minus the voice.
@@ -111,7 +111,7 @@ Everything is an open format, works without a network, and can be copied, synchr
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
-- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat. An older page then refuses the project instead of losing the beat. Do the same for anything new that would be missed.
+- `toStored(project)` writes the oldest format version able to read the project: 1, or 2 when it has a beat, or 3 when it has notes. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
 - `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
@@ -137,6 +137,8 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
+| `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
+| `midi.ts` | MIDI file reader |
 | `key.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song or a voice, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
 | `markdown.ts` | The Markdown files of the folder: settings, and project summaries |
