@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { locale, t, translateMessage } from '../i18n'
+import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { formatDate } from './format'
@@ -28,51 +28,75 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
 
   const { folder, folderNeedsPermission, problem } = useSyncExternalStore(studio.subscribe, () => studio.state)
 
-  const [storage, setStorage] = useState<{ free: number; kept: boolean } | null>(null)
-  useEffect(() => {
-    if (folder || !navigator.storage?.estimate) return
-    Promise.all([navigator.storage.estimate(), navigator.storage.persisted()]).then(([{ quota = 0, usage = 0 }, kept]) => {
-      setStorage({ free: (quota - usage) / 1e9, kept })
-    }, () => {}) // Only a hint: some browsers refuse to tell.
-  }, [folder])
-
+  const [refused, setRefused] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
-  async function run(work: () => Promise<unknown>, open: boolean) {
+  async function run(work: () => Promise<unknown>) {
     setBusy(true)
     try {
       await work()
-      if (open) return onOpen()
     } catch (e) {
       notify(explain(e))
     }
     setBusy(false)
   }
-  useEffect(() => void run(async () => { await studio.flush(); await refresh() }, false).then(() => setReady(true)), [studio, folder])
+  /** Where the browser can open a folder, the music lives in one: it comes before anything else. Call it from a click. */
+  async function folderFirst(): Promise<boolean> {
+    if (!studio.folderSupported || folder) return true
+    const chosen = await (folderNeedsPermission ? studio.reconnectFolder() : studio.chooseFolder())
+    setRefused(!chosen)
+    return chosen
+  }
+  /** Opens the studio, once there is a folder. */
+  const enter = (work: () => Promise<unknown>) => run(async () => {
+    if (!(await folderFirst())) return
+    await work()
+    onOpen()
+  })
+  const open = (id: string) => enter(async () => {
+    // A project that is open in another tab, or that could not be copied, has not moved to the folder just chosen.
+    if (!folder && studio.state.folder && !(await studio.listProjects()).some((p) => p.id === id)) {
+      throw new Error(studio.state.problem ?? 'This project is still in the browser. Close it in the other tabs, then choose the folder again.')
+    }
+    await studio.openProject(id)
+  })
+  const openFile = () => run(async () => {
+    if (!(await folderFirst())) return
+    // The browser only opens its window right after a click: choosing the folder may have taken too long.
+    if (navigator.userActivation?.isActive ?? true) picker.current!.click()
+    else notify(t('Your folder is ready. Now open your file.'))
+  })
+  useEffect(() => void run(async () => { await studio.flush(); await refresh() }).then(() => setReady(true)), [studio, folder])
 
   const returning = folder !== null || folderNeedsPermission || (projects !== null && projects.length > 0)
   const start = (
     <>
-      <button className="button main" disabled={busy} onClick={() => run(() => studio.createProject(), true)}>
+      <button className="button main" disabled={busy} onClick={() => enter(() => studio.createProject())}>
         <Icon name="plus" />{t('New project')}
       </button>
-      <button className="button" disabled={busy} onClick={() => picker.current!.click()}>
+      <button className="button" disabled={busy} onClick={openFile}>
         <Icon name="file" />{t('Open a .melo file')}
       </button>
     </>
   )
-  const chooseFolder = (label: string, className: string) => (
-    <button className={className} disabled={busy} onClick={() => run(() => studio.chooseFolder(), false)}>{label}</button>
+  const chooseFolder = (label: string, className = 'link') => (
+    <button className={className} disabled={busy} onClick={() => run(async () => setRefused(!(await studio.chooseFolder()) && !folder))}>{label}</button>
   )
-  const withoutFolder = [
-    t('Projects are saved in this browser, on this device. Clearing the browser data erases them, so export a .melo file to keep a copy or continue on another computer.'),
-    storage && t('About {size} GB left.', { size: storage.free.toLocaleString(locale(), { maximumFractionDigits: storage.free < 10 ? 1 : 0 }) }),
-    storage && !storage.kept && t('The browser may erase projects by itself when the disk is nearly full.'),
-  ].filter(Boolean).join(' ')
+  const note = (
+    <p className="note" role="status">
+      {folder ? t('Saved in “{folder}”.', { folder })
+        : !studio.folderSupported ? t('Saved in this browser. Export a .melo file to keep a copy.')
+          : folderNeedsPermission ? ''
+            : refused ? t('Choose a folder to carry on. Your music is saved there.')
+              : projects?.length ? t('These projects are still in the browser. They move to the folder you choose.')
+                : t('First you choose a folder. Your music stays there.')}{' '}
+      {folder ? chooseFolder(t('Change folder')) : studio.folderSupported && !folderNeedsPermission && projects?.length ? chooseFolder(t('Choose a folder')) : null}
+    </p>
+  )
   const [before, after] = t('Made with ❤️ in Switzerland').split('❤️')
 
   return (
     <div className="home">
-      <header className="home-bar">
+      <header className="home-bar"><div>
         <span className="brand"><Mark look="minimal" />Melo Studios</span>
         <nav aria-label={t('Settings')}>
           <a className="wide-only" href={REPO}>{t('Source code')}</a>
@@ -84,13 +108,13 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
         </nav>
-      </header>
+      </div></header>
       <input
         ref={picker} type="file" accept=".melo" hidden aria-label={t('Project file')}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (file) void run(async () => { if ((await studio.importProject(file)) === 'added') notify(t('Added to your projects.')) }, true)
+          if (file) void enter(async () => { if ((await studio.importProject(file)) === 'added') notify(t('Added to your projects.')) })
         }}
       />
       <main>
@@ -109,7 +133,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
                 <h2>{t('Your working folder is waiting')}</h2>
                 <p>{t('The browser asks for your permission again before it opens the folder.')}</p>
                 <div className="home-actions">
-                  <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder(), false)}><Icon name="folder" />{t('Open my folder')}</button>
+                  <button className="button main" disabled={busy} onClick={() => run(() => studio.reconnectFolder())}><Icon name="folder" />{t('Open my folder')}</button>
                   {chooseFolder(t('Choose another one'), 'button')}
                 </div>
               </div>
@@ -119,7 +143,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
               <ul>
                 {projects.map((p) => (
                   <li key={p.id}>
-                    <button className="project" disabled={busy} onClick={() => run(() => studio.openProject(p.id), true)}>
+                    <button className="project" disabled={busy} onClick={() => open(p.id)}>
                       <Cover id={p.id} theme={theme} />
                       <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
                     </button>
@@ -133,7 +157,7 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
                             await studio.deleteProject(p.id)
                             setRemoving(null)
                             await refresh()
-                          }, false)}
+                          })}
                         >
                           {folder ? t('Delete its files') : t('Delete for good')}
                         </button>
@@ -146,30 +170,14 @@ export function Home({ studio, theme, setTheme, onOpen, notify }: {
                 ))}
               </ul>
             )}
-            {folder ? (
-              <p className="note">
-                {t('Projects save themselves in the folder “{folder}”. Each one has its own folder, with a .melo file and its recordings. Copy them to back up your work.', { folder })}{' '}
-                {chooseFolder(t('Change folder'), 'link')}{' · '}
-                <button className="link" disabled={busy} onClick={() => run(() => studio.forgetFolder(), false)}>{t('Stop using it')}</button>
-              </p>
-            ) : (
-              <p className="note">
-                {withoutFolder}{' '}
-                {studio.folderSupported && !folderNeedsPermission && chooseFolder(t('Save them in a folder instead'), 'link')}
-              </p>
-            )}
+            {note}
           </section>
         ) : (
           <section className="hero">
             <h1>{t('A music studio nobody can take away.')}</h1>
             <p className="lead">{t('Record your voice, mix and export, right in your browser. Free and open source.')}</p>
             <div className="home-actions">{start}</div>
-            {studio.folderSupported ? (
-              <p className="note" role="group" aria-label={t('Working folder')}>
-                {t('Without a folder, projects stay in this browser, and clearing its data erases them.')}{' '}
-                {chooseFolder(t('Choose a folder for your music'), 'link')}
-              </p>
-            ) : <p className="note">{withoutFolder}</p>}
+            {note}
           </section>
         )}
         {ready && <Tour theme={theme} />}

@@ -2,6 +2,7 @@
 // Requires: Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4188, strictPort: true } })
 const open = (language) => puppeteer.launch({
@@ -15,6 +16,7 @@ const check = (ok, message) => {
 let browser = await open('fr-CH,fr')
 try {
   let page = await browser.newPage()
+  await withMusicFolder(page)
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   await page.setViewport({ width: 1280, height: 800 })
   const visit = async () => {
@@ -50,6 +52,7 @@ try {
 
   browser = await open('de-CH,de')
   page = await browser.newPage()
+  await withMusicFolder(page)
   await visit()
   check(await sees('New project'), 'another language opens the studio in English')
 } finally {

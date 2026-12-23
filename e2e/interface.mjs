@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const SHOTS = '/tmp/melo-shots'
 mkdirSync(SHOTS, { recursive: true })
@@ -81,6 +82,8 @@ try {
     URL.createObjectURL = (blob) => (blob instanceof File && window.saved.push(blob), make(blob))
   })
 
+  // First as in a browser that cannot open folders: projects stay in the browser.
+  const noFolders = await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await page.goto('http://localhost:4179/')
   await click('New project')
   await button('Record your voice')
@@ -337,15 +340,16 @@ try {
   check((await text('.row:nth-of-type(3) .track-name, .row + .row .track-name')) === 'Voice high', 'a backing voice gets its own track')
   await click('Close')
 
-  // The folder picker cannot be driven by a test: a private folder of the browser replaces it.
-  await page.evaluate(() => {
-    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('My music', { create: true })
-  })
   await click('Projects')
-  await button('Save them in a folder instead')
+  await button('New project')
   check(!(await page.$('.input-meter')), 'the microphone is off outside a project')
+  // Then in one that can: the projects are offered a folder.
+  await page.removeScriptToEvaluateOnNewDocument(noFolders.identifier)
+  await withMusicFolder(page)
+  await page.reload()
+  await button('Choose a folder')
   await shot('folder')
-  await click('Save them in a folder instead')
+  await click('Choose a folder')
   await button('Change folder')
   await page.waitForFunction(() => document.querySelectorAll('.project').length === 1)
   await shot('folder-chosen')

@@ -2,6 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withMusicFolder } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4192, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -13,6 +14,7 @@ const check = (ok, message) => {
 
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   await page.setViewport({ width: 1280, height: 800 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))
@@ -34,6 +36,16 @@ try {
   await click('Night mode')
   check((await background()) === 'rgb(0, 0, 0)', 'night mode is one click away')
   await page.reload()
+  // Closing the window of the browser without choosing a folder.
+  await button('New project')
+  await page.evaluate(() => {
+    window.pick = window.showDirectoryPicker
+    window.showDirectoryPicker = () => Promise.reject(new DOMException('', 'AbortError'))
+  })
+  await click('New project')
+  await page.waitForFunction(() => document.querySelector('.home .note').textContent.includes('Choose a folder to carry on'))
+  check((await page.$('.studio')) === null, 'no project starts without a folder')
+  await page.evaluate(() => { window.showDirectoryPicker = window.pick })
   await click('New project')
   await page.waitForSelector('.project-name')
   check((await page.$eval('html', (h) => h.dataset.screen)) === 'studio', 'a project opens in the studio')
@@ -45,6 +57,7 @@ try {
   await page.waitForSelector('.project')
   check((await page.$eval('.project b', (b) => b.textContent)) === 'First song' && (await page.$('.hero')) === null, 'coming back shows the projects first')
   check((await background()) === 'rgb(0, 0, 0)', 'the home page remembers the night')
+  check((await page.$eval('.home .note', (n) => n.textContent)).includes('Saved in “My music”'), 'the home page says where the music is')
   await click('Delete First song')
   await click('Keep')
   check((await page.$$('.project')).length === 1, 'deleting asks first')

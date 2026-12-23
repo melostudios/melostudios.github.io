@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import puppeteer from 'puppeteer-core'
 import { createServer } from 'vite'
+import { withMusicFolder } from '../e2e/music-folder.mjs'
 
 const OUT = 'public/home'
 const WIDTH = 1440
@@ -22,6 +23,7 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage()
+  await withMusicFolder(page)
   await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 2 })
   await page.goto('http://localhost:4190/e2e/harness.html')
   await page.waitForFunction(() => window.Studio)

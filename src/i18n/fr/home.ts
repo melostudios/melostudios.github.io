@@ -26,15 +26,7 @@ export default {
   'Keep': 'Garder',
   'Delete': 'Supprimer',
   'Delete {name}': 'Supprimer {name}',
-  'Projects save themselves in the folder “{folder}”. Each one has its own folder, with a .melo file and its recordings. Copy them to back up your work.':
-    'Tes projets se sauvegardent tout seuls dans « {folder} ». Chacun a son dossier, avec un fichier .melo et ses prises. Copie-les pour garder une sauvegarde.',
   'Change folder': 'Changer de dossier',
-  'Stop using it': 'Ne plus l’utiliser',
-  'Projects are saved in this browser, on this device. Clearing the browser data erases them, so export a .melo file to keep a copy or continue on another computer.':
-    'Tes projets sont sauvegardés dans ce navigateur, sur cet appareil. Effacer les données du navigateur les supprime : exporte un fichier .melo pour garder une copie ou continuer sur un autre ordinateur.',
-  'Save them in a folder instead': 'Les garder plutôt dans un dossier',
-  'About {size} GB left.': 'Il reste environ {size} Go.',
-  'The browser may erase projects by itself when the disk is nearly full.': 'Le navigateur peut effacer des projets de lui-même quand le disque est presque plein.',
   'About': 'À propos',
   'Source code': 'Code source',
   'Report a problem': 'Signaler un problème',
@@ -50,9 +42,6 @@ export default {
   'A music studio nobody can take away.': 'Un studio que personne ne peut te reprendre.',
   'Record your voice, mix and export, right in your browser. Free and open source.':
     'Enregistre ta voix, mixe et exporte, directement dans ton navigateur. Gratuit et open source.',
-  'Without a folder, projects stay in this browser, and clearing its data erases them.':
-    'Sans dossier, tes projets restent dans ce navigateur, et effacer ses données les supprime.',
-  'Choose a folder for your music': 'Choisir un dossier pour ma musique',
   'Sing it rough. Make it shine.': 'Chante brut. Peaufine après.',
   'Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.':
     'Choisis un style de voix en un clic, puis façonne-le : nettoyage, égaliseur, justesse, reverb, et des chœurs qui suivent la tonalité de ton morceau.',
@@ -68,4 +57,12 @@ export default {
     'Les réglages de la voix : six styles, un égaliseur, et des boutons pour nettoyer, adoucir et compresser la voix.',
   'The stage: eight circles named after their tracks, spread from left to right around the lead vocal.':
     'La scène : huit cercles au nom de leur piste, répartis de gauche à droite autour de la voix principale.',
+  'Choose a folder': 'Choisir un dossier',
+  'Saved in “{folder}”.': 'Sauvegardé dans « {folder} ».',
+  'Saved in this browser. Export a .melo file to keep a copy.': 'Sauvegardé dans ce navigateur. Exporte un fichier .melo pour garder une copie.',
+  'First you choose a folder. Your music stays there.': 'Tu choisis d’abord un dossier. Ta musique y reste.',
+  'Choose a folder to carry on. Your music is saved there.': 'Choisis un dossier pour continuer. Ta musique y est sauvegardée.',
+  'These projects are still in the browser. They move to the folder you choose.':
+    'Ces projets sont encore dans le navigateur. Ils iront dans le dossier que tu choisis.',
+  'Your folder is ready. Now open your file.': 'Ton dossier est prêt. Ouvre maintenant ton fichier.',
 }
