@@ -88,6 +88,25 @@ try {
       const { failed } = await studio.importFiles([wavFile(samples)])
       if (failed.length) throw new Error(failed[0].reason)
     }
+    // On the audio thread: a busy page loses none of it.
+    window.listen = async () => {
+      if (!window.listening) {
+        window.listening = true
+        const code = `registerProcessor('tap', class extends AudioWorkletProcessor {
+          process([[x]]) { this.port.postMessage(x ? x.slice() : new Float32Array(128)); return true }
+        })`
+        await studio.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+      }
+      const tap = new AudioWorkletNode(studio.ctx, 'tap', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
+      const heard = []
+      tap.port.onmessage = (e) => heard.push(e.data)
+      const all = () => {
+        const x = new Float32Array(heard.length * 128)
+        heard.forEach((h, i) => x.set(h, i * 128))
+        return x
+      }
+      return { heard, tap, all }
+    }
     window.left = async () => (await studio.render()).getChannelData(0)
     window.peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
     window.jump = (x) => x.reduce((m, v, i) => (i ? Math.max(m, Math.abs(v - x[i - 1])) : 0), 0)
@@ -159,14 +178,7 @@ try {
   const live = await page.evaluate(async () => {
     const s = studio
     await solo(sine(100, 3, 0.5))
-    // On the audio thread: a busy page loses none of it.
-    const code = `registerProcessor('tap', class extends AudioWorkletProcessor {
-      process([[x]]) { this.port.postMessage(x ? x.slice() : new Float32Array(128)); return true }
-    })`
-    await s.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
-    const tap = new AudioWorkletNode(s.ctx, 'tap', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
-    const heard = []
-    tap.port.onmessage = (e) => heard.push(e.data)
+    const { heard, tap, all } = await listen()
     s.mixer.bus.connect(tap)
     s.edit((p) => ({ ...p, loop: { on: true, start: 0.5025, end: 1.0075 } }))
     s.seek(0.5025)
@@ -174,11 +186,6 @@ try {
     await sleep(1500)
     await s.stop()
     await sleep(300)
-    const all = () => {
-      const x = new Float32Array(heard.length * 128)
-      heard.forEach((h, i) => x.set(h, i * 128))
-      return x
-    }
     const x = all()
     // The browser makes sound in blocks: stop at many different moments of a block.
     s.edit((p) => ({ ...p, loop: { ...p.loop, on: false } }))
@@ -199,27 +206,40 @@ try {
 
   const switched = await page.evaluate(async () => {
     const s = studio
-    await solo(sine(100, 4, 0.5))
+    await solo(sine(100, 30, 0.5))
     const { id, effects } = s.project.tracks[0]
-    const tap = s.ctx.createScriptProcessor(4096, 1, 1)
-    const heard = []
-    tap.onaudioprocess = (e) => heard.push(...e.inputBuffer.getChannelData(0))
-    s.mixer.bus.connect(tap).connect(s.ctx.destination)
+    const { heard, tap, all } = await listen()
+    s.mixer.bus.connect(tap)
     await s.play()
     await sleep(500)
-    // A compressor that does nothing: only its insertion could be heard.
-    const turn = (on) => s.edit((p) => edit.updateTrack(p, id, { effects: { ...effects, compressor: { ...effects.compressor, on, ratio: 1 } } }))
-    heard.length = 0
-    for (const on of [true, false, true, false]) {
-      turn(on)
-      await sleep(300)
+    // First a compressor that does nothing: only its insertion could be heard. Then real settings, each
+    // effect alone, and next to another one that stays on.
+    const { compressor, saturation, deEsser, gate } = effects
+    const strong = { ...compressor, thresholdDb: -24, ratio: 4, makeupDb: 6 }
+    const phases = [
+      (on) => ({ compressor: { ...compressor, on, ratio: 1 } }),
+      (on) => ({ compressor: { ...strong, on } }),
+      (on) => ({ saturation: { ...saturation, on, drive: 0.6 } }),
+      (on) => ({ deEsser: { ...deEsser, on } }),
+      (on) => ({ gate: { ...gate, on: true, thresholdDb: -90 }, compressor: { ...strong, on }, saturation: { ...saturation, on: !on, drive: 0.6 } }),
+      // Settings changed while it is on, as when choosing another style.
+      (on) => ({ compressor: { ...strong, on: true, makeupDb: on ? 6 : 0 }, saturation: { ...saturation, on: true, drive: on ? 0.8 : 0.2 } }),
+    ]
+    const jumps = []
+    for (const phase of phases) {
+      heard.length = 0
+      for (let n = 0; n < 30; n++) {
+        s.edit((p) => edit.updateTrack(p, id, { effects: { ...effects, ...phase(n % 2 === 0) } }))
+        await sleep(40 + (n % 7) * 9)
+      }
+      jumps.push(+jump(all()).toFixed(4))
     }
-    const x = Float32Array.from(heard)
+    const x = all()
     await s.stop()
-    return { jump: jump(x), peak: peak(x), seconds: x.length / SR }
+    return { jumps, seconds: x.length / SR }
   })
   console.log(JSON.stringify(switched))
-  check(switched.jump < 0.01 && switched.seconds > 0.5, 'turning an effect on or off while playing does not click')
+  check(switched.jumps[0] < 0.0075 && Math.max(...switched.jumps) < 0.03 && switched.seconds > 0.5, 'turning an effect on or off while playing does not click')
 
   const invalid = await page.evaluate(async () => {
     const bad = sine(440, 1, 0.3)
