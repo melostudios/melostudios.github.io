@@ -44,6 +44,7 @@ export function IconButton(props: {
   label: string
   shortcut?: string
   pressed?: boolean
+  expanded?: boolean
   disabled?: boolean
   className?: string
   onClick: () => void
@@ -53,6 +54,7 @@ export function IconButton(props: {
       className={`icon-button ${props.className ?? ''}`}
       aria-label={props.label}
       aria-pressed={props.pressed}
+      aria-expanded={props.expanded}
       title={props.shortcut ? `${props.label} (${shortcut(props.shortcut)})` : props.label}
       disabled={props.disabled}
       onClick={props.onClick}

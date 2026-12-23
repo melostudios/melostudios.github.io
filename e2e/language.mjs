@@ -93,7 +93,7 @@ try {
   const press = async (code) => {
     if ((await page.$eval('html', (n) => n.lang)) !== code) await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
   }
-  const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} and not(@disabled)])`, { timeout: 10000 })).click()
+  const click = async (name) => (await page.waitForSelector(`::-p-xpath(//button[(normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}) and not(@disabled)])`, { timeout: 10000 })).click()
   const command = async (name) => {
     await page.keyboard.down('Control')
     await page.keyboard.press('k')
@@ -144,7 +144,8 @@ try {
   const pages = await page.$$('#channel .segments button')
   await pages[2].click()
   await shot('tune-fr')
-  await page.click('.actions [aria-label="Entrée et sortie audio"]')
+  await page.click('.menu .icon-button')
+  await page.click('.menu-panel .item:nth-of-type(2)')
   await page.waitForSelector('dialog')
   await shot('audio-fr')
   await page.keyboard.press('Escape')
@@ -190,8 +191,10 @@ try {
       await fits(`${code}, lyrics, ${name}`)
     }
     await page.click(`.actions [aria-label="${lyrics}"]`)
-    await page.click('.menu .icon-button[aria-expanded], .top-bar .menu .icon-button')
+    await page.click('.menu .icon-button')
     await fits(`${code}, menu`)
+    await page.click('.menu-panel .item:nth-of-type(5)')
+    await fits(`${code}, look`)
     await page.keyboard.press('Escape')
     for (const name of words.dialogs) {
       await command(name)

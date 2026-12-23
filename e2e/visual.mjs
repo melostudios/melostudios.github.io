@@ -157,7 +157,7 @@ const SCREENS = {
   mix: () => click('Mix'),
   stage: () => click('Stage'),
   export: async () => { await click('Arrange'); await click('Export') },
-  audio: () => click('Audio input and output'),
+  audio: async () => { await click('Menu'); await click('Audio input and output') },
   library: async () => {
     await click('Add track')
     await page.waitForSelector('dialog .choices')
@@ -168,6 +168,7 @@ const SCREENS = {
   tempo: () => page.$eval('.tempo', (b) => b.click()),
   add: () => click('Add track'),
   menu: () => click('Menu'),
+  look: async () => { await click('Menu'); await click('Look') },
 }
 
 try {

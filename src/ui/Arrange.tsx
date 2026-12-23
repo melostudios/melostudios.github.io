@@ -4,13 +4,13 @@ import * as edit from '../studio/edit'
 import { clipEnd, projectDuration, snapTime, type Clip, type Take, type Track } from '../studio/model'
 import { arrowSteps, drag, Fader, MuteSoloArm } from './controls'
 import { clamp } from './format'
-import { TrackIcon, trackIcon } from './icons'
+import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import { useFrame, useSession } from './session'
 import { drawWaveform, prepare } from './waveform'
 
 const MAX_SCALE = 240 // pixels per second
-const WAVE_HEIGHT = 30
+const WAVE_HEIGHT = 32
 const MARGIN = 600 // pixels drawn on each side of the visible part
 
 /** The part of the timeline worth drawing, in pixels. Long songs would not fit in one canvas. */
@@ -126,7 +126,7 @@ export function Arrange() {
       <div className="timeline" style={{ width: `calc(var(--header) + ${width}px)` }}>
         <div className="ruler-row">
           <div className="corner">
-            <button className="button small" onClick={() => session.setDialog('add')}>{t('Add track')}</button>
+            <button className="button small" onClick={() => session.setDialog('add')}><Icon name="plus" />{t('Add track')}</button>
             <input
               type="range" min="0" max="100" value={zoom} aria-label={t('Zoom')}
               onChange={(e) => zoomAround(+e.target.value, clamp(studio.position * scale - scroller.current!.scrollLeft, 0, lane.width))}
