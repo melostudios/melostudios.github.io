@@ -156,6 +156,33 @@ try {
   await shot('phone-fr')
   await page.keyboard.press('Escape')
 
+  // The settings file of the folder holds everything, and has the last word over the browser.
+  const settingsFile = (change) => page.evaluate(async (pairs) => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('My music')
+    const file = await folder.getFileHandle('Melo Studios.md')
+    let text = await (await file.getFile()).text()
+    for (const [from, to] of pairs) text = text.replace(from, to)
+    if (pairs.length) {
+      const writer = await file.createWritable()
+      await writer.write(text)
+      await writer.close()
+    }
+    return text
+  }, change)
+  await new Promise((r) => setTimeout(r, 1000))
+  const written = await settingsFile([])
+  check(['Language: Français', 'Day or night: Day', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
+  check(written.includes('| Language | Français, English |'), 'and says what can be written')
+  await settingsFile([['- Language: Français', '- Language: english'], ['- Day or night: Day', 'My own line.\n- Day or night: Night']])
+  await visit()
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', { timeout: 5000 }).catch(() => {})
+  check(await sees('New project') && (await page.$eval('html', (n) => n.dataset.theme)) === 'dark', 'changed by hand, it decides when the studio opens')
+  await page.evaluate(() => localStorage.clear())
+  await visit()
+  check(await sees('New project') && (await page.$eval('html', (n) => n.dataset.theme)) === 'dark', 'even in a browser that remembers nothing')
+  const kept = await settingsFile([['- Day or night: Night', '- Day or night: Day']])
+  check(kept.includes('- Language: english\nMy own line.\n'), 'and stays as the artist wrote it')
+
   for (const [code, words] of Object.entries(TOUR)) {
     await page.setViewport({ width: 1280, height: 800 })
     await visit()

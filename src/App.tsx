@@ -25,6 +25,7 @@ import { Menu } from './ui/Menu'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
 import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { interfaceSettings, shareLanguage } from './ui/preferences'
 import { Start } from './ui/Start'
 import { UpdateNotice } from './ui/UpdateNotice'
 import { SeparationStatus } from './ui/Separate'
@@ -57,6 +58,7 @@ export function App() {
     read()
     return studio.subscribe(read)
   }, [studio])
+  useEffect(() => (studio ? shareLanguage(studio) : undefined), [studio])
   const changeAppearance = useCallback((next: Pick<Appearance, 'mode'>) => {
     setAppearance(next)
     studio?.saveSettings(appearanceSettings(next))
@@ -64,7 +66,7 @@ export function App() {
   useEffect(() => {
     let opened: Studio | undefined
     let gone = false
-    Studio.create().then(
+    Studio.create({ settings: interfaceSettings() }).then(
       (s) => {
         opened = s
         if (gone) void s.dispose()

@@ -3,6 +3,7 @@ import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
 import { appearanceSettings, readAppearance, textOn, TRACK_COLORS } from '../src/ui/look'
+import { interfaceSettings, readLanguage } from '../src/ui/preferences'
 import { stepAside } from '../src/ui/stage'
 import {
   compressor, compressorAmount, echoAmount, echoMix, gate, gateAmount, matchStyle, STYLES, tappedTempo, unit, unitAmount, withTempo,
@@ -135,5 +136,12 @@ describe('settings file', () => {
     expect(readAppearance({ 'Day or night': ' night ', Look: 'Wave', 'Track icons': 'Dots' }, day)).toEqual(night)
     expect(readAppearance({ 'Day or night': 'constructor' }, day)).toBe(day)
     expect(readAppearance({}, day)).toBe(day)
+  })
+
+  it('has every setting ready for the file, with a value that can be written', () => {
+    const all = interfaceSettings()
+    expect(all.map(({ name }) => name)).toEqual(['Language', 'Day or night'])
+    for (const { value, choices } of all) expect(choices).toContain(value)
+    expect(['Français', ' french', 'FR', 'English', 'klingon', '', undefined].map(readLanguage)).toEqual(['fr', 'fr', 'fr', 'en', undefined, undefined, undefined])
   })
 })
