@@ -65,7 +65,8 @@ const offline: Plugin = {
     const files = readdirSync('dist', { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').replace(/^dist\//, ''))
-      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !DICTIONARY.test(f))
+      // Separating a voice needs heavy files: they are kept the first time somebody uses them.
+      .filter((f) => f !== 'sw.js' && !f.startsWith('mockup/') && !DICTIONARY.test(f) && !/\.(onnx|wasm)$|^onnxruntime-/.test(f))
       .sort()
     const hash = createHash('sha256')
     for (const f of files) hash.update(f).update(readFileSync(`dist/${f}`))
@@ -81,5 +82,6 @@ export default defineConfig({
   plugins: [react(), dictionaries, securityPolicy, offline],
   // AudioWorklet modules must stay real files: inlined data: URLs are not accepted everywhere.
   build: { assetsInlineLimit: 0 },
+  worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts'] },
 })
