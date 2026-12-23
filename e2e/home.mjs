@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 
-const server = await preview({ preview: { port: 4188, strictPort: true } })
+const server = await preview({ preview: { port: 4192, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
 let failed = false
 const check = (ok, message) => {
@@ -22,7 +22,7 @@ try {
   const picture = () => page.$eval('.scene img', (i) => +getComputedStyle(i).opacity)
   const settle = () => new Promise((r) => setTimeout(r, 400))
 
-  await page.goto('http://localhost:4188/')
+  await page.goto('http://localhost:4192/')
   await button('New project')
   await settle()
   check((await background()) === 'rgb(255, 255, 255)' && (await page.$('.hero h1')) !== null, 'a first visit gets a white page and a presentation')
@@ -51,7 +51,7 @@ try {
 
   const calm = await browser.newPage()
   await calm.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-  await calm.goto('http://localhost:4188/')
+  await calm.goto('http://localhost:4192/')
   await calm.waitForSelector('.scene img')
   check((await calm.$eval('.scene img', (i) => +getComputedStyle(i).opacity)) === 1, 'without motion, the picture is simply there')
 } finally {
