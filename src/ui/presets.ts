@@ -11,13 +11,19 @@ interface Recipe {
   soften?: number
   echo?: number
   reverb?: number
+  grit?: number
+  double?: number
+  chorus?: number
 }
 
-const sound = ({ eq: [lowCutHz, lowDb, midHz, midDb, highDb], squeeze = 0, cleanUp = 0, soften = 0, echo = 0, reverb = 0 }: Recipe): Effects => ({
+const sound = ({ eq: [lowCutHz, lowDb, midHz, midDb, highDb], squeeze = 0, cleanUp = 0, soften = 0, echo = 0, reverb = 0, grit = 0, double = 0, chorus = 0 }: Recipe): Effects => ({
   ...defaultEffects(),
   gate: gate(cleanUp),
   eq: { on: true, lowCutHz, lowDb, midHz, midDb, highDb },
   deEsser: unit(soften),
+  saturation: { on: grit > 0, drive: grit / 100 },
+  double: unit(double),
+  chorus: unit(chorus),
   compressor: compressor(squeeze),
   delay: { ...defaultEffects().delay, seconds: 0.375, ...echoMix(echo) },
   reverb,
@@ -105,6 +111,10 @@ export const STYLES: Style[] = [
   { name: mark('Bright'), hint: mark('Cuts through'), effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
   { name: mark('Dream'), hint: mark('Far away'), effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
   { name: mark('Radio'), hint: mark('Lo-fi'), effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
+  { name: mark('Rock'), hint: mark('Gritty'), effects: sound({ eq: [110, -2, 2200, 3, 2], soften: 40, squeeze: 70, grit: 45, echo: 10, reverb: 0.12 }) },
+  { name: mark('Megaphone'), hint: mark('Loud and narrow'), effects: sound({ eq: [650, -18, 2100, 10, -18], squeeze: 70, grit: 75 }) },
+  { name: mark('Choir'), hint: mark('Many voices'), effects: sound({ eq: [120, -2, 500, -2, 3], cleanUp: 40, soften: 55, squeeze: 45, double: 85, chorus: 55, reverb: 0.4 }) },
+  { name: mark('Stadium'), hint: mark('Huge'), effects: sound({ eq: [130, -3, 2500, 2, 2], soften: 50, squeeze: 60, echo: 55, reverb: 0.7 }) },
 ]
 
 /** The effects of a style, with its echo on the beat of the song. */
