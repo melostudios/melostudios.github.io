@@ -132,6 +132,19 @@ try {
   await open()
   await says('Nothing new')
   check(true, 'the same file again brings nothing')
+
+  // Safari loses a stored Blob that came from a chosen file: only bytes may be kept.
+  const kept = await page.evaluate(async () => {
+    const wait = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error) })
+    const all = []
+    for (const { name } of await indexedDB.databases()) {
+      const db = await wait(indexedDB.open(name))
+      if (db.objectStoreNames.contains('audio')) all.push(...await wait(db.transaction('audio').objectStore('audio').getAll()))
+      db.close()
+    }
+    return all.map((v) => v.bytes instanceof ArrayBuffer && v.bytes.byteLength > 0)
+  })
+  check(kept.length > 0 && kept.every(Boolean), `sounds are stored as bytes (${kept.length})`)
 } catch (e) {
   check(false, e.message)
 } finally {
