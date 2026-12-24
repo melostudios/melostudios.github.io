@@ -76,7 +76,8 @@ export interface StudioState {
    * an output of its own. Two devices have two clocks that slowly drift apart: suggest this output.
    */
   suggestedOutput: AudioDevice | null
-  calibration: Measurement | null
+  /** The delay of recordings, or null as long as this microphone and this output have not been measured together. */
+  calibration: Calibration | null
   /** Pitch correction is being prepared: until it is ready, tracks play their previous version. */
   tuning: boolean
   /** The voice of a track is being separated from its instruments. */
@@ -100,10 +101,14 @@ const SETTINGS_KEY = 'melo:settings'
 const MICROPHONE = 'Microphone'
 const CHANNEL = 'Microphone input'
 const OUTPUT = 'Output'
+const DELAY = 'Recording delay'
+const NOT_MEASURED = 'Not measured'
+const ESTIMATE = 'Browser estimate'
 const AUDIO_SETTINGS: Setting[] = [
   { name: MICROPHONE, value: 'Default', choices: 'Default, or the name of a microphone, as the studio shows it' },
   { name: CHANNEL, value: 'All', choices: 'All, or the number of an input of the microphone named above, such as 2' },
   { name: OUTPUT, value: 'Default', choices: 'Default, or the name of an output, as the studio shows it' },
+  { name: DELAY, value: NOT_MEASURED, choices: `${NOT_MEASURED}, ${ESTIMATE}, or a delay such as 43 ms. The studio adds the microphone and the output it was measured with` },
 ]
 
 /** Changes that have not reached the settings file yet, such as one made just before the page closed. */
@@ -124,6 +129,20 @@ export const deviceName = (label: string) => label.replace(/^(Default|Communicat
 /** Identifiers change with the browser and the site: devices are remembered by name. */
 const byName = (devices: AudioDevice[], name: string | undefined) =>
   name ? devices.find((d) => !['default', 'communications'].includes(d.id) && deviceName(d.name).toLowerCase() === deviceName(name).toLowerCase()) : undefined
+
+export interface Calibration extends Partial<Measurement> {
+  latencyMs: number
+  /** Measured during an earlier visit. */
+  kept: boolean
+}
+
+/** Reads "43.2 ms, Microphone > Headphones". Written by hand without devices, it applies to all of them. */
+export function readDelay(written = '', devices: string): number | null {
+  const [, value, , measuredWith] = /^([\d.]+)\s*ms\s*(,\s*(.+))?$/i.exec(written.trim()) ?? []
+  const latency = Number(value)
+  if (!(latency > 0 && latency < 1000)) return null
+  return measuredWith === undefined || measuredWith.replace(/\s+/g, ' ') === devices.replace(/\s+/g, ' ') ? latency : null
+}
 
 export interface UnsavedTake {
   assetId: string
@@ -176,6 +195,10 @@ export class Studio {
   private projects: ProjectStore
   private mic: Microphone | null = null
   private slippedAtCalibration = 0
+  /** The microphone and the output `calibration` is about. */
+  private calibratedFor = ''
+  /** The delay is being measured or checked: the microphone is busy. */
+  private measuring: AbortController | null = null
   private stopTake: (() => void) | null = null
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
@@ -531,16 +554,19 @@ export class Studio {
   }
 
   closeMicrophone() {
+    this.measuring?.abort(new Error('The microphone was disconnected.'))
     this.mic?.close()
     this.mic = null
     this.liveTune?.disconnect()
     this.monitor = null
+    this.calibratedFor = ''
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
 
   /** Audio interfaces carry the microphone and the instrument on separate channels: pick one. */
   setInputChannel(inputChannel: InputChannel) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     this.requireMic().selectChannel(inputChannel)
     this.set({ inputChannel })
     this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
@@ -559,6 +585,8 @@ export class Studio {
    * Returns false, and changes nothing, when none stands out.
    */
   async detectInputChannel(seconds = 3): Promise<boolean> {
+    this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     const mic = this.requireMic()
     const peaks = Array.from({ length: mic.channels }, () => 0)
     for (const end = performance.now() + seconds * 1000; performance.now() < end; ) {
@@ -566,7 +594,7 @@ export class Studio {
       await new Promise((resolve) => setTimeout(resolve, 15))
     }
     const channel = loudestChannel(peaks)
-    if (channel === null || mic !== this.mic) return false
+    if (channel === null || mic !== this.mic || this.measuring || this.current.recordingTrackId) return false
     this.setInputChannel(channel)
     return true
   }
@@ -583,9 +611,11 @@ export class Studio {
   /** Sends the sound to a device, or to the default one with ''. Calibrate again afterwards. */
   async setOutput(outputId: string) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (!this.canChooseOutput) throw new Error('This browser always plays through the default output of the computer.')
     await this.stop()
     await (this.ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId)
+    this.calibratedFor = ''
     this.set({ outputId, calibration: null })
     await this.listDevices()
     const chosen = this.current.outputs.find((d) => d.id === outputId)
@@ -600,6 +630,7 @@ export class Studio {
     const outputs = of('audiooutput', 'Output')
     const microphone = inputs.find((d) => d.id === this.mic?.track.getSettings().deviceId)
     this.set({ inputs, outputs, suggestedOutput: suggestOutput(microphone, outputs, this.current.outputId) })
+    this.findCalibration()
   }
 
   /**
@@ -645,24 +676,73 @@ export class Studio {
     return calibration.latencyMs + ((mic.slipped - this.slippedAtCalibration) / this.ctx.sampleRate) * 1000
   }
 
-  async calibrate(): Promise<Measurement> {
+  /** The devices in use, by name. Without a choice, the sound goes where the computer sends it. */
+  private devicesInUse(): string {
+    const { outputs, outputId } = this.current
+    const output = outputs.find((d) => d.id === (outputId || 'default'))
+    return `${deviceName(this.mic?.track.label ?? '')} > ${output ? deviceName(output.name) : 'Default'}`
+  }
+
+  /** Takes back the delay measured before with the same devices, and drops the one of other devices. */
+  private findCalibration() {
+    const devices = this.devicesInUse()
+    if (!this.mic || devices === this.calibratedFor) return
+    this.calibratedFor = devices
+    this.slippedAtCalibration = this.mic.slipped
+    const latencyMs = readDelay(this.current.settings[DELAY], devices)
+    this.set({ calibration: latencyMs === null ? null : { latencyMs, kept: true } })
+  }
+
+  /** Whether to offer the measurement: nobody has measured the delay yet, nor preferred not to. */
+  get delayIsUnknown(): boolean {
+    return (this.current.settings[DELAY] ?? NOT_MEASURED) === NOT_MEASURED
+  }
+
+  /** Goes on without a measurement, with what the browser says. */
+  skipCalibration() {
+    if (this.delayIsUnknown) this.saveSettings({ [DELAY]: ESTIMATE })
+  }
+
+  /** Measures the delay of recordings, opening the microphone if needed. It is kept for the next visits. */
+  async calibrate(signal?: AbortSignal): Promise<Calibration> {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     await this.stop()
     if (this.monitor) this.setMonitoring(null) // It would feed the test signal back.
+    if (!this.mic) await this.openMicrophone()
+    signal?.throwIfAborted()
+    await this.wake()
     const mic = this.requireMic()
-    const calibration = await calibrate(mic)
+    const calibration = { ...(await this.measure((s) => calibrate(mic, s), signal)), kept: false }
     this.slippedAtCalibration = mic.slipped
+    this.calibratedFor = this.devicesInUse()
     this.set({ calibration })
+    this.saveSettings({ [DELAY]: `${calibration.latencyMs.toFixed(1)} ms, ${this.calibratedFor}` })
     return calibration
   }
 
   async verifyCalibration(): Promise<Verification> {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (!this.current.calibration) throw new Error('Calibrate first.')
     await this.stop()
     if (this.monitor) this.setMonitoring(null)
     const mic = this.requireMic()
-    return verify(mic, this.latencyMs(mic))
+    return this.measure((signal) => verify(mic, this.latencyMs(mic), signal))
+  }
+
+  /** Keeps the microphone for a measurement, which ends if it is unplugged. */
+  private async measure<T>(work: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
+    const control = (this.measuring = new AbortController())
+    try {
+      const result = await work(signal ? AbortSignal.any([control.signal, signal]) : control.signal)
+      control.signal.throwIfAborted()
+      return result
+    } finally {
+      this.measuring = null
+    }
   }
 
   /**
@@ -672,10 +752,12 @@ export class Studio {
    */
   async record(trackId: string, options: { countInBars?: number } = {}) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (this.changing) throw new Error('Wait until the project is open.')
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
     await this.wake()
+    this.refuseWhileMeasuring()
     mic.balance()
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
@@ -817,6 +899,10 @@ export class Studio {
     return this.mic
   }
 
+  private refuseWhileMeasuring() {
+    if (this.measuring) throw new Error('Wait until the delay is measured.')
+  }
+
   private refuseWhileRecording() {
     if (this.current.recordingTrackId) throw new Error('Stop the recording first.')
   }
@@ -840,6 +926,24 @@ export class Studio {
       return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
     })
     return parts.length ? listenForKey(concat(parts), sr) : null
+  }
+
+  /** Waits for the pitch correction of a track, and tells whether it found notes to move. */
+  async hasMelody(trackId: string): Promise<boolean> {
+    const track = this.project.tracks.find((t) => t.id === trackId)
+    if (!track) return false
+    const buffers = await this.tuner.complete({ ...this.project, tracks: [track] })
+    return track.clips.some(({ assetId, offset, duration }) => {
+      const [before, after] = [this.buffers.get(assetId), buffers(assetId, track)]
+      if (!before || !after) return false
+      const [a, b] = [before.getChannelData(0), after.getChannelData(0)]
+      let [sound, moved] = [0, 0]
+      for (let i = Math.round(offset * before.sampleRate); i < Math.min(a.length, (offset + duration) * before.sampleRate); i += 3) {
+        sound += a[i] ** 2
+        moved += (a[i] - b[i]) ** 2
+      }
+      return moved > sound * 0.01
+    })
   }
 
   /**

@@ -277,10 +277,10 @@ export function addHarmony(p: Project, trackId: string, steps: number, name: str
     ...lead,
     id: newId(),
     name,
-    gain: lead.gain * 0.5,
+    gain: lead.gain * 0.6,
     // Alternate sides, so that several voices surround the lead.
     pan: p.tracks.length % 2 ? 0.4 : -0.4,
-    solo: false,
+    muted: false,
     tune: { ...lead.tune, on: true, harmony: steps },
     clips: lead.clips.map((c) => ({ ...c, id: newId() })),
     takes: [],

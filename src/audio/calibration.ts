@@ -1,12 +1,17 @@
-import { findProbe, makeProbe, median } from './dsp'
+import { agreeing, findProbe, makeProbe, median } from './dsp'
 import type { Microphone } from './microphone'
 
-const PROBE_SPACING_S = 0.75
+/** Not a steady beat, so that music playing in the room never keeps time with the test. */
+const STARTS_S = [0, 0.74, 1.41, 2.19]
+const ROUND_S = 2.9
 const MAX_LATENCY_S = 0.6
-const MIN_CONFIDENCE = 0.4
-const ROUND = 4
 const MAX_ROUNDS = 6
-const STABLE_MS = 2
+/** Loudness of each round: gentle at first, for those who already have their headphones on. */
+const LOUDNESS = [0.35, 0.7, 1]
+/** Rarely reached by noise. Several sounds that also agree with each other leave no doubt. */
+const CLEAR = 7
+const CERTAIN = 12
+const AGREE_MS = 2
 /** Largest acceptable gap between a take and the music. */
 export const TARGET_MS = 10
 
@@ -26,54 +31,79 @@ export interface Verification {
   passed: boolean
 }
 
+interface Heard {
+  lagMs: number
+  clarity: number
+}
+
 /**
- * Plays test sweeps and returns the delay of each one that came back through the microphone,
+ * Plays test sweeps and returns the delay of each one that may have come back through the microphone,
  * without the delay the browser has added since the microphone was opened (`mic.slipped`).
  */
-async function measureLags(mic: Microphone, count: number): Promise<number[]> {
+async function listen(mic: Microphone, rounds: number, loudness: number, signal?: AbortSignal): Promise<{ heard: Heard[]; silent: boolean }> {
   const { ctx } = mic
   const sr = ctx.sampleRate
   const probe = makeProbe(sr)
-  const spacing = Math.round(PROBE_SPACING_S * sr)
-  const maxLag = Math.round(MAX_LATENCY_S * sr)
-  const buffer = ctx.createBuffer(1, count * spacing, sr)
-  for (let i = 0; i < count; i++) buffer.getChannelData(0).set(probe, i * spacing)
+  const starts = Array.from({ length: rounds }, (_, r) => STARTS_S.map((s) => Math.round((r * ROUND_S + s) * sr))).flat()
+  const length = Math.round(rounds * ROUND_S * sr)
+  const buffer = ctx.createBuffer(1, length, sr)
+  for (const at of starts) buffer.getChannelData(0).set(probe, at)
 
   const start = Math.ceil((ctx.currentTime + 0.25) * sr)
-  const capture = mic.record(start, start + count * spacing + probe.length)
+  const end = start + length
+  const capture = mic.record(start, end)
   const source = ctx.createBufferSource()
   const volume = ctx.createGain()
-  volume.gain.value = 0.7
+  volume.gain.value = loudness
   source.buffer = buffer
   source.connect(volume).connect(ctx.destination)
   source.start(start / sr)
+  const cancel = () => {
+    source.stop()
+    mic.stop(Math.round(ctx.currentTime * sr))
+  }
+  signal?.addEventListener('abort', cancel)
+  // An output that disappears stops the audio clock, and the recording would never end.
+  const late = setTimeout(() => mic.stop(end), (length / sr + 1.5) * 1000)
   const { samples, slippedBefore } = await capture
-  const matches = Array.from({ length: count }, (_, i) => findProbe(samples, probe, i * spacing, maxLag))
-  return matches.filter((m) => m.confidence >= MIN_CONFIDENCE).map((m) => ((m.lag - slippedBefore) / sr) * 1000)
+  clearTimeout(late)
+  signal?.removeEventListener('abort', cancel)
+  signal?.throwIfAborted()
+  const matches = starts.map((at) => findProbe(samples, probe, at, Math.round(MAX_LATENCY_S * sr), sr))
+  return {
+    heard: matches.filter((m) => m.clarity >= CLEAR).map((m) => ({ lagMs: ((m.lag - slippedBefore) / sr) * 1000, clarity: m.clarity })),
+    silent: samples.every((v) => v === 0),
+  }
 }
 
 /**
  * Right after a microphone opens, its delay can jump by 20 ms or more for a few seconds before it
- * settles for good. So measure in rounds until two in a row agree.
+ * settles for good. So measure in rounds until two in a row agree. In a noisy room or with a quiet
+ * speaker, some sounds are missed or mistaken: those that agree with each other are the right ones.
  */
-export async function calibrate(mic: Microphone): Promise<Measurement> {
-  let previous: number[] = []
-  let lags: number[] = []
+export async function calibrate(mic: Microphone, signal?: AbortSignal): Promise<Measurement> {
+  let previous: Heard[] = []
+  let silent = true
+  let certain = 0
+  let loudness = 0
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const latest = await measureLags(mic, ROUND)
-    lags = [...previous, ...latest]
-    previous = latest
-    if (lags.length === 2 * ROUND && spread(lags) < STABLE_MS) break
-    // Nothing heard twice: no need to insist, the volume or the microphone is wrong.
-    if (round === 1 && !lags.length) break
+    const latest = await listen(mic, 1, LOUDNESS[loudness], signal)
+    silent &&= latest.silent
+    certain += latest.heard.filter((h) => h.clarity >= CERTAIN).length
+    const lags = agreeing([...previous, ...latest.heard].map((h) => h.lagMs), AGREE_MS)
+    const now = latest.heard.filter((h) => lags.includes(h.lagMs)).length
+    // Six out of eight, or fewer once everything has been tried, but never by chance.
+    if (now >= 2 && lags.length >= (round < MAX_ROUNDS - 1 ? 6 : 4)) {
+      return { latencyMs: median(lags) + slippedMs(mic), spreadMs: spread(lags), detected: lags.length, sent: 2 * STARTS_S.length }
+    }
+    if (latest.heard.length < STARTS_S.length) loudness = Math.min(loudness + 1, LOUDNESS.length - 1)
+    if (round === 1 && silent) break // Louder would change nothing.
+    if (round === 3 && !certain) break
+    previous = latest.heard
   }
-  const sent = 2 * ROUND
-  if (lags.length < sent * 0.75) {
-    throw new Error(
-      `Test signal not picked up clearly (${lags.length} of ${sent}). Turn up the volume and move the headphones or speaker closer to the microphone.`,
-    )
-  }
-  return { latencyMs: median(lags) + slippedMs(mic), spreadMs: spread(lags), detected: lags.length, sent }
+  if (silent) throw new Error('The microphone sends no sound. Check that it is on, not muted, and chosen as the input.')
+  if (certain >= 2 * STARTS_S.length) throw new Error('The delay keeps changing, as it does with Bluetooth. Use wired headphones or your speakers, then measure again.')
+  throw new Error('The test sounds did not come back to the microphone. Turn up the volume, then hold one earcup against the microphone, or play through your speakers.')
 }
 
 const slippedMs = (mic: Microphone) => (mic.slipped / mic.ctx.sampleRate) * 1000
@@ -81,16 +111,18 @@ const slippedMs = (mic: Microphone) => (mic.slipped / mic.ctx.sampleRate) * 1000
 const spread = (lags: number[]) => (lags.length ? Math.max(...lags) - Math.min(...lags) : 0)
 
 /** Repeats the measurement and reports what is left once `latencyMs` is compensated. */
-export async function verify(mic: Microphone, latencyMs: number, count = 20): Promise<Verification> {
+export async function verify(mic: Microphone, latencyMs: number, signal?: AbortSignal, rounds = 5): Promise<Verification> {
   const expected = latencyMs - slippedMs(mic)
-  const errors = (await measureLags(mic, count)).map((l) => l - expected)
+  const { heard } = await listen(mic, rounds, LOUDNESS.at(-1)!, signal)
+  const errors = heard.filter((h) => h.clarity >= CERTAIN).map((h) => h.lagMs - expected)
   if (!errors.length) throw new Error('No test signal detected. Check the volume and the microphone.')
   const maxErrorMs = Math.max(...errors.map(Math.abs))
+  const sent = rounds * STARTS_S.length
   return {
     meanErrorMs: errors.reduce((a, b) => a + b, 0) / errors.length,
     maxErrorMs,
     detected: errors.length,
-    sent: count,
-    passed: errors.length >= count * 0.75 && maxErrorMs < TARGET_MS,
+    sent,
+    passed: errors.length >= sent * 0.75 && maxErrorMs < TARGET_MS,
   }
 }

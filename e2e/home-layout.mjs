@@ -3,7 +3,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withMusicFolder } from './music-folder.mjs'
+import { withMusicFolder, withoutDelayWindow } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4207, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -103,6 +103,7 @@ try {
   for (const folder of [true, false]) {
     const context = await browser.createBrowserContext()
     const page = await context.newPage()
+    await withoutDelayWindow(page)
     if (folder) await withMusicFolder(page)
     else await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
     await page.setViewport({ width: 1280, height: 800 })

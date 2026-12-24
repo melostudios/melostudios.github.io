@@ -9,7 +9,7 @@ import { History } from '../src/studio/history'
 import { VOICE_PRESETS } from '../src/studio/presets'
 import { levelAt } from '../src/studio/schedule'
 import { mixBoost } from '../src/audio/microphone'
-import { checked, loudestChannel, memoryLimit, splitPasses, suggestOutput } from '../src/studio/studio'
+import { checked, loudestChannel, memoryLimit, readDelay, splitPasses, suggestOutput } from '../src/studio/studio'
 import { clipEnd, isAudible, newProject, parseProject, snapTime, type Project } from '../src/studio/model'
 
 const asset = { id: 'a', name: 'Guitar', type: 'audio/wav', duration: 10 }
@@ -292,4 +292,12 @@ describe('audio devices', () => {
     expect(mixBoost([0.001, 0.0005], 2)).toBe(2) // Silence before a take: like the one before.
     expect(mixBoost([0.5], 1)).toBe(1)
   })
+})
+
+it('reads the delay kept in the settings, for the devices it was measured with', () => {
+  const devices = 'Solo: 4th Gen > Headphones (built in)'
+  expect(readDelay(`43.2 ms, ${devices}`, devices)).toBe(43.2)
+  expect(readDelay(`43.2 ms, ${devices}`, 'Webcam > Headphones (built in)')).toBeNull()
+  expect(readDelay('50ms', devices)).toBe(50)
+  for (const text of [undefined, '', 'Not measured', 'Browser estimate', '-3 ms', '9999 ms', '1.2.3 ms']) expect(readDelay(text, devices)).toBeNull()
 })

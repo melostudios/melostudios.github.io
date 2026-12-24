@@ -86,6 +86,28 @@ try {
   await rows(2)
   check(true, 'one undo step for each')
 
+  // Backing voices need nothing first, and sing other notes of the same key at the same time.
+  await select('Humming')
+  if (!(await page.$('.harmonies'))) await click('Tune')
+  await click('High')
+  await page.waitForFunction(() => /^Humming high is ready/.test(document.querySelector('.toast.shown')?.textContent), { timeout: 30000 })
+  await rows(3)
+  check((await page.$$('.harmonies [aria-pressed=true]')).length === 1, 'one click adds a backing voice, and its button shows it')
+  await shot('backing-voice')
+  await select('Humming high')
+  await click('Turn into notes')
+  await rows(4)
+  await page.waitForSelector('.note')
+  const high = (await notes()).map((n) => n.split(',')[0]).join(' ')
+  check(/^E4 G4 (B4 B4|A♯4 A♯4|B♭4 B♭4|A#4 A#4) A4$/.test(high), `it sings two notes of the scale higher: ${high}`)
+  await click('Undo')
+  await rows(3)
+  await select('Humming')
+  await click('Tune')
+  await click('High')
+  await rows(2)
+  check((await page.$$('.harmonies [aria-pressed=true]')).length === 0, 'a second click takes it away')
+
   // With pitch correction, and only what is after a cut in the silence.
   await select('Humming')
   if (!(await page.$('.note-writer'))) await click('Tune')

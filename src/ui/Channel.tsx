@@ -262,22 +262,47 @@ function TunePanel({ track }: { track: Track }) {
         </div>
         <KeyFinder key={track.id} track={track} />
       </div>
-      <div className="panel harmonies">
-        <h3>{t('Add a backing voice')}</h3>
-        <div className="buttons">
-          {HARMONIES.map(({ name, steps }) => (
-            <button
-              key={name} className="button small" disabled={!tune.on || !track.clips.length || state.recordingTrackId !== null}
-              onClick={() => studio.edit((p) => edit.addHarmony(p, track.id, steps, `${track.name} ${t(name).toLowerCase()}`))}
-            >
-              {t(name)}
-            </button>
-          ))}
-        </div>
-        <p className="quiet">{tune.on ? t('It sings along in the same key, on its own track.') : t('Turn on Stay in tune and choose the key of the song first.')}</p>
-      </div>
+      <BackingVoices track={track} />
       <NoteWriter key={track.id} track={track} />
     </>
+  )
+}
+
+/** Each button shows whether its voice is there: a second click takes it away. */
+function BackingVoices({ track }: { track: Track }) {
+  const { state, attempt, addBackingVoice, removeTrack } = useSession()
+  const [preparing, setPreparing] = useState<number | null>(null)
+  const { tracks, assets } = state.project
+  const recordings = new Set(track.clips.filter((c) => !isPattern(assets[c.assetId])).map((c) => c.assetId))
+  const voiceOf = (steps: number) =>
+    tracks.find((t) => t.id !== track.id && t.tune.on && t.tune.harmony === steps && t.clips.some((c) => recordings.has(c.assetId)))
+  const add = (steps: number, name: string) => attempt(async () => {
+    setPreparing(steps)
+    await addBackingVoice(track.id, steps, `${track.name.slice(0, 180)} ${name.toLowerCase()}`).finally(() => setPreparing(null))
+  })
+  return (
+    <div className="panel harmonies">
+      <h3>{t('Add a backing voice')}</h3>
+      {track.tune.on && track.tune.harmony !== 0 ? <p className="quiet">{t('This track is a backing voice. To add another one, select the voice it sings with.')}</p> : (
+        <>
+          <div className="buttons">
+            {HARMONIES.map(({ name, steps }) => {
+              const voice = voiceOf(steps)
+              return (
+                <button
+                  key={name} className="button small" aria-pressed={voice !== undefined && preparing !== steps}
+                  disabled={!recordings.size || preparing !== null || state.recordingTrackId !== null}
+                  onClick={() => (voice ? removeTrack(voice.id) : add(steps, t(name)))}
+                >
+                  {preparing === steps ? t('Preparing…') : t(name)}
+                </button>
+              )
+            })}
+          </div>
+          <p className="quiet">{recordings.size ? t('It sings along in the key of the song, on its own track. Melo finds the key if you have not chosen one.') : t('Record a voice first.')}</p>
+        </>
+      )}
+    </div>
   )
 }
 
