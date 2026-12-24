@@ -1,4 +1,4 @@
-// Separates the voice of a small synthetic song, in the real app and a real Chrome.
+// Splits a small synthetic song into its parts, in the real app and a real Chrome.
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
@@ -121,7 +121,7 @@ try {
   await selectSong()
 
   await click('Separate voice')
-  await until(() => document.querySelector('.work')?.textContent.includes('Separating'))
+  await until(() => document.querySelector('.work')?.textContent.includes('Splitting'))
   await page.screenshot({ path: `${SHOTS}/separation-progress.png` })
   await click('Cancel')
   await until(() => !document.querySelector('.work'))
@@ -130,7 +130,7 @@ try {
 
   // The artist can keep working meanwhile, even take the song away.
   await click('Separate voice')
-  await until(() => document.querySelector('.work')?.textContent.includes('Separating'))
+  await until(() => document.querySelector('.work')?.textContent.includes('Splitting'))
   while ((await tracks()).includes('Duet')) await page.click('button[aria-label^="Undo"]')
   await until(() => document.body.textContent.includes('The track was deleted before its voice was separated.'))
   while (await page.$('button[aria-label^="Redo"]:enabled')) await page.click('button[aria-label^="Redo"]')
@@ -186,10 +186,21 @@ try {
   check(true, 'one undo step')
 
   await selectSong()
+  await click('Voice, drums, bass')
+  await until(() => document.querySelectorAll('.track-header').length === 6, 240000)
+  const names = (await tracks()).slice(2)
+  check(names.join() === 'Duet (voice),Duet (drums),Duet (bass),Duet (rest)', `four parts: ${names.join(', ')}`)
+  await page.screenshot({ path: `${SHOTS}/separation-band.png` })
+  await page.keyboard.down('Control')
+  await page.keyboard.press('z')
+  await page.keyboard.up('Control')
+  await until(() => document.querySelectorAll('.track-header').length === 2, 5000)
+
+  await selectSong()
   await page.setOfflineMode(true)
   await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
   await click('Séparer la voix')
-  await until(() => document.querySelector('.work')?.textContent.includes('Séparation de la voix'))
+  await until(() => document.querySelector('.work')?.textContent.includes('Séparation de'))
   await page.screenshot({ path: `${SHOTS}/separation-french.png` })
   await until(() => document.querySelectorAll('.track-header').length === 4)
   check(true, 'it works again without a network')
@@ -202,7 +213,7 @@ try {
     await page.waitForSelector('dialog h2')
     await until((f) => document.querySelector(`dialog option[value=${f}]`), 20000, format)
     await page.select('dialog select:has([value=mp3])', format)
-    const announced = await page.$eval('dialog', (d) => d.textContent.includes('IA utilisée : séparation de la voix'.replace(' :', '\u00a0:')))
+    const announced = await page.$eval('dialog', (d) => d.textContent.includes('IA utilisée : séparation du son'.replace(' :', '\u00a0:')))
     if (format === 'wav24') await page.screenshot({ path: `${SHOTS}/export-ai-${announced}.png` })
     await page.click('dialog .button.main')
     await until(() => !document.querySelector('dialog'))

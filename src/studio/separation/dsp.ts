@@ -1,7 +1,7 @@
 /**
- * Everything around the neural network that separates the voice from the instruments. The network
+ * Everything around the neural networks that split a song into its parts. A network
  * looks at the spectrum of a song and answers, for each moment and each frequency, which share
- * belongs to the voice. This file computes that spectrum and turns the answer back into sound.
+ * belongs to the voice, the drums or the bass. This file computes that spectrum and turns the answer back into sound.
  */
 
 /** What the network was trained with: these numbers cannot change. */
@@ -150,11 +150,15 @@ export function analyse(left: Float32Array, right: Float32Array): Spectrum {
   return { frames, magnitude }
 }
 
-/** Keeps the share given by `mask`, laid out like `magnitude`. Changes the spectrum. */
+/** The sound left once only the share given by `mask`, laid out like `magnitude`, is kept. */
 export function synthesise({ frames }: Spectrum, mask: Float32Array): [Float32Array, Float32Array] {
   const left = new Float32Array(MODEL_LENGTH)
   const right = new Float32Array(MODEL_LENGTH)
-  frames.forEach(({ re, im }, f) => {
+  const re = new Float64Array(WINDOW)
+  const im = new Float64Array(WINDOW)
+  frames.forEach((frame, f) => {
+    re.set(frame.re)
+    im.set(frame.im)
     for (let k = 0; k <= HALF; k++) {
       const n = (WINDOW - k) % WINDOW
       const l = k < BINS ? mask[f * BINS + k] / 2 : 0
@@ -180,27 +184,35 @@ export function synthesise({ frames }: Spectrum, mask: Float32Array): [Float32Ar
   return [left, right]
 }
 
+/** The network gives one mask per part that it finds, one after the other. */
+const MASK = 2 * FRAMES * BINS
+
 /**
- * Finds the voice in one block. `channels` holds the samples `from`..`to` of `block()`, and the
- * result those from `start` to `end`.
+ * Finds the parts of one block: the voice, or the voice, drums and bass. `channels` holds the
+ * samples `from`..`to` of `block()`, and each part of the result those from `start` to `end`.
  */
 export async function separateBlock(
   channels: Float32Array[],
   sampleRate: number,
   run: (magnitude: Float32Array<ArrayBuffer>) => Promise<Float32Array>,
-): Promise<Float32Array<ArrayBuffer>[]> {
+): Promise<Float32Array<ArrayBuffer>[][]> {
   const [left, right = left] = channels.map((c) => resample(c, sampleRate, MODEL_RATE, MODEL_LENGTH))
   const spectrum = analyse(left, right)
-  const voice = synthesise(spectrum, await run(spectrum.magnitude))
+  const masks = await run(spectrum.magnitude)
   const { from, start, end } = block(0, sampleRate)
-  return channels.map((c, i) => new Float32Array(resample(voice[i], MODEL_RATE, sampleRate, c.length).subarray(start - from, end - from)))
+  return Array.from({ length: masks.length / MASK }, (_, part) => {
+    const sound = synthesise(spectrum, masks.subarray(part * MASK, (part + 1) * MASK))
+    return channels.map((c, i) => new Float32Array(resample(sound[i], MODEL_RATE, sampleRate, c.length).subarray(start - from, end - from)))
+  })
 }
 
 /** In minutes, for all the sounds of a track together. Beyond, the page could run out of memory on a computer with 8 GB. */
 export const MAX_MINUTES = 15
+/** Four parts take twice the memory of two. */
+export const MAX_BAND_MINUTES = 8
 
-export function refuseTooLong(seconds: number[]) {
-  if (seconds.reduce((sum, s) => sum + s, 0) > MAX_MINUTES * 60) {
-    throw new Error(`Up to ${MAX_MINUTES} minutes of sound can be separated at once. Cut out the part you want, export it, then import that file.`)
+export function refuseTooLong(seconds: number[], minutes = MAX_MINUTES) {
+  if (seconds.reduce((sum, s) => sum + s, 0) > minutes * 60) {
+    throw new Error(`Up to ${minutes} minutes of sound can be separated at once. Cut out the part you want, export it, then import that file.`)
   }
 }

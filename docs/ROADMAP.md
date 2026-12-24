@@ -10,11 +10,10 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Next
 
-1. Drums and bass separated too, not only the voice
-2. More voice characters
-3. A larger library of free music and loops
-4. Guitar and bass amps
-5. Sampler
+1. More voice characters
+2. A larger library of free music and loops
+3. Guitar and bass amps
+4. Sampler
 
 ## Later
 

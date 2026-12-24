@@ -1,12 +1,16 @@
-"""Builds src/studio/separation/voice.onnx from the "2stems" model published by Deezer with Spleeter.
+"""Builds the two networks of src/studio/separation from the models published by Deezer with Spleeter.
 
     curl -LO https://github.com/deezer/spleeter/releases/download/v1.4.0/2stems.tar.gz
-    mkdir 2stems && tar xzf 2stems.tar.gz -C 2stems
+    curl -LO https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz
+    mkdir 2stems 4stems && tar xzf 2stems.tar.gz -C 2stems && tar xzf 4stems.tar.gz -C 4stems
     pip install tensorflow-cpu==2.22.1 onnx==1.24.0
-    python tools/separation-model.py 2stems/model src/studio/separation/voice.onnx
+    python tools/separation-model.py 2stems 2stems/model src/studio/separation/voice.onnx
+    python tools/separation-model.py 4stems 4stems/model src/studio/separation/rhythm.onnx
 
-Two identical networks estimate the voice and the accompaniment; the result is the share of the voice.
-Weights are stored on 8 bits, with one scale per output channel: 20 MB instead of 79.
+One network per instrument estimates its spectrum; the result is the share of each one in the whole.
+2stems: voice and accompaniment, and only the share of the voice is kept (20 MB instead of 79).
+4stems: voice, drums, bass and the rest, and the shares of the first three are kept (38 MB).
+Weights are stored on 8 bits, with one scale per output channel.
 """
 import sys
 
@@ -15,7 +19,8 @@ import onnx
 import tensorflow as tf
 from onnx import TensorProto, helper, numpy_helper
 
-checkpoint = tf.train.load_checkpoint(sys.argv[1])
+four = sys.argv[1] == "4stems"
+checkpoint = tf.train.load_checkpoint(sys.argv[2])
 SHAPE = [1, 2, 512, 1536]  # Batch, channels, frames, frequencies: see dsp.ts.
 nodes, constants = [], []
 
@@ -52,10 +57,18 @@ def convolve(x, index, last=False):
     return add("Conv", [x, kernel(f"{name}_w", "conv2d", index), constant(f"{name}_b", variable("conv2d", index, "bias"))], name, **options)
 
 
+def activate(x, output):
+    """The 4stems networks were trained with ELU; 2stems uses a leaky ramp going down and a plain one going up."""
+    if four:
+        return add("Elu", [x], output, alpha=1.0)
+    return add("LeakyRelu", [x], output, alpha=0.2)
+
+
 def upsample(x, index):
     name = f"up{index}"
     inputs = [x, kernel(f"{name}_w", "conv2d_transpose", index), constant(f"{name}_b", variable("conv2d_transpose", index, "bias"))]
-    return add("Relu", [add("ConvTranspose", inputs, name, kernel_shape=[5, 5], strides=[2, 2], pads=[1, 1, 2, 2])], f"{name}r")
+    x = add("ConvTranspose", inputs, name, kernel_shape=[5, 5], strides=[2, 2], pads=[1, 1, 2, 2])
+    return activate(x, f"{name}r") if four else add("Relu", [x], f"{name}r")
 
 
 def normalise(x, index):
@@ -70,7 +83,7 @@ def power(k):
     for layer in range(6):
         sizes.append(convolve(x, k * 7 + layer))
         if layer < 5:
-            x = add("LeakyRelu", [normalise(sizes[-1], k * 12 + layer)], f"down{k}_{layer}", alpha=0.2)
+            x = activate(normalise(sizes[-1], k * 12 + layer), f"down{k}_{layer}")
     x = sizes[5]
     for layer in range(6):
         x = normalise(upsample(x, k * 6 + layer), k * 12 + 6 + layer)
@@ -81,13 +94,22 @@ def power(k):
     return add("Mul", [estimate, estimate], f"power{k}")
 
 
-voice, band = power(0), power(1)
-total = add("Add", [add("Add", [voice, band], "sum"), constant("tiny", np.float32(1e-10))], "total")
-add("Div", [add("Add", [voice, constant("half", np.float32(5e-11))], "voice"), total], "mask")
+# Spleeter builds one network per instrument, in this order: voice, then accompaniment, or drums, bass and the rest.
+powers = [power(k) for k in range(4 if four else 2)]
+total = powers[0]
+for i, one in enumerate(powers[1:]):
+    total = add("Add", [total, one], f"sum{i}")
+total = add("Add", [total, constant("tiny", np.float32(1e-10))], "total")
+# What silence is shared between equally.
+share = constant("even", np.float32(1e-10 / len(powers)))
+found = 3 if four else 1
+masks = [add("Div", [add("Add", [powers[i], share], f"part{i}"), total], f"mask{i}" if four else "mask") for i in range(found)]
+if four:
+    add("Concat", masks, "mask", axis=0)
 
-info = lambda name: helper.make_tensor_value_info(name, TensorProto.FLOAT, SHAPE)
-graph = helper.make_graph(nodes, "voice", [info("magnitude")], [info("mask")], constants)
+info = lambda name, shape: helper.make_tensor_value_info(name, TensorProto.FLOAT, shape)
+graph = helper.make_graph(nodes, "separation", [info("magnitude", SHAPE)], [info("mask", [found, *SHAPE[1:]] if four else SHAPE)], constants)
 model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8)
-model.doc_string = "Converted from Spleeter 2stems, Copyright (c) 2019-present Deezer SA, MIT License."
+model.doc_string = f"Converted from Spleeter {sys.argv[1]}, Copyright (c) 2019-present Deezer SA, MIT License."
 onnx.checker.check_model(model, full_check=True)
-onnx.save(model, sys.argv[2])
+onnx.save(model, sys.argv[3])
