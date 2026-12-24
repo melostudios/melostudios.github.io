@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as edit from '../src/studio/edit'
-import { newProject, newTrack, parseProject, type Asset } from '../src/studio/model'
+import { newProject, newTrack, parseProject, toStored, type Asset } from '../src/studio/model'
 import { addBlock, block, blockCount, refuseTooLong, resample, separateBlock } from '../src/studio/separation/dsp'
 
 const tone = (hz: number, rate: number, length: number, from = 0) =>
@@ -27,7 +27,7 @@ describe('separating a song', () => {
     for (const rate of [44100, 48000]) {
       const { from, to, start, end } = block(3, rate)
       const channels = [tone(440, rate, to - from, from), tone(7000, rate, to - from, from)]
-      const voice = await separateBlock(channels, rate, async (m) => new Float32Array(m.length).fill(1))
+      const [voice] = await separateBlock(channels, rate, async (m) => new Float32Array(m.length).fill(1))
       expect(voice.map((c) => c.length)).toEqual([end - start, end - start])
       expect(gap(voice[0], tone(440, rate, end - start, start), 0)).toBeLessThan(0.0005)
       expect(gap(voice[1], tone(7000, rate, end - start, start), 0)).toBeLessThan(0.0005)
@@ -37,9 +37,24 @@ describe('separating a song', () => {
   it('treats left and right separately', async () => {
     const { from, to } = block(0, 44100)
     const same = tone(440, 44100, to - from)
-    const [left, right] = await separateBlock([same, same], 44100, async (m) => new Float32Array(m.length).fill(1, 0, m.length / 2))
+    const [[left, right]] = await separateBlock([same, same], 44100, async (m) => new Float32Array(m.length).fill(1, 0, m.length / 2))
     expect(loudest(left)).toBeGreaterThan(0.49)
     expect(loudest(right)).toBeLessThan(1e-6)
+  })
+
+  it('gives one part for each mask of the network, without touching the others', async () => {
+    const { from, to } = block(0, 44100)
+    const same = tone(440, 44100, to - from)
+    // Three masks, as the network of drums and bass gives them: everything, nothing, everything.
+    const parts = await separateBlock([same, same], 44100, async (m) => {
+      const masks = new Float32Array(3 * m.length).fill(1)
+      masks.fill(0, m.length, 2 * m.length)
+      return masks
+    })
+    expect(parts).toHaveLength(3)
+    expect(loudest(parts[0][0])).toBeGreaterThan(0.49)
+    expect(loudest(parts[1][0])).toBeLessThan(1e-6)
+    expect(gap(parts[2][0], parts[0][0], 0)).toBe(0)
   })
 
   it('joins the blocks without a gap or a bump, whatever the length', () => {
@@ -87,8 +102,26 @@ describe('a separated song in the project', () => {
     expect(instruments.tune).toMatchObject({ key: 9, scale: 'minor', cents: 12, on: false })
   })
 
+  it('keeps the curves of the song on every part', () => {
+    const points = [{ time: 0, value: 1 }, { time: 4, value: 0 }]
+    const [, voice, instruments] = edit.addSeparated(edit.setPoints(project, song.id, 'volume', points), song.id, parts).tracks
+    expect([voice.automation, instruments.automation]).toEqual([{ volume: points }, { volume: points }])
+  })
+
+  it('adds four tracks for voice, drums, bass and the rest, and marks the project for newer versions', () => {
+    const four: edit.SeparatedAssets = new Map([['a', { voice: { ...asset('v'), stem: 'voice' }, drums: { ...asset('d'), stem: 'drums' }, bass: { ...asset('bs'), stem: 'bass' }, other: { ...asset('o'), stem: 'other' } }]])
+    const made = edit.addSeparated(project, song.id, four)
+    expect(made.tracks.map((t) => t.name)).toEqual(['Song', 'Song (voice)', 'Song (drums)', 'Song (bass)', 'Song (other)', 'Voice'])
+    expect(made.tracks.slice(1, 5).map((t) => t.icon)).toEqual(['voice', 'drums', 'bass', 'audio'])
+    // Audio added meanwhile goes with the rest.
+    expect(made.tracks.slice(1, 5).map((t) => t.clips.length)).toEqual([1, 1, 1, 2])
+    expect(toStored(made).version).toBe(9)
+    expect(parseProject(JSON.parse(JSON.stringify(toStored(made)))).assets.d.stem).toBe('drums')
+    expect(toStored(next).version).toBeLessThan(9)
+  })
+
   it('remembers which part is which', () => {
-    const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), stem: 'voice' }), { ...asset('x'), stem: 'drums' as 'voice' })))
+    const saved = JSON.parse(JSON.stringify(edit.addAsset(edit.addAsset(project, { ...asset('v'), stem: 'voice' }), { ...asset('x'), stem: 'flute' as 'voice' })))
     const clips = [{ ...project.tracks[0].clips[0], id: 'v1', assetId: 'v', start: 20 }, { ...project.tracks[0].clips[0], id: 'x1', assetId: 'x', start: 30 }]
     saved.tracks[1].clips = clips
     const read = parseProject(saved)

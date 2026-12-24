@@ -18,9 +18,9 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
       <p>{t('Melo Studios generates no music, no voice and no lyrics. One tool uses a neural network, and it only runs if you ask for it.')}</p>
       <section className="ai-part">
         <h3>{t('With AI')}</h3>
-        <p><b>{t('Separate voice')}</b></p>
+        <p><b>{t('Separate voice')}, {t('Voice, drums, bass')}</b></p>
         <ul>
-          <li>{t('It sorts a sound that already exists into voice and instruments. It creates nothing.')}</li>
+          <li>{t('It sorts a sound that already exists into voice and instruments, or voice, drums, bass and the rest. It creates nothing.')}</li>
           <li>{t('It works on your device. Your music is not sent anywhere, and trains no AI.')}</li>
           <li>{t('The network is Spleeter, free software by Deezer. The music it learned from has not been published.')}</li>
         </ul>
@@ -47,7 +47,7 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
 export function AiInExport({ tools, several }: { tools: AiTool[]; several: boolean }) {
   const { setDialog } = useSession()
   if (!tools.length) return null
-  const names: Record<AiTool, string> = { separation: t('voice separation') }
+  const names: Record<AiTool, string> = { separation: t('sound separation') }
   return (
     <section className="conditions" aria-label={t('AI used')}>
       <h3>{t('AI used: {tools}', { tools: tools.map((tool) => names[tool]).join(', ') })}</h3>

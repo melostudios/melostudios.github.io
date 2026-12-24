@@ -8,8 +8,8 @@ import { clipEnd, type Asset, type Project, type Track } from './model'
 const AI_TOOLS = {
   separation: {
     made: (a: Asset) => a.stem !== undefined,
-    model: 'Spleeter 2stems, by Deezer',
-    said: 'A neural network (Spleeter 2stems, by Deezer) separated the voice and the instruments of an existing recording. It generated no music and no voice.',
+    model: 'Spleeter, by Deezer',
+    said: 'A neural network (Spleeter, by Deezer) separated the parts of an existing recording, such as the voice or the drums. It generated no music and no voice.',
   },
 } as const
 export type AiTool = keyof typeof AI_TOOLS
