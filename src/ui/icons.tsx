@@ -19,6 +19,8 @@ const CONTROLS = {
   lyrics: 'M4 6h16M4 11h11M4 16h14M4 21h7',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   close: 'M6 6l12 12M18 6L6 18',
+  effects: 'M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18 3.5v4M16 5.5h4M18.5 16v4M16.5 18h4',
+  pitch: 'M3 17h4v-4h5v-4h4V6h5',
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
   back: 'M14.5 5.5L8 12l6.5 6.5',

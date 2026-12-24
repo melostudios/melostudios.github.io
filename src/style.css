@@ -292,13 +292,17 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .effect select { margin-top: -4px; }
 .tune { flex: none; }
 .tune h3 { justify-content: flex-start; }
+.tune-row { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.tune-row > span { width: 68px; flex: none; font-size: 13px; color: var(--quiet); }
+.tune-row button { min-width: 30px; height: 30px; padding: 0 10px; border-radius: 15px; background: var(--soft); font-size: 13px; font-weight: 500; }
+.tune-row.keys button { padding: 0 6px; }
+.tune-row button:hover { background: var(--soft-hover); }
+.tune-row button[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--panel)); }
 .key-finder { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .key-finder .choice { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .key-finder .choice[aria-pressed='true'] { background: var(--c); color: var(--on-color); }
 .tempo-finder p:empty { display: none; }
 .tempo-finder p { margin-top: 8px; }
-.tune-fields { display: flex; gap: 12px; }
-.tune-fields select { width: 140px; }
 .harmonies { flex: 1 0 300px; }
 .note-writer { flex: none; width: 270px; }
 .output { flex: none; width: 230px; }
@@ -602,3 +606,24 @@ dialog details .credit-form { margin: 12px 0; }
 .collab-narrow { display: none; }
 @media (max-width: 1000px) { .collab-wide { display: none; } .collab-narrow { display: inline-flex; } }
 .more-menu .button[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--panel)); }
+
+/* The two buttons of a voice, with what they are set to */
+.voice-tools .button { gap: 8px; }
+.voice-tools .quiet { font-weight: 400; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Voice styles: families, then a picture and a name for each */
+.effects { flex: 1 0 100%; min-width: 0; gap: 10px; }
+.effects .segments { align-self: flex-start; max-width: 100%; overflow-x: auto; flex: none; }
+.fx-grid { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.fx { flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 124px; height: 100%; padding: 6px; border-radius: 16px; text-align: left; }
+.fx:hover { background: var(--soft); }
+.fx[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--panel)); }
+.fx-art { display: block; width: 100%; flex: 1; min-height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--c) 14%, var(--panel)); fill: var(--c); }
+.fx b { margin-top: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fx .quiet { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fx[aria-pressed='true'] .quiet { color: var(--ink); }
+.fx-mine { position: relative; flex: none; }
+.fx-remove { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); }
+.fx-remove .icon { width: 14px; height: 14px; }
+.fx-save { flex: none; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 8px; width: 170px; padding: 0 10px; border-radius: 16px; background: var(--well); }
+.fx-save input { min-width: 0; height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--panel); }

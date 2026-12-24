@@ -144,4 +144,13 @@ export default {
   'Record a voice first.': 'Enregistre d’abord une voix.',
   'This track is a backing voice. To add another one, select the voice it sings with.':
     'Cette piste est une seconde voix. Pour en ajouter une autre, choisis la voix qu’elle accompagne.',
+  'Effects': 'Effets',
+  'Families': 'Familles',
+  'Character': 'Caractère',
+  'My styles': 'Les miens',
+  'My style {n}': 'Mon style {n}',
+  'Voice styles': 'Styles de voix',
+  'Name of the style': 'Nom du style',
+  'Save this sound': 'Garder ce son',
+  'There is no room for another style. Delete one first.': 'Il n’y a plus de place pour un autre style. Supprimes-en un d’abord.',
 }
