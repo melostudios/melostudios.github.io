@@ -361,13 +361,19 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         })
         select(added)
       })),
-      selectingMore: selectingMore && clipIds.length > 0,
+      selectingMore,
       setSelectingMore,
       toggleLoop: unlessRecording(() => studio.edit((p) => ({ ...p, loop: { ...p.loop, on: !p.loop.on } }))),
       undo: unlessRecording(() => studio.undo()),
       redo: unlessRecording(() => studio.redo()),
     }
   }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, clipboard, selectingMore, setAppearance, notify, goHome, language])
+
+  // Selecting several ends with the selection: the next tap on a clip picks that one alone.
+  const nothingSelected = !session.clipIds.length
+  useEffect(() => {
+    if (nothingSelected) setSelectingMore(false)
+  }, [nothingSelected])
 
   useEffect(() => {
     if (state.recovered) notify(t('A take from an interrupted session was recovered.'))
