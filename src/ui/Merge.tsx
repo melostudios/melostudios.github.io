@@ -47,6 +47,7 @@ export function MergeDialog({ onClose }: { onClose: () => void }) {
     <Dialog title={t('Tracks from a .melo file')} onClose={onClose}>
       <h2>{t('Tracks from a .melo file')}</h2>
       <p>{t('For a song worked on by several people: ask for an export of the whole project. Your tracks are never replaced, and your tempo and key stay.')}</p>
+      <p className="quiet">{t('Received in Messages on iPhone or iPad? Tap the contact at the top, then “i”, find the file under Documents, tap the share button and “Save to Files”. Then pick it here.')}</p>
       {/* No `accept`: Files on an iPad would gray out an extension it does not know. */}
       <label className="button">
         {other ? t('Pick another file') : t('Pick a file')}

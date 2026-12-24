@@ -1,5 +1,7 @@
 /** Working on a song with other people. */
 export default {
+  'Received in Messages on iPhone or iPad? Tap the contact at the top, then “i”, find the file under Documents, tap the share button and “Save to Files”. Then pick it here.':
+    'Reçu par Messages sur iPhone ou iPad ? Touche le contact en haut, puis « i », trouve le fichier dans Documents, touche le bouton de partage et « Enregistrer dans Fichiers ». Choisis-le ensuite ici.',
   'Collaborate': 'Collaborer',
   'Your name': 'Ton nom',
   'Your name goes with the song, and in the files you export.': 'Ton nom accompagne le morceau et les fichiers que tu exportes.',
