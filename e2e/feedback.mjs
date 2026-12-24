@@ -62,10 +62,10 @@ try {
 
   await click('New project')
   await page.waitForSelector('.project-name')
-  await click('Menu')
-  await click('Report a problem', '//*[contains(@class,"menu-panel")]')
+  await click('Beta')
+  await click('Report a problem', '//*[contains(@class,"beta-panel")]')
   await page.waitForSelector('dialog[open] textarea')
-  check((await page.$eval('dialog textarea', (a) => a.value)) === '', 'the studio opens it from its menu, empty once sent')
+  check((await page.$eval('dialog textarea', (a) => a.value)) === '', 'the studio opens it too, empty once sent')
   await page.keyboard.type('Rock and L')
   check((await page.$eval('dialog textarea', (a) => a.value)) === 'Rock and L' && (await page.$('.recording')) === null, 'typing does not play or record')
 } catch (e) {

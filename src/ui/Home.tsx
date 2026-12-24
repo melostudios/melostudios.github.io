@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
+import { AiDialog } from './Ai'
 import { Beta } from './Beta'
 import { Feedback } from './Feedback'
 import { formatDate } from './format'
@@ -22,7 +23,7 @@ const FEW = 4
 export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   studio: Studio
   appearance: Appearance
-  setAppearance: (appearance: Appearance) => void
+  setAppearance: (chosen: Pick<Appearance, 'mode'>) => void
   onOpen: () => void
   notify: (message: string) => void
 }) {
@@ -38,6 +39,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
   const [writing, setWriting] = useState(false)
+  const [ai, setAi] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -112,10 +114,10 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   return (
     <div className="home">
       <header className="home-bar"><div>
-        <div className="brand"><Mark look="minimal" />Melo Studios<Beta /></div>
+        <div className="brand"><Mark />Melo Studios<Beta /></div>
         <nav aria-label={t('Settings')}>
           <LanguageSwitch />
-          <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
+          <ModeSwitch mode={appearance.mode} onChange={(mode) => setAppearance({ mode })} />
         </nav>
       </div></header>
       <input
@@ -196,9 +198,10 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             {note}
           </section>
         )}
-        {ready && <Tour theme={theme} />}
+        {ready && <Tour theme={theme} onAi={() => setAi(true)} />}
       </main>
       {writing && <Feedback onClose={() => setWriting(false)} />}
+      {ai && <AiDialog onClose={() => setAi(false)} />}
       <footer>
         <nav aria-label={t('About')}>
           <a href={REPO}>{t('Source code')}</a><button onClick={() => setWriting(true)}>{t('Report a problem')}</button>
@@ -214,7 +217,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 function Cover({ id, theme }: { id: string; theme: Theme }) {
   let seed = [...id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7)
   const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
-  const color = trackColor({ look: 'minimal', theme }, Math.floor(next() * 6))
+  const color = trackColor({ theme }, Math.floor(next() * 6))
   const slow = 0.12 + next() * 0.2
   const phase = next() * 6
   return (
@@ -228,7 +231,7 @@ function Cover({ id, theme }: { id: string; theme: Theme }) {
 }
 
 /** What the studio does, with real pictures of it (design/home-images.mjs). Only features that are online. */
-function Tour({ theme }: { theme: Theme }) {
+function Tour({ theme, onAi }: { theme: Theme; onAi: () => void }) {
   return (
     <div className="tour">
       <Wave theme={theme} />
@@ -251,6 +254,10 @@ function Tour({ theme }: { theme: Theme }) {
       <section className="promise">
         <h2>{t('No account. No ads. No upload.')}</h2>
         <p className="lead">{t('Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.')}</p>
+        <p className="quiet ai-note">
+          {t('Melo Studios generates no music, no voice and no lyrics. One optional tool uses AI, on your device.')}{' '}
+          <button className="link" onClick={onAi}>{t('What uses AI?')}</button>
+        </p>
       </section>
     </div>
   )

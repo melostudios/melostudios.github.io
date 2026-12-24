@@ -45,7 +45,7 @@ export function App() {
 
   // Before the screen is painted, so that a change of screen never flashes.
   useLayoutEffect(() => {
-    showAppearance(home ? { ...appearance, look: 'minimal' } : appearance, home ? 'home' : 'studio')
+    showAppearance(appearance, home ? 'home' : 'studio')
   }, [home, appearance])
   // The settings file of the folder has the last word: it may have been changed by hand, or on another computer.
   useEffect(() => {
@@ -60,7 +60,7 @@ export function App() {
     return studio.subscribe(read)
   }, [studio])
   useEffect(() => (studio ? shareLanguage(studio) : undefined), [studio])
-  const changeAppearance = useCallback((next: Appearance) => {
+  const changeAppearance = useCallback((next: Pick<Appearance, 'mode'>) => {
     setAppearance(next)
     studio?.saveSettings(appearanceSettings(next))
   }, [studio])
@@ -112,7 +112,7 @@ export function App() {
 interface WorkspaceProps {
   studio: Studio
   appearance: Appearance
-  setAppearance: (appearance: Appearance) => void
+  setAppearance: (chosen: Pick<Appearance, 'mode'>) => void
   notify: (message: string) => void
   goHome: () => void
 }
@@ -469,7 +469,7 @@ function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: b
         <IconButton icon="redo" label={t('Redo')} shortcut="⇧⌘Z" disabled={!state.canRedo || busy} onClick={redo} />
         <IconButton icon="lyrics" label={t('Lyrics')} pressed={lyrics} onClick={() => showLyrics(!lyrics)} />
         <LanguageSwitch className="wide-only" />
-        <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ ...appearance, mode })} />
+        <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ mode })} />
         <Menu />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>{t('Export')}</button>
       </div>
@@ -493,6 +493,7 @@ function TransportBar() {
       <IconButton className="play" icon={playing ? 'pause' : 'play'} label={playing ? t('Pause') : t('Play')} shortcut="Space" onClick={togglePlay} />
       <IconButton className="record" icon="record" label={recordingTrackId ? t('Stop recording') : t('Record')} shortcut="R" pressed={recordingTrackId !== null} onClick={record} />
       <InputMeter />
+      <IconButton className="wide-only" icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
       <button ref={clock} className="clock" title={inBars ? t('Bars and beats. Click for time.') : t('Time. Click for bars and beats.')} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label={t('Loop')} shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label={t('Metronome')} shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />

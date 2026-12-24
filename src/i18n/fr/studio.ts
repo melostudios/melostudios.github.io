@@ -3,7 +3,6 @@ export default {
   'How do you want to start?': 'Par quoi veux-tu commencer ?',
   'Play an instrument': 'Jouer un instrument',
   'You can also drop audio or MIDI files here.': 'Tu peux aussi déposer des fichiers audio ou MIDI ici.',
-  'Import audio or MIDI': 'Importer de l’audio ou du MIDI',
   'Tuned to {key}. You can change the key in Adjust, Tune.': 'Voix accordée en {key}. Tu peux changer la tonalité dans Régler, Justesse.',
   'Choose the key of your song in Adjust, Tune.': 'Choisis la tonalité de ton morceau dans Régler, Justesse.',
   '1 track imported.': '1 piste importée.',
@@ -28,13 +27,6 @@ export default {
   'Tempo': 'Tempo',
   'All commands': 'Toutes les commandes',
   'Day or night': 'Jour ou nuit',
-  'Look': 'Style',
-  'Track icons': 'Icônes des pistes',
-  '{style} icons': 'Icônes : {style}',
-  'Solid': 'Pleines',
-  'Line': 'Au trait',
-  'Blocks': 'Blocs',
-  'Dots': 'Points',
 
   // Empty project
   'Record your voice': 'Enregistrer ta voix',

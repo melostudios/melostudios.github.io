@@ -8,7 +8,7 @@ Tell us what an attacker could do, and the steps to reproduce it. We are volunte
 
 - Projects, recordings and settings stay on your device: in the folder you choose, or in the browser when it cannot open a folder.
 - The studio works on your device: no recording or project is ever sent. Two things leave it, and only when you ask:
-  - **Find** in the lyrics panel sends the song title and the artist you typed to [LRCLIB](https://lrclib.net), a public lyrics database. LRCLIB may show popular searches publicly.
-  - **Report a problem** sends the message you write, your email address if you add one, the version of the studio, the name of your browser and the language to [Formspree](https://formspree.io), in the United States.
+  - **Find** in the lyrics panel sends the words in its field to [LRCLIB](https://lrclib.net), a public lyrics database. LRCLIB may show popular searches publicly.
+  - **Report a problem** sends the message you write, your email address if you add one, the version of the studio, the name of your browser and the language to [Formspree](https://formspree.io), in the United States, which may keep them.
 - A content security policy makes the browser block requests to every other site.
 - The microphone is used only while a project is open, after you allow it.
