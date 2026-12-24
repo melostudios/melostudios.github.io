@@ -39,6 +39,7 @@ studio.edit((p) => edit.useTake(p, trackId, takeId, from, to))
 ```
 
 - **Devices:** `state.inputs` and `state.outputs` list them. `setInputChannel` picks one channel, and `inputLevel(channel)` shows which one is live. `setOutput` works in Chrome and Edge only (`canChooseOutput`).
+- **Delay:** `calibrate()` fills `state.calibration` and keeps the result in the settings with the names of the microphone and of the output. The next visit finds it again (`kept: true`) when both are the same. A browser does not always start with the same delay: expect up to about 15 ms of error until it is measured again. `delayIsUnknown` tells whether to offer the measurement.
 - **Takes:** every pass is kept in `track.takes`. With the loop on, each loop makes a take. `useTake` puts a take, or a part of it, on the track.
 - **Hearing yourself:** `setMonitoring(trackId)` plays the microphone through the effects of the track. The browser adds a delay (`monitoringDelayMs`), so prefer the direct monitoring of the microphone or interface when it has one.
 - **Presets:** `VOICE_PRESETS` in `presets.ts` replace `track.effects`.
@@ -56,7 +57,7 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 ```
 
 - It is prepared in the background, about 3 seconds per minute of singing the first time, then almost at once. `state.tuning` is true meanwhile, and the track plays its previous version. Exports wait for it.
-- **Harmonies:** `edit.addHarmony(p, trackId, 2, 'High voice')` adds a track that sings a third above the lead, in its key. `tune.harmony` counts steps of the scale, up or down.
+- **Harmonies:** set the key first, then `edit.addHarmony(p, trackId, 2, 'High voice')` adds a track that sings a third above the lead, in its key. `tune.harmony` counts steps of the scale, up or down.
 - `await studio.findKey(trackId?)` finds the key of a track, or of the whole song, with its tuning. `edit.setKey(project, found)` applies it to every voice. Below a `confidence` of about 0.5, show the `alternatives` too.
 - It works on one voice at a time, not on chords or a full song.
 - With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
