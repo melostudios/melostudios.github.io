@@ -38,7 +38,7 @@ After the first visit, the studio also opens without a network.
 | **Work on a voice** | Eight styles in one click, then EQ, noise clean-up, softer "s" sounds, compressor, warmth, doubling, chorus, echo and reverb. Tuning in the key of the song, and backing voices. |
 | **Create** | A beat machine, seven instruments, a note editor and MIDI keyboards. Hum a melody and an instrument plays it. Free music to sing over, with what its license allows. |
 | **Separate** | The voice and the instruments of a song, up to 15 minutes. [Uses AI](docs/AI.md), on your device. |
-| **Mix** | Faders, or the **Stage**: slide a track left or right, bring it closer to make it louder. |
+| **Mix** | Faders, or the **Stage**: slide a track left or right, bring it closer to make it louder. One click masters the whole song. |
 | **Import** | WAV, FLAC, MP3, Opus, M4A and MIDI. |
 | **Export** | The mix, a short excerpt, every track or the whole project, in WAV, FLAC, MP3, and in Opus or M4A where the browser can. |
 
