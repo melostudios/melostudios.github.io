@@ -128,7 +128,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-Spleeter 2stems model (MIT), converted to another format
+Spleeter 2stems and 4stems models (MIT), converted to another format
 Source: https://github.com/deezer/spleeter
 ==============================================================================
 MIT License

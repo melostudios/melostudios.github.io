@@ -4,7 +4,7 @@ Melo Studios generates no music, no voice and no lyrics. One tool uses a neural 
 
 | | Neural network | How it works |
 | --- | --- | --- |
-| **Separate the voice and the instruments of a song** | **Yes** | [Spleeter](https://github.com/deezer/spleeter), by Deezer, sorts a sound that already exists |
+| **Split a song into voice and instruments, or voice, drums, bass and the rest** | **Yes** | [Spleeter](https://github.com/deezer/spleeter), by Deezer, sorts a sound that already exists |
 | Voice effects: EQ, compressor, noise clean-up, softer "s" sounds, reverb, echo | No | Calculations, as on a mixing desk |
 | Pitch correction | No | Measures the note you sing and moves it to the right one |
 | Backing voices | No | Your own recording, moved to other notes. No voice is invented |
@@ -23,7 +23,7 @@ Melo Studios generates no music, no voice and no lyrics. One tool uses a neural 
 
 When a separated track can be heard in a mix or an excerpt, the comment of the file says:
 
-> AI use in Melo Studios: A neural network (Spleeter 2stems, by Deezer) separated the voice and the instruments of an existing recording. It generated no music and no voice.
+> AI use in Melo Studios: A neural network (Spleeter, by Deezer) separated the parts of an existing recording, such as the voice or the drums. It generated no music and no voice.
 
 The export window tells you before you export. When you export every track, only the files of the separated tracks say it. Files without separated sound say nothing, which is not a certificate that no AI was used elsewhere.
 

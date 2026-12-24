@@ -18,8 +18,8 @@ import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, M
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleCurve, scheduleTrack } from './schedule'
-import { refuseTooLong } from './separation/dsp'
-import { separate, type Separation } from './separation/separator'
+import { MAX_BAND_MINUTES, MAX_MINUTES, refuseTooLong } from './separation/dsp'
+import { separate, type Separation, type Split } from './separation/separator'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
 import { MIN_LOOP, Transport } from './transport'
 import { Tuner } from './tuner'
@@ -1095,29 +1095,31 @@ export class Studio {
   // --- Voice and instruments -------------------------------------------------------------------
 
   /**
-   * Splits a track into its voice and its instruments, on two new tracks. One undo step. The song
+   * Splits a track into its voice and its instruments, or into voice, drums, bass and the rest, on new tracks. One undo step. The song
    * can be played and edited meanwhile, and the work pauses during a take. Resolves to the new tracks,
    * or to null if it was cancelled.
    */
-  async separateVoice(trackId: string, name: edits.NamePart = edits.namePart): Promise<{ voice: string; instruments: string } | null> {
+  async separateVoice(trackId: string, name: edits.NamePart = edits.namePart, split: Split = 'voice'): Promise<{ voice: string } | null> {
     this.refuseWhileRecording()
     if (this.separating) throw new Error('Another song is being separated. Wait for it to finish.')
     const source = this.project.tracks.find((t) => t.id === trackId)
     if (!source) throw new Error('Unknown track.')
     const refuseIfFull = () => {
-      if (this.project.tracks.length + 2 > MAX_TRACKS) throw new Error(`Two more tracks are needed, and a project can hold ${MAX_TRACKS} at most.`)
+      const more = split === 'band' ? 4 : 2
+      if (this.project.tracks.length + more > MAX_TRACKS) throw new Error(more === 2 ? `Two more tracks are needed, and a project can hold ${MAX_TRACKS} at most.` : `Four more tracks are needed, and a project can hold ${MAX_TRACKS} at most.`)
     }
     refuseIfFull()
     const ids = [...new Set(source.clips.map((c) => c.assetId))].filter((id) => this.buffers.has(id) && !isPattern(this.project.assets[id]))
     if (!ids.length) throw new Error('There is nothing to separate on this track.')
     // Sounds are separated whole, even where a clip only plays a part of them.
-    refuseTooLong(ids.map((id) => this.buffers.get(id)!.duration))
+    refuseTooLong(ids.map((id) => this.buffers.get(id)!.duration), split === 'band' ? MAX_BAND_MINUTES : MAX_MINUTES)
     const control = (this.separating = new AbortController())
     const { signal } = control
     try {
       const done: { id: string; parts: Separation }[] = []
       for (const [i, id] of ids.entries()) {
         const parts = await separate(this.buffers.get(id)!, {
+          split,
           signal,
           turn: () => this.afterTake(signal),
           onProgress: (step, progress) => {
@@ -1138,19 +1140,21 @@ export class Studio {
         for (const { id, parts } of used) {
           const original = this.project.assets[id]
           const keep = async (part: SongPart) => {
-            const { buffer, file } = parts[part]
+            const { buffer, file } = parts[part]!
             // Whatever is known about the song, such as its author, is also true of its parts.
             const asset: Asset = { ...original, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, stem: part }
             await this.projects.saveAudio(this.project, asset, file)
             this.buffers.set(asset.id, buffer)
             return asset
           }
-          assets.set(id, { voice: await keep('voice'), instruments: await keep('instruments') })
+          const made: Partial<Record<SongPart, Asset>> = {}
+          for (const part of Object.keys(parts) as SongPart[]) made[part] = await keep(part)
+          assets.set(id, made)
         }
         this.edit((p) => edits.addSeparated(p, trackId, assets, name))
         if (this.isHeavy()) this.set({ problem: HEAVY })
         const at = this.project.tracks.findIndex((t) => t.id === trackId)
-        return { voice: this.project.tracks[at + 1].id, instruments: this.project.tracks[at + 2].id }
+        return { voice: this.project.tracks[at + 1].id }
       })
     } catch (e) {
       if (signal.aborted) return null

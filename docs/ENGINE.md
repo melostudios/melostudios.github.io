@@ -98,24 +98,25 @@ studio.edit((p) => edit.addMelody(p, trackId, notes, newTrack('Voice notes')))
 - Singers a little under or over the usual tuning still get the notes they meant.
 - The same note held again without any dip, consonant or attack becomes one long note: nothing in the sound tells them apart.
 
-## Separating a voice from a song
+## Splitting a song into its parts
 
 ```ts
-const made = await studio.separateVoice(trackId)   // { voice, instruments }, or null if cancelled
+const made = await studio.separateVoice(trackId)                  // voice and instruments
+const four = await studio.separateVoice(trackId, undefined, 'band')  // voice, drums, bass and the rest
 studio.cancelSeparation()
 ```
 
-It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.stem` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
+It adds a track per part under the song, and mutes the song. `state.separation` gives the progress, and `asset.stem` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
 
-- **Everything happens on the device.** The first use downloads about 21 MB, kept by the browser for later, network or not.
-- **Both parts together are exactly the original**, because the instruments are the song minus the voice.
-- **Time and memory:** a song takes about a ninth of its duration on two processor cores, and up to 400 MB per core used (four at most). No graphics card is needed.
-- **Length:** 15 minutes at most for all the sounds of a track, counted whole. The decoded sound stays in memory: with two cores, the page reached 2.2 GB for a song of 10 minutes and 4.6 GB for 30, and kept 2.2 GB after the longer one.
-- **Quality:** on three complete songs with a known voice, the voice comes out at 5.5 to 10.8 dB (signal to distortion). Good enough to sing over the instruments or to work on an arrangement, not to replace the original recording.
-- **Space:** both parts are stored without loss, about 32 MB per minute of stereo song.
-- **Limits:** some of each part is always heard in the other. The voice stops at 16.5 kHz, and what is above stays with the instruments. Backing vocals count as voice.
+- **Everything happens on the device.** The first use downloads about 21 MB for two parts, or 40 MB for four, kept by the browser for later, network or not.
+- **All parts together are exactly the original**, because the last one is the song minus the others.
+- **Time and memory:** two parts take about a ninth of the duration on two processor cores, and up to 400 MB per core used (four at most). Four parts take about twice as long. No graphics card is needed.
+- **Length:** 15 minutes at most for all the sounds of a track with two parts, 8 minutes with four. The decoded sound stays in memory.
+- **Quality:** on three complete songs with a known voice, the voice comes out at 5.5 to 10.8 dB (signal to distortion). Drums and bass were only checked by ear of the numbers: instrumental pieces leave the voice almost silent. Good enough to play along or to work on an arrangement, not to replace the original recording.
+- **Space:** each part is stored without loss, about 16 MB per minute of stereo song.
+- **Limits:** some of each part is always heard in the others. What is above 16.5 kHz stays with the instruments or the rest. Backing vocals count as voice.
 
-The network is the "2stems" model of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); it was trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original file. Do not replace it without checking the license of the **weights**, not only of the code.
+The networks are the "2stems" and "4stems" models of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); they were trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original files. Do not replace one without checking the license of the **weights**, not only of the code.
 
 ## Tracks from another copy
 
