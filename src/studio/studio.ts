@@ -15,7 +15,7 @@ import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './f
 import { History } from './history'
 import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, contributorsOf, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleCurve, scheduleTrack } from './schedule'
@@ -36,6 +36,8 @@ const SAVE_DELAY_MS = 400
 /** Seconds after which a key held down goes silent. */
 const LONGEST_KEY = 8
 const FOLDER_SETTING = 'folder'
+/** Under which name the settings file keeps the name of the musician. */
+export const ARTIST = 'Artist name'
 const HEAVY = 'This project takes a lot of memory, and this page could close by itself. Close other tabs and programs, or delete the tracks you no longer need.'
 /** Time without renaming before the folder follows. */
 const RENAME_DELAY_MS = 1500
@@ -1305,7 +1307,7 @@ export class Studio {
   }
 
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
-    const file = await encodeAudio(await this.render(), format, { kbps, comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t))) })
+    const file = await encodeAudio(await this.render(), format, { kbps, comment: this.commentFor((t) => isAudible(this.project, t)) })
     return new File([file], `${this.fileName}.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1315,7 +1317,7 @@ export class Studio {
     if (end - start < MIN_LOOP) throw new Error('This excerpt is too short.')
     // Rendered from the start of the song, so that echoes and compressors sound as they do in the mix.
     const excerpt = cutExcerpt(await this.render(this.project, end), start, end)
-    const file = await encodeAudio(excerpt, format, { comment: aiStatement(aiIn(this.project, (t) => isAudible(this.project, t), { start, end })) })
+    const file = await encodeAudio(excerpt, format, { comment: this.commentFor((t) => isAudible(this.project, t), { start, end }) })
     return new File([file], `${this.fileName} - excerpt.${EXPORT_FORMATS[format].extension}`, { type: file.type })
   }
 
@@ -1332,12 +1334,29 @@ export class Studio {
       }
       const buffer = await this.render(alone)
       const path = `${String(i + 1).padStart(2, '0')} ${safeName(track.name)}.${EXPORT_FORMATS[format].extension}`
-      files.push({ path, data: await encodeAudio(buffer, format, { comment: aiStatement(aiIn(this.project, (t) => t === track)) }) })
+      files.push({ path, data: await encodeAudio(buffer, format, { comment: this.commentFor((t) => t === track) }) })
     }
     if (!duration) throw new Error('There is nothing to export yet.')
     const credits = creditsOf(this.project)
-    if (credits.length) files.push({ path: 'CREDITS.txt', data: creditsFile(credits) })
+    const people = contributorsOf(this.project)
+    if (credits.length || people.length) files.push({ path: 'CREDITS.txt', data: creditsFile(credits, people) })
     return new File([await zipFiles(files)], `${this.fileName} - stems.zip`, { type: 'application/zip' })
+  }
+
+  /** What an exported file says about the sound in it: the AI tools behind it, and who made it. */
+  private commentFor(heard: (track: Track) => boolean, range?: { start: number; end: number }): string | undefined {
+    const people = contributorsOf({ tracks: this.project.tracks.filter(heard), history: this.project.history })
+    // Some tags only hold plain letters.
+    const by = people.length ? `By ${people.join(', ').normalize('NFD').replace(/[^\x20-\x7e]/g, '')}.` : ''
+    return [aiStatement(aiIn(this.project, heard, range)), by].filter(Boolean).join(' ') || undefined
+  }
+
+  /** The file to send to somebody who plays on the song: the whole project, with your name on your tracks. */
+  invitation(name: string): Promise<File> {
+    this.refuseWhileRecording()
+    this.saveSettings({ [ARTIST]: name })
+    if (name) this.edit((p) => edits.signTracks(p, name))
+    return this.exportProject()
   }
 
   /** The complete project in a single file, to back up or share. */
@@ -1422,7 +1441,7 @@ export class Studio {
   }
 
   /** Adds tracks of `other` to this song, with their sounds. Nothing is replaced. One undo step. */
-  async importTracks(other: OtherCopy, trackIds: string[], rename: (name: string) => string): Promise<{ added: number; missing: string[] }> {
+  async importTracks(other: OtherCopy, trackIds: string[], rename: (name: string) => string): Promise<{ added: string[]; missing: string[] }> {
     this.refuseWhileRecording()
     return this.inTurn(async () => {
       const { sounds } = addTracksFrom(this.project, other.project, trackIds, rename)
@@ -1439,15 +1458,27 @@ export class Studio {
       }
       // Worked out again: the song may have been changed while the sounds were stored. A recording
       // keeps its identifier, so the files are the right ones.
-      let added = 0
+      let added: string[] = []
       this.edit((p) => {
         const made = addTracksFrom(p, other.project, trackIds, rename)
-        added = made.project.tracks.length - p.tracks.length
+        const before = new Set(p.tracks.map((t) => t.id))
+        added = made.project.tracks.filter((t) => !before.has(t.id)).map((t) => t.id)
         return made.project
       })
       if (this.isHeavy()) this.set({ problem: HEAVY })
       return { added, missing }
     })
+  }
+
+  /** What was brought is kept: it goes in the history of the song. */
+  keepTracks(from: string, trackIds: string[]) {
+    this.edit((p) => edits.addContribution(p, from, trackIds, Date.now()))
+  }
+
+  /** What was brought is not wanted after all. */
+  ignoreTracks(trackIds: string[]) {
+    this.refuseWhileRecording()
+    this.edit((p) => trackIds.reduce(edits.removeTrack, p))
   }
 
   async deleteProject(id: string) {

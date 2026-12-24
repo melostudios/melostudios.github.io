@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t, translateMessage } from '../i18n'
-import type { Difference } from '../studio/merge'
-import type { OtherCopy } from '../studio/studio'
+import { senderOf, type Difference } from '../studio/merge'
+import { ARTIST, type OtherCopy } from '../studio/studio'
 import { Dialog } from './dialogs'
 import { useSession } from './session'
 
@@ -16,7 +16,7 @@ const WHAT: Record<Difference, () => string> = {
 
 /** Picks a `.melo` file sent by somebody else, and the tracks of it to add to this song. */
 export function MergeDialog({ onClose }: { onClose: () => void }) {
-  const { studio, attempt, notify } = useSession()
+  const { studio, state, attempt, notify, received, review } = useSession()
   const [other, setOther] = useState<OtherCopy>()
   const [wanted, setWanted] = useState<string[]>([])
   const [working, setWorking] = useState(false)
@@ -29,9 +29,17 @@ export function MergeDialog({ onClose }: { onClose: () => void }) {
     setOther(found)
     setWanted(found.tracks.map((k) => k.trackId))
   })
+  // A file dropped on the studio is read at once.
+  const dropped = useRef(false)
+  useEffect(() => {
+    if (!received || dropped.current) return
+    dropped.current = true
+    read(received)
+  })
   const add = () => work(async () => {
-    const { added, missing } = await studio.importTracks(other!, wanted, (name) => t('{name} (theirs)', { name }))
-    notify(added === 1 ? t('1 track added. Nothing was replaced.') : t('{n} tracks added. Nothing was replaced.', { n: added }))
+    const from = senderOf(other!.project, wanted, state.settings[ARTIST] ?? '') ?? t('someone else')
+    const { added, missing } = await studio.importTracks(other!, wanted, (name) => `${name} (${from})`)
+    review(from, added)
     if (missing.length) notify(t('Missing in the file: {name}', { name: translateMessage(missing[0]) }))
     onClose()
   })
@@ -55,7 +63,7 @@ export function MergeDialog({ onClose }: { onClose: () => void }) {
                 />
                 <span>
                   <b>{k.name}</b>
-                  <span className="quiet">{k.kind === 'new' ? t('New') : t('Changed: {what}', { what: k.differences.map((d) => WHAT[d]()).join(', ') })}</span>
+                  <span className="quiet">{[other.project.tracks.find((track) => track.id === k.trackId)?.author, k.kind === 'new' ? t('New') : t('Changed: {what}', { what: k.differences.map((d) => WHAT[d]()).join(', ') })].filter(Boolean).join(' · ')}</span>
                 </span>
               </label>
             </li>

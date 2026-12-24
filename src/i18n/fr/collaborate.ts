@@ -1,0 +1,17 @@
+/** Working on a song with other people. */
+export default {
+  'Collaborate': 'Collaborer',
+  'Your name': 'Ton nom',
+  'Artist name': 'Nom d’artiste',
+  'Send the song. The other person opens it in Melo Studios, adds their part and sends it back.':
+    'Envoie le morceau. L’autre personne l’ouvre dans Melo Studios, ajoute sa partie et te le renvoie.',
+  'Invite': 'Inviter',
+  'Send the file': 'Envoyer le fichier',
+  'Receive a file': 'Recevoir un fichier',
+  'someone else': 'quelqu’un',
+  '1 new track from {name}. Listen, then keep it or not.': '1 nouveauté de {name}. Écoute, puis garde ou ignore.',
+  '{n} new tracks from {name}. Listen, then keep them or not.': '{n} nouveautés de {name}. Écoute, puis garde ou ignore.',
+  'Keep': 'Garder',
+  'Ignore': 'Ignorer',
+  'with {names}': 'avec {names}',
+}

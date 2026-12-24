@@ -106,3 +106,10 @@ export function addTracksFrom(mine: Project, theirs: Project, trackIds: string[]
   }
   return { project, sounds }
 }
+
+/** Who sent the tracks: the name found most often on them, apart from yours. */
+export function senderOf(theirs: Project, trackIds: string[], mine: string): string | undefined {
+  const count = new Map<string, number>()
+  for (const t of theirs.tracks) if (trackIds.includes(t.id) && t.author && t.author !== mine) count.set(t.author, (count.get(t.author) ?? 0) + 1)
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0]
+}

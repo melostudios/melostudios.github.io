@@ -555,3 +555,8 @@ dialog details .credit-form { margin: 12px 0; }
 .merge-list { display: grid; gap: 4px; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .merge-list label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .merge-list span { display: grid; }
+
+.track-header .author { grid-column: 1 / -1; overflow: hidden; margin: -6px 0 0 34px; font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.history { display: grid; gap: 8px; max-height: 30vh; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.history li { display: grid; }
+.review span { flex: 1; }

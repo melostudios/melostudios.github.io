@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage } from '../i18n'
-import type { Studio } from '../studio/studio'
+import { ARTIST, type Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { AiDialog } from './Ai'
 import { appleTouch, installed } from './device'
@@ -21,6 +21,14 @@ const REPO = 'https://github.com/melostudios/melostudios.github.io'
 const FEW = 4
 
 /** First screen: pick up a project, or discover the studio and create one. */
+/** "with Sam, Léa": everybody named by a project, apart from you. */
+function useWithOthers(mine: string) {
+  return (people: string[] = []) => {
+    const others = people.filter((name) => name !== mine)
+    return others.length ? t('with {names}', { names: others.join(', ') }) : ''
+  }
+}
+
 export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   studio: Studio
   appearance: Appearance
@@ -35,7 +43,8 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
   const [removing, setRemoving] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
 
-  const { folder, folderNeedsPermission, problem } = useSyncExternalStore(studio.subscribe, () => studio.state)
+  const { folder, folderNeedsPermission, problem, settings } = useSyncExternalStore(studio.subscribe, () => studio.state)
+  const withOthers = useWithOthers(settings[ARTIST] ?? '')
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
@@ -164,7 +173,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
                     <li key={p.id}>
                       <button className="project" disabled={busy} onClick={() => open(p.id)}>
                         <Cover id={p.id} theme={theme} />
-                        <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
+                        <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : [formatDate(p.modified), withOthers(p.people)].filter(Boolean).join(' · ')}</span>
                       </button>
                       {removing === p.id ? (
                         <div className="removal" role="group" aria-label={t('Delete {name}', { name: p.name })}>

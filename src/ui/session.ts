@@ -8,7 +8,7 @@ import type { Appearance } from './look'
 import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'ai' | 'add' | 'latency' | 'tempo' | 'track' | 'library' | 'keyspeed' | 'merge'
+export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'ai' | 'add' | 'latency' | 'tempo' | 'track' | 'library' | 'collaborate' | 'keyspeed' | 'merge'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -75,6 +75,12 @@ export interface Session {
   setSelectingMore: (on: boolean) => void
   toggleLoop: () => void
   undo: () => void
+  /** Reads a `.melo` file somebody sent back. */
+  receive: (file?: File) => void
+  /** The file that was just dropped, for the window that reads it. */
+  received: File | undefined
+  /** Tracks just brought in, waiting to be kept or ignored. */
+  review: (from: string, trackIds: string[]) => void
   redo: () => void
   goHome: () => void
 }

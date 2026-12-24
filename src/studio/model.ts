@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 10
+export const FORMAT_VERSION = 11
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -131,9 +131,32 @@ export interface Track {
   takes: Take[]
   /** Curves drawn over the song. Undefined when there are none. */
   automation?: Partial<Record<Ride, Point[]>>
+  /** Who made it, when several people work on the song. Declared by them, so it proves nothing. */
+  author?: string
+}
+
+/** Something somebody else brought to the song. */
+export interface Contribution {
+  name: string
+  /** When it was kept, in milliseconds since 1970. */
+  at: number
+  /** The names of the tracks it brought. */
+  tracks: string[]
+}
+export const MAX_NAME = 60
+const MAX_HISTORY = 100
+
+/** Everybody named by a project or a file, without reading it fully: for the list of projects. */
+export function contributorsOf(raw: unknown): string[] {
+  const p = (raw ?? {}) as { tracks?: unknown; history?: unknown }
+  const named = (list: unknown, key: 'author' | 'name') =>
+    (Array.isArray(list) ? list : []).map((item) => (item as Record<string, unknown> | null)?.[key]).filter((n): n is string => typeof n === 'string' && n.length > 0)
+  return [...new Set([...named(p.tracks, 'author'), ...named(p.history, 'name')].map((n) => n.slice(0, MAX_NAME)))]
 }
 
 export interface Project {
+  /** What others brought, the latest last. */
+  history?: Contribution[]
   version: number
   id: string
   name: string
@@ -187,11 +210,11 @@ export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOrigina
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9) or a change of key (10) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10) or names of authors (11) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -277,6 +300,13 @@ function parseShift(raw: unknown): Shift {
   return { from: identifier(s.from), semitones: number(s.semitones, -12, 12, 0), speed: number(s.speed, 0.5, 1.5, 1) }
 }
 
+function parseHistory(raw: unknown): Contribution[] {
+  return list(raw).slice(-MAX_HISTORY).map((item) => {
+    const c = object(item, 'history')
+    return { name: text(c.name, '?').slice(0, MAX_NAME), at: number(c.at, 0, 1e14, 0), tracks: list(c.tracks).slice(0, MAX_TRACKS).map((n) => text(n, 'Track').slice(0, 200)) }
+  })
+}
+
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
   if (!READABLE.includes(p.version as number)) {
@@ -327,6 +357,7 @@ export function parseProject(data: unknown): Project {
     tempo: number(p.tempo, 20, 300, 120),
     beatsPerBar: Math.round(number(p.beatsPerBar, 1, 16, 4)),
     masterGain: number(p.masterGain, 0, 4, 1),
+    ...(p.history !== undefined && { history: parseHistory(p.history) }),
     ...(mastering && { mastering: { gain: number(mastering.gain, 0, 1000, 1), loudness: number(mastering.loudness, -70, 0, TARGET_LUFS) } }),
     loop: { on: loop.on === true, start: loopStart, end: number(loop.end, loopStart, MAX_DURATION, loopStart + 8) },
     assets: { ...assets },
@@ -359,6 +390,7 @@ export function parseProject(data: unknown): Project {
         effects: parseEffects(t.effects),
         tune: parseTune(t.tune),
         ...parseAutomation(t.automation),
+        ...(typeof t.author === 'string' && t.author.trim() && { author: t.author.trim().slice(0, MAX_NAME) }),
         takes: list(t.takes).map((rawTake): Take => {
           const k = object(rawTake, 'take')
           return { id: unique(k.id), name: text(k.name, 'Take'), ...placement(k, assets) }

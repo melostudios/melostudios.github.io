@@ -1,4 +1,4 @@
-import { toStored, type Asset, type Project } from './model'
+import { contributorsOf, toStored, type Asset, type Project } from './model'
 
 /** Everything stays on the device, in the browser's own database. */
 const NAME = 'melo-studios'
@@ -11,6 +11,8 @@ export interface ProjectSummary {
   modified: number
   /** Its file cannot be read. Opening it brings back the previous version, if there is one. */
   damaged?: boolean
+  /** Everybody named by its tracks and its history. */
+  people?: string[]
 }
 
 /** A folder that stays after its project has been deleted, and one of the files it holds. */
@@ -138,7 +140,7 @@ export class Storage implements ProjectStore {
 
   async listProjects(): Promise<ProjectSummary[]> {
     const all = await this.run(['projects'], 'readonly', (tx) => wait<StoredProject[]>(tx.objectStore('projects').getAll()))
-    return all.map(({ id, name, modified }) => ({ id, name, modified })).sort((a, b) => b.modified - a.modified)
+    return all.map(({ id, name, modified, project }) => ({ id, name, modified, people: contributorsOf(project) })).sort((a, b) => b.modified - a.modified)
   }
 
   saveProject(project: Project): Promise<void> {
