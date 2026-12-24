@@ -10,11 +10,12 @@ First public version.
 
 - Sing over a song with a count-in, and hear yourself with effects and tuning.
 - Keep every take, even after a crash, and use the best parts.
+- Check your microphone level at a glance, with advice, and set the voice volume next to it.
 - Measure the delay of your equipment once: it is remembered.
 
 ### Voice
 
-- Twenty-four voice styles in one click, in four families, and a full set of effects. A voice sounds polished from its first take; Natural gives the plain sound.
+- Twenty-four voice styles in one click, in four families, and a full set of effects. A voice sounds polished from its first take, and a quiet one is turned up; Natural gives the plain sound.
 - One big dial for tuning, and one-tap modes in four families, from barely heard to stacked voices.
 - Describe the sound you want in a few words, and keep your own styles.
 

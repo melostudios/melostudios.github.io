@@ -9,7 +9,7 @@ export const shortcut = (keys: string, apple = APPLE) =>
   apple ? keys : keys.replace('⇧⌘', t('Ctrl+Shift+')).replace('⌘', 'Ctrl+').replace('⌫', t('Delete|key'))
 
 export const MIN_DB = -48
-export const MAX_DB = 6
+export const MAX_DB = 12
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 
@@ -20,6 +20,13 @@ export const dbToGain = (db: number) => (db <= MIN_DB ? 0 : 10 ** (db / 20))
 /** Fader travel, 0 to 1: most of it is spent on the levels used while mixing. */
 export const dbToTravel = (db: number) => ((clamp(db, MIN_DB, MAX_DB) - MIN_DB) / (MAX_DB - MIN_DB)) ** 1.6
 export const travelToDb = (x: number) => clamp(x, 0, 1) ** (1 / 1.6) * (MAX_DB - MIN_DB) + MIN_DB
+
+/** What to do about the microphone, from the highest peak of the last few seconds, in dB. */
+export function inputAdvice(peak: number): 'silent' | 'quiet' | 'good' | 'loud' {
+  if (peak < -45) return 'silent'
+  if (peak < -24) return 'quiet'
+  return peak > -3 ? 'loud' : 'good'
+}
 
 export const formatLufs = (loudness: number) => loudness.toFixed(1).replace('-', '−')
 

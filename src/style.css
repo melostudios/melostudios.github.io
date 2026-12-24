@@ -380,6 +380,7 @@ dialog::backdrop { background: #0007; }
 .audio-menu .error { padding: 6px 10px 8px; font-size: 13px; }
 .audio-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 10px; }
 .audio-line b { font-weight: 500; }
+.audio-line .fader { flex: 1; max-width: 170px; }
 .audio-menu .item > .quiet + .icon { margin-left: -6px; }
 [data-theme='light'] dialog::backdrop { background: #0000003d; }
 .dialog-body { max-height: 94vh; overflow: auto; padding: 28px; display: grid; gap: 16px; }
