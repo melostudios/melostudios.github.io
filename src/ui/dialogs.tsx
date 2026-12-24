@@ -11,6 +11,7 @@ import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { PublishingConditions, TrackCredits } from './Library'
 import { TRACK_COLORS, trackColor, withColor } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
+import { appleTouch } from './device'
 import { explain, saveFile, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -35,6 +36,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [available, setAvailable] = useState<ExportFormat[]>(['wav24', 'wav16', 'wav32'])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  // On iPad and iPhone, the finished file is handed over with a second touch, which opens "Save to Files".
+  const [ready, setReady] = useState<File | null>(null)
   const { loop } = state.project
   // An excerpt starts where the loop does or, without a loop, where the song is stopped.
   const [playhead] = useState(() => (studio.position < projectDuration(state.project) ? studio.position : 0))
@@ -59,6 +62,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       const file = await (content === 'mix' ? studio.exportMix(format) : content === 'excerpt' ? studio.exportExcerpt(format, { start: from, end: to }) : content === 'stems' ? studio.exportStems(format) : studio.exportProject())
       // A copy of the project is meant to go elsewhere. The rest belongs next to the song, when there is a folder.
       const path = content === 'project' ? null : await studio.saveExport(file).catch(() => null)
+      if (!path && appleTouch() && navigator.canShare?.({ files: [file] })) {
+        setReady(file)
+        setWorking(false)
+        return
+      }
       if (!path) saveFile(file)
       notify(path ? t('Saved in {folder}', { folder: path }) : t('Exported {name}', { name: file.name }))
       onClose()
@@ -66,6 +74,29 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       setError(explain(e))
       setWorking(false)
     }
+  }
+
+  async function share(file: File) {
+    try {
+      await navigator.share({ files: [file] })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return // Closed without choosing: the file is still here.
+      saveFile(file)
+    }
+    onClose()
+  }
+
+  if (ready) {
+    return (
+      <Dialog title={t('Export')} onClose={onClose}>
+        <h2>{t('Your file is ready')}</h2>
+        <p className="quiet">{ready.name}</p>
+        <div className="dialog-actions">
+          <button className="button" onClick={onClose}>{t('Cancel')}</button>
+          <button className="button main" onClick={() => share(ready)}>{t('Save or share')}</button>
+        </div>
+      </Dialog>
+    )
   }
 
   return (

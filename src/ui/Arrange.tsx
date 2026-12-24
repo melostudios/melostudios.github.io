@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type CSSP
 import { t, translateMessage } from '../i18n'
 import * as edit from '../studio/edit'
 import { clipEnd, projectDuration, snapTime, type Clip, type Take, type Track } from '../studio/model'
-import { arrowSteps, drag, Fader, MuteSoloArm } from './controls'
+import { arrowSteps, drag, Fader, MuteSoloArm, tap } from './controls'
 import { clamp } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
@@ -66,6 +66,8 @@ export function Arrange() {
   zoomRef.current = zoomAround
   const zoomValue = useRef(zoom)
   zoomValue.current = zoom
+  const fitRef = useRef(fit)
+  fitRef.current = fit
   useEffect(() => {
     // Pinching on a trackpad arrives as a wheel event with the Control key.
     const el = scroller.current!
@@ -76,7 +78,25 @@ export function Arrange() {
       zoomRef.current(zoomValue.current - e.deltaY * 0.25, Math.max(0, x))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
+    // Two fingers zoom the timeline, around the point between them.
+    let pinch: { span: number; zoom: number } | null = null
+    const span = ({ touches: [a, b] }: TouchEvent) => Math.max(1, Math.abs(a.clientX - b.clientX))
+    const onTouch = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return void (pinch = null)
+      e.preventDefault()
+      if (!pinch || e.type === 'touchstart') return void (pinch = { span: span(e), zoom: zoomValue.current })
+      const middle = (e.touches[0].clientX + e.touches[1].clientX) / 2
+      const x = middle - el.getBoundingClientRect().left - lane.header
+      // The slider is logarithmic: doubling the distance between the fingers doubles the scale.
+      const next = pinch.zoom + (100 * Math.log(span(e) / pinch.span)) / Math.log(Math.max(2, MAX_SCALE / fitRef.current))
+      zoomRef.current(next, Math.max(0, x))
+    }
+    const kinds = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
+    for (const kind of kinds) el.addEventListener(kind, onTouch, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      for (const kind of kinds) el.removeEventListener(kind, onTouch)
+    }
   }, [lane.header])
 
   useFrame(() => {
@@ -164,8 +184,14 @@ export function Arrange() {
               className="lane" style={grid}
               onPointerDown={(e) => {
                 if (e.button || e.target !== e.currentTarget) return
-                select(track.id)
-                studio.seek(snap(timeAt(e.clientX, e.currentTarget), e.altKey))
+                const at = snap(timeAt(e.clientX, e.currentTarget), e.altKey)
+                const go = () => {
+                  select(track.id)
+                  studio.seek(at)
+                }
+                // A finger may be scrolling: only a tap moves the playhead.
+                if (e.pointerType === 'touch') tap(e, go)
+                else go()
               }}
             >
               {track.clips.map((clip) => (
@@ -288,6 +314,8 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
     if (e.button) return
     e.stopPropagation()
     const edge = (e.target as HTMLElement).dataset.edge
+    // A finger on a clip that is not selected scrolls the timeline. A tap selects it, then it can be dragged.
+    if (e.pointerType === 'touch' && !selected) return tap(e, () => select(trackId, [clip.id]))
     const adding = e.shiftKey
     const ids = adding ? [...new Set([...clipIds, clip.id])] : selected ? clipIds : [clip.id]
     select(trackId, ids)

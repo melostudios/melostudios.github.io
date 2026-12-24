@@ -259,6 +259,8 @@ export class Studio {
     document.addEventListener('visibilitychange', this.onHide)
     addEventListener('beforeunload', this.onUnload)
     navigator.mediaDevices?.addEventListener('devicechange', this.listDevices)
+    // On a touch screen, sound only starts from a touch, and stops again after a call or another app.
+    if (navigator.maxTouchPoints > 0) addEventListener('pointerup', this.onTouch, true)
     void this.listDevices().then(() => this.restoreDevices())
   }
 
@@ -291,11 +293,16 @@ export class Studio {
     clearTimeout(this.settingsTimer)
     await this.writeSettings()
     navigator.mediaDevices?.removeEventListener('devicechange', this.listDevices)
+    removeEventListener('pointerup', this.onTouch, true)
     this.mic?.close()
     this.tuner.reset()
     this.releaseLock()
     await this.ctx.close()
     this.storage.close()
+  }
+
+  private onTouch = () => {
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {})
   }
 
   /** Starts the audio clock. The browser gives no answer when there is no usable output. */
@@ -1207,7 +1214,8 @@ export class Studio {
     const { project } = this
     const { file, missing } = await packProject(project, (id) => this.loadAudio(project.id, id))
     if (missing.length) this.set({ problem: `This backup lacks audio that could not be read: ${missing.join(', ')}.` })
-    return new File([file], `${this.fileName}.${PROJECT_EXTENSION}`, { type: 'application/zip' })
+    // Not declared as a zip: Safari would add ".zip" to its name.
+    return new File([file], `${this.fileName}.${PROJECT_EXTENSION}`, { type: 'application/octet-stream' })
   }
 
   private get fileName() {
