@@ -90,6 +90,17 @@ try {
   await page.screenshot({ path: `${SHOTS}/lyrics-sounds.png` })
   await click('Sing')
   check((await sounds())[1] === 'ga-chi go-ro-yo', 'a pronunciation can be corrected')
+  await click('Sounds')
+  const flip = () => page.click('.lyrics [role=switch]')
+  await flip()
+  await page.waitForFunction(() => !document.querySelector('.sound-list'))
+  await click('Sing')
+  const hidden = (await sounds()).length
+  await click('Sounds')
+  await flip()
+  await page.waitForSelector('.sound-list input')
+  await click('Sing')
+  check(hidden === 0 && (await sounds()).length === 3, 'the pronunciation can be hidden, and comes back')
 
   await click('Back to start')
   await click('Record')
@@ -143,6 +154,14 @@ try {
   await click('Paroles')
   await page.waitForFunction(() => document.querySelector('.finder input')?.value === 'Nobody Test tide', { timeout: 10000 })
   check(asked.length === before, 'the search is filled in with what the file says, and waits for a click')
+  await page.type('.lyrics textarea', 'Je marche dans la nuit\net tu es avec moi')
+  await click('Terminé')
+  await click('Sons')
+  check(await page.$eval('.lyrics [role=switch]', (s) => s.disabled && s.ariaChecked === 'false'), 'a French reader needs no help with a French song, and is told why')
+  await page.screenshot({ path: `${SHOTS}/lyrics-own.png` })
+  await click('Switch to English')
+  await page.waitForFunction(() => document.querySelector('.sound-list input')?.value, { timeout: 10000 })
+  check(await page.$eval('.lyrics [role=switch]', (s) => !s.disabled && s.ariaChecked === 'true'), 'one click shows it to an English reader')
 } catch (e) {
   check(false, e.message.split('\n')[0])
 } finally {

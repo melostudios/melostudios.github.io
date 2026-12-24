@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { mark, t, translateMessage, useLanguage } from '../i18n'
+import { LANGUAGES as READING, mark, setLanguage, t, translateMessage, useLanguage } from '../i18n'
 import { findLyrics, songWords, type FoundLyrics } from '../lyrics/find'
-import { isJapanese } from '../lyrics/japanese'
+import { isJapanese, KANA } from '../lyrics/japanese'
+import { HANGUL } from '../lyrics/korean'
 import {
-  LANGUAGES, lineAt, setSound, setTime, shiftTimes, withText, writeText, type Language, type LyricLine, type Lyrics, type Reader,
+  guessLanguage, LANGUAGES, lineAt, setSound, setTime, shiftTimes, withText, writeText, type Language, type LyricLine, type Lyrics, type Reader,
 } from '../lyrics/lyrics'
 import { pronounce } from '../lyrics/pronounce'
 import { readCredit } from '../studio/codecs'
@@ -206,9 +207,10 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
     setMessage('')
     setFound(null)
     try {
-      const all = await findLyrics(text, projectDuration(state.project))
-      setFound(all)
-      if (!all.length) setMessage(mark('No lyrics found. Check the spelling, or paste them below.'))
+      const { songs, close } = await findLyrics(text, projectDuration(state.project))
+      setFound(songs)
+      if (!songs.length) setMessage(mark('No lyrics found. Check the spelling, or paste them below.'))
+      else if (close) setMessage(mark('No song has all these words. Is it one of these? Check the artist.'))
     } catch (e) {
       setMessage((e as Error).message)
     }
@@ -252,16 +254,30 @@ function Sounds({ lyrics, save, reader, soundOf, shown, show }: EditorProps & { 
   const correct = (text: string, sound: string) => save((l) => ({ ...l, lines: setSound(l.lines, text, reader, sound) }))
   // A chorus is corrected once.
   const different = lines.filter((line, i) => line.text && lines.findIndex((l) => l.text === line.text) === i)
+  const texts = lines.map((l) => l.text)
+  const spoken = language === 'auto' ? guessLanguage(texts) : language
+  const other: Reader = reader === 'fr' ? 'en' : 'fr'
+  /** Why there is nothing to show. */
+  const silent = texts.some((text) => HANGUL.test(text) || KANA.test(text)) ? undefined
+    : spoken === reader ? 'own' : !spoken || spoken === 'other' ? 'unknown' : undefined
+  const empty = silent && !lines.some((l) => l.sounds?.[reader])
   return (
     <div className="lyric-editor">
-      <div className="option"><b>{t('Show how to pronounce')}</b><Switch label={t('Show how to pronounce')} on={shown} onChange={show} /></div>
+      <div className="option"><b>{t('Show how to pronounce')}</b><Switch label={t('Show how to pronounce')} on={shown && !(empty && silent === 'own')} disabled={empty && silent === 'own'} onChange={show} /></div>
+      {empty && silent === 'own' && (
+        <p>
+          {t('This song is in your language, so there is nothing to add. The sounds are written for people who read the other language of the studio.')}{' '}
+          <button type="button" className="link" lang={other} onClick={() => setLanguage(other)}>{READING[other].invite}</button>
+        </p>
+      )}
+      {empty && silent === 'unknown' && <p>{t('The language was not recognized. Choose it here, or write the sounds yourself.')}</p>}
       <Field label={t('Language of the song')}>
         <select value={language} onChange={(e) => save((l) => ({ ...l, language: e.target.value as Language }))}>
           {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         </select>
       </Field>
-      <p className="quiet">{t('Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable. Korean and Japanese are always recognized.')}</p>
-      <div className="sound-list">
+      {shown && <p className="quiet">{t('Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable.')}</p>}
+      {shown && <div className="sound-list">
         {different.map((line) => (
           <label key={line.text}>
             <span dir="auto" lang={languageOf(lines)}>{line.text}</span>
@@ -275,7 +291,7 @@ function Sounds({ lyrics, save, reader, soundOf, shown, show }: EditorProps & { 
             </span>
           </label>
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
