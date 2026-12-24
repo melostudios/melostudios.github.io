@@ -218,6 +218,53 @@ export function duplicateClips(p: Project, clipIds: string[]): Project {
   )
 }
 
+/** A clip that was copied: on which track it was, and when it starts counted from the first one copied. */
+export interface Copied {
+  trackId: string
+  after: number
+  clip: Clip
+}
+
+export function copyClips(p: Project, clipIds: string[]): Copied[] {
+  const found = clipIds.map((id) => findClip(p, id))
+  if (!found.length) return []
+  const first = Math.min(...found.map((f) => f.clip.start))
+  return found.map(({ track, clip }) => ({ trackId: track.id, after: clip.start - first, clip }))
+}
+
+/**
+ * Puts copied clips back, the first one starting at `at`. From a single track, they go to
+ * `trackId`; from several, each one goes back to its own track, or to `trackId` if that one is gone.
+ * Returns the new project and the pasted clips.
+ */
+export function pasteClips(p: Project, copied: Copied[], at: number, trackId: string): { project: Project; clipIds: string[] } {
+  const single = new Set(copied.map((c) => c.trackId)).size === 1
+  const clipIds: string[] = []
+  let next = p
+  for (const c of copied) {
+    if (!next.assets[c.clip.assetId]) continue // The sound was never added here.
+    const target = single || !next.tracks.some((t) => t.id === c.trackId) ? trackId : c.trackId
+    const id = newId()
+    next = addClip(next, target, { ...c.clip, id, start: Math.max(0, at) + c.after })
+    clipIds.push(id)
+  }
+  return { project: next, clipIds }
+}
+
+/** A second track with the same sounds, settings and curves, under the first one. */
+export function duplicateTrack(p: Project, trackId: string, name: string): { project: Project; trackId: string } {
+  const track = p.tracks.find((t) => t.id === trackId)
+  if (!track) throw new Error('Unknown track.')
+  const copy: Track = {
+    ...track,
+    id: newId(),
+    name,
+    clips: track.clips.map((c) => ({ ...c, id: newId() })),
+    takes: track.takes.map((k) => ({ ...k, id: newId() })),
+  }
+  return { project: reorderTrack(addTrack(p, copy), copy.id, p.tracks.indexOf(track) + 1), trackId: copy.id }
+}
+
 export function updateClip(p: Project, clipId: string, change: Partial<Pick<Clip, 'gain' | 'fadeIn' | 'fadeOut'>>): Project {
   const { track, clip } = findClip(p, clipId)
   const next = { ...clip, ...change }

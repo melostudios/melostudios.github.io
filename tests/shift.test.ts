@@ -30,6 +30,12 @@ describe('a song whose key or speed was changed', () => {
     expect(await audio.get('song')!.text()).toBe('song')
   })
 
+  it('still opens when the original is not there', () => {
+    const lost = { ...changed, assets: { slow: changed.assets.slow } }
+    expect([...usedAssets(lost)]).toEqual(['slow'])
+    expect([...recordedAssets(lost)]).toEqual(['slow'])
+  })
+
   it('goes back to the original', () => {
     const back = edit.shiftSongs(changed, new Map([['slow', changed.assets.song]]))
     expect(back.tracks[0].clips[0]).toMatchObject({ assetId: 'song', duration: 8 })

@@ -174,9 +174,10 @@ export const playedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.fla
  */
 export function withOriginals(ids: Set<string>, assets: unknown): Set<string> {
   const all = (typeof assets === 'object' && assets !== null ? assets : {}) as Record<string, { shift?: { from?: unknown } } | undefined>
+  // A file that was written by hand, or damaged, may name an original that is not there.
   for (const id of [...ids]) {
     const from = all[id]?.shift?.from
-    if (typeof from === 'string') ids.add(from)
+    if (typeof from === 'string' && Object.hasOwn(all, from)) ids.add(from)
   }
   return ids
 }

@@ -63,6 +63,16 @@ export interface Session {
   splitClips: () => void
   duplicateClips: () => void
   removeClips: () => void
+  copyClips: () => void
+  cutClips: () => void
+  /** At the playhead, on the selected track. */
+  pasteClips: () => void
+  /** Something was copied from this project. */
+  canPaste: boolean
+  duplicateTrack: (trackId: string) => void
+  /** While on, each tap or click on a clip adds it to the selection, or takes it out. */
+  selectingMore: boolean
+  setSelectingMore: (on: boolean) => void
   toggleLoop: () => void
   undo: () => void
   redo: () => void
