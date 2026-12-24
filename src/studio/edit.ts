@@ -559,3 +559,12 @@ export function setTempo(p: Project, tempo: number): Project {
     }),
   }
 }
+
+/** Slides everything recorded on these tracks, clips and takes together. What would start before the song is cut. */
+export function slideTracks(p: Project, trackIds: string[], seconds: number): Project {
+  const moved = <T extends { start: number; offset: number; duration: number }>(c: T): T => {
+    const start = c.start + seconds
+    return start >= 0 ? { ...c, start } : { ...c, start: 0, offset: c.offset - start, duration: Math.max(MIN_CLIP, c.duration + start) }
+  }
+  return { ...p, tracks: p.tracks.map((t) => (trackIds.includes(t.id) ? { ...t, clips: t.clips.map(moved), takes: t.takes.map(moved) } : t)) }
+}

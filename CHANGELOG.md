@@ -37,6 +37,7 @@ First public version.
 
 - Split, trim, fade, copy, paste and duplicate, with a finger or the keyboard.
 - Mix with faders or on the Stage, and master in one click.
+- Auto sets up the whole song in one click: volumes, pans, tuning, voice sound, timing and mastering, all undone at once.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
 - Choose one room for the whole song, and give every echo the same time.
