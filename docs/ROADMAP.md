@@ -20,7 +20,6 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Later
 
-- Desktop apps for macOS and Windows
 - iOS app, with online storage and work on the same song together
 
 Missing something? [Tell us](https://github.com/melostudios/melostudios.github.io/issues/new/choose) what you want to do, musically.
