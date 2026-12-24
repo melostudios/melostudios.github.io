@@ -4,11 +4,11 @@ import { MAX_NAME, voiceTracks } from '../studio/model'
 import { ARTIST } from '../studio/studio'
 import { Segments } from './controls'
 import { Dialog } from './dialogs'
-import { useSession } from './session'
+import { saveFile, useSession } from './session'
 
 /** Sends the song to somebody else, takes back what they did, and tells who brought what. */
 export function CollaborateDialog({ onClose }: { onClose: () => void }) {
-  const { studio, state, attempt, receive } = useSession()
+  const { studio, state, attempt, notify, receive } = useSession()
   const [name, setName] = useState(state.settings[ARTIST] ?? '')
   const [file, setFile] = useState<File>()
   const [working, setWorking] = useState(false)
@@ -22,14 +22,13 @@ export function CollaborateDialog({ onClose }: { onClose: () => void }) {
   // Sharing has to follow a click at once, which is why the file is prepared first.
   const send = () => attempt(async () => {
     const data = { files: [file!] }
-    if (navigator.canShare?.(data)) {
-      await navigator.share(data).catch((e: Error) => { if (e.name !== 'AbortError') throw e })
-    } else {
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(file!)
-      link.download = file!.name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    // Some browsers say they can share a .melo file and then refuse to: it is downloaded instead.
+    const shared = navigator.canShare?.(data)
+      ? await navigator.share(data).then(() => true, (e: Error) => e.name === 'AbortError')
+      : false
+    if (!shared) {
+      saveFile(file!)
+      notify(t('{name} is in your downloads. Send it as you like.', { name: file!.name }))
     }
     onClose()
   })
