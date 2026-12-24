@@ -152,9 +152,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
 /** What a new track can be. */
 export function AddDialog({ onClose }: { onClose: () => void }) {
-  const { addTrack, addBeat, addInstrument, pickFiles, setDialog, appearance } = useSession()
+  const { addTrack, addAmp, addBeat, addInstrument, pickFiles, setDialog, appearance } = useSession()
   const choices: [icon: TrackIconName, name: string, hint: string, run: () => void][] = [
     ['voice', t('Voice'), t('Record with your microphone'), addTrack],
+    ['guitar', t('Guitar or bass'), t('Plug it in and play through an amp'), addAmp],
     ['beat', t('Beat machine'), t('Tap a rhythm on a grid'), addBeat],
     ['synth', t('Instrument'), t('Draw a melody, or play it on a MIDI keyboard'), addInstrument],
     ['strings', t('Free music'), t('Pick a song or a loop you can use freely'), () => setDialog('library')],

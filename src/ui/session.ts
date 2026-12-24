@@ -54,6 +54,8 @@ export interface Session {
   record: () => void
   togglePlay: () => void
   addTrack: () => void
+  /** A track plugged into an amp, ready for a guitar or a bass. */
+  addAmp: () => void
   addBeat: () => void
   addInstrument: () => void
   removeTrack: (trackId: string) => void

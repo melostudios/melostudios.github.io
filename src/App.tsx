@@ -5,7 +5,7 @@ import { IMPORT_ACCEPT } from './studio/codecs'
 import type { Credit } from './studio/credit'
 import * as edit from './studio/edit'
 import { readMidi } from './studio/midi'
-import { newTrack, patternOf } from './studio/model'
+import { type Track, defaultEffects, newAmp, newTrack, patternOf } from './studio/model'
 import { addNotes, MAX_PART, newPart } from './studio/notes'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
@@ -197,8 +197,8 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       })
       notify(played.length === 1 ? t('1 track imported.') : t('{n} tracks imported.', { n: played.length }))
     }
-    const createTrack = (name: string) => {
-      const added = newTrack(name, studio.project.tracks.length)
+    const createTrack = (name: string, extra: Partial<Track> = {}) => {
+      const added = { ...newTrack(name, studio.project.tracks.length), ...extra }
       studio.edit((p) => edit.addTrack(p, added))
       select(added.id)
       setArmed(added.id)
@@ -241,6 +241,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         }
       }),
       addTrack: () => attempt(() => createTrack(numbered(t('Voice')))),
+      addAmp: () => attempt(() => createTrack(numbered(t('Guitar')), { icon: 'guitar', effects: { ...defaultEffects(), amp: newAmp('clean') } })),
       findKey,
       writeNotes: async (trackId) => {
         if (listening.current) return notify(t('Already listening. The notes will be there in a moment.'))

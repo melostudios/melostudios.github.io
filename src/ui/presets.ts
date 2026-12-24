@@ -130,7 +130,8 @@ export function withStyle(p: Project, trackId: string, style: Style): Project {
       if (t.id !== trackId) return t
       const before = STYLES.find((s) => s.name === matchStyle(t.effects, p.tempo))
       const tune = style.tuned ? { ...t.tune, on: true, amount: 1, speedMs: 0 } : before?.tuned ? { ...t.tune, on: false } : t.tune
-      return { ...t, effects: styleEffects(style, p.tempo), tune }
+      // A style is for the sound of the voice or the instrument: the amp it is plugged into stays.
+      return { ...t, effects: { ...styleEffects(style, p.tempo), ...(t.effects.amp && { amp: t.effects.amp }) }, tune }
     }),
   }
 }
