@@ -1,25 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { alignTake, findProbe, makeProbe, median } from '../src/audio/dsp'
+import { agreeing, alignTake, findProbe, makeProbe, median } from '../src/audio/dsp'
 import { encodeWav } from '../src/audio/wav'
 import { computePeaks } from '../src/studio/peaks'
 
 const SR = 48000
 
 describe('findProbe', () => {
-  it('locates a quiet, inverted probe buried in noise', () => {
-    const probe = makeProbe(SR)
-    const signal = new Float32Array(SR).map(() => (Math.random() - 0.5) * 0.02)
+  const probe = makeProbe(SR)
+  const noise = (level: number) => new Float32Array(SR).map(() => (Math.random() - 0.5) * 2 * level)
+
+  it('locates an inverted probe quieter than the noise', () => {
+    const signal = noise(0.15)
     probe.forEach((v, i) => (signal[5000 + 1234 + i] -= v * 0.1))
-    const match = findProbe(signal, probe, 5000, 20000)
-    expect(Math.abs(match.lag - 1234)).toBeLessThanOrEqual(1)
-    expect(match.confidence).toBeGreaterThan(0.8)
+    const match = findProbe(signal, probe, 5000, 20000, SR)
+    expect(Math.abs(match.lag - 1234)).toBeLessThanOrEqual(2)
+    expect(match.clarity).toBeGreaterThan(10)
   })
 
-  it('reports low confidence when nothing was played', () => {
-    const noise = new Float32Array(SR).map(() => (Math.random() - 0.5) * 0.1)
-    expect(findProbe(noise, makeProbe(SR), 0, 28800).confidence).toBeLessThan(0.4)
-    expect(findProbe(new Float32Array(SR), makeProbe(SR), 0, 28800).confidence).toBe(0)
+  it('takes the sound that came straight, not a louder one from a wall', () => {
+    const signal = noise(0.001)
+    for (const [at, level] of [[1000, 0.2], [1300, 0.28], [1800, 0.2]]) probe.forEach((v, i) => (signal[at + i] += v * level))
+    expect(Math.abs(findProbe(signal, probe, 0, 28800, SR).lag - 1000)).toBeLessThanOrEqual(2)
   })
+
+  it('is not sure of anything when nothing was played', () => {
+    expect(findProbe(noise(0.1), probe, 0, 28800, SR).clarity).toBeLessThan(10)
+    expect(findProbe(new Float32Array(SR), probe, 0, 28800, SR).clarity).toBe(0)
+  })
+})
+
+it('keeps the values that agree', () => {
+  expect(agreeing([50, 312, 50.4, 7, 49.5, 51], 2)).toEqual([49.5, 50, 50.4, 51])
+  expect(agreeing([], 2)).toEqual([])
 })
 
 describe('alignTake', () => {

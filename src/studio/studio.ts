@@ -76,7 +76,8 @@ export interface StudioState {
    * an output of its own. Two devices have two clocks that slowly drift apart: suggest this output.
    */
   suggestedOutput: AudioDevice | null
-  calibration: Measurement | null
+  /** The delay of recordings, or null as long as this microphone and this output have not been measured together. */
+  calibration: Calibration | null
   /** Pitch correction is being prepared: until it is ready, tracks play their previous version. */
   tuning: boolean
   /** The voice of a track is being separated from its instruments. */
@@ -100,10 +101,14 @@ const SETTINGS_KEY = 'melo:settings'
 const MICROPHONE = 'Microphone'
 const CHANNEL = 'Microphone input'
 const OUTPUT = 'Output'
+const DELAY = 'Recording delay'
+const NOT_MEASURED = 'Not measured'
+const ESTIMATE = 'Browser estimate'
 const AUDIO_SETTINGS: Setting[] = [
   { name: MICROPHONE, value: 'Default', choices: 'Default, or the name of a microphone, as the studio shows it' },
   { name: CHANNEL, value: 'All', choices: 'All, or the number of an input of the microphone named above, such as 2' },
   { name: OUTPUT, value: 'Default', choices: 'Default, or the name of an output, as the studio shows it' },
+  { name: DELAY, value: NOT_MEASURED, choices: `${NOT_MEASURED}, ${ESTIMATE}, or a delay such as 43 ms. The studio adds the microphone and the output it was measured with` },
 ]
 
 /** Changes that have not reached the settings file yet, such as one made just before the page closed. */
@@ -124,6 +129,20 @@ export const deviceName = (label: string) => label.replace(/^(Default|Communicat
 /** Identifiers change with the browser and the site: devices are remembered by name. */
 const byName = (devices: AudioDevice[], name: string | undefined) =>
   name ? devices.find((d) => !['default', 'communications'].includes(d.id) && deviceName(d.name).toLowerCase() === deviceName(name).toLowerCase()) : undefined
+
+export interface Calibration extends Partial<Measurement> {
+  latencyMs: number
+  /** Measured during an earlier visit. */
+  kept: boolean
+}
+
+/** Reads "43.2 ms, Microphone > Headphones". Written by hand without devices, it applies to all of them. */
+export function readDelay(written = '', devices: string): number | null {
+  const [, value, , measuredWith] = /^([\d.]+)\s*ms\s*(,\s*(.+))?$/i.exec(written.trim()) ?? []
+  const latency = Number(value)
+  if (!(latency > 0 && latency < 1000)) return null
+  return measuredWith === undefined || measuredWith.replace(/\s+/g, ' ') === devices.replace(/\s+/g, ' ') ? latency : null
+}
 
 export interface UnsavedTake {
   assetId: string
@@ -176,6 +195,8 @@ export class Studio {
   private projects: ProjectStore
   private mic: Microphone | null = null
   private slippedAtCalibration = 0
+  /** The microphone and the output `calibration` is about. */
+  private calibratedFor = ''
   private stopTake: (() => void) | null = null
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
@@ -535,6 +556,7 @@ export class Studio {
     this.mic = null
     this.liveTune?.disconnect()
     this.monitor = null
+    this.calibratedFor = ''
     this.set({ microphone: null, inputChannels: 0, inputChannel: null, calibration: null, monitoringTrackId: null })
   }
 
@@ -586,6 +608,7 @@ export class Studio {
     if (!this.canChooseOutput) throw new Error('This browser always plays through the default output of the computer.')
     await this.stop()
     await (this.ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId)
+    this.calibratedFor = ''
     this.set({ outputId, calibration: null })
     await this.listDevices()
     const chosen = this.current.outputs.find((d) => d.id === outputId)
@@ -600,6 +623,7 @@ export class Studio {
     const outputs = of('audiooutput', 'Output')
     const microphone = inputs.find((d) => d.id === this.mic?.track.getSettings().deviceId)
     this.set({ inputs, outputs, suggestedOutput: suggestOutput(microphone, outputs, this.current.outputId) })
+    this.findCalibration()
   }
 
   /**
@@ -645,14 +669,48 @@ export class Studio {
     return calibration.latencyMs + ((mic.slipped - this.slippedAtCalibration) / this.ctx.sampleRate) * 1000
   }
 
-  async calibrate(): Promise<Measurement> {
+  /** The devices in use, by name. Without a choice, the sound goes where the computer sends it. */
+  private devicesInUse(): string {
+    const { outputs, outputId } = this.current
+    const output = outputs.find((d) => d.id === (outputId || 'default'))
+    return `${deviceName(this.mic?.track.label ?? '')} > ${output ? deviceName(output.name) : 'Default'}`
+  }
+
+  /** Takes back the delay measured before with the same devices, and drops the one of other devices. */
+  private findCalibration() {
+    const devices = this.devicesInUse()
+    if (!this.mic || devices === this.calibratedFor) return
+    this.calibratedFor = devices
+    this.slippedAtCalibration = this.mic.slipped
+    const latencyMs = readDelay(this.current.settings[DELAY], devices)
+    this.set({ calibration: latencyMs === null ? null : { latencyMs, kept: true } })
+  }
+
+  /** Whether to offer the measurement: nobody has measured the delay yet, nor preferred not to. */
+  get delayIsUnknown(): boolean {
+    return (this.current.settings[DELAY] ?? NOT_MEASURED) === NOT_MEASURED
+  }
+
+  /** Goes on without a measurement, with what the browser says. */
+  skipCalibration() {
+    if (this.delayIsUnknown) this.saveSettings({ [DELAY]: ESTIMATE })
+  }
+
+  /** Measures the delay of recordings, opening the microphone if needed. It is kept for the next visits. */
+  async calibrate(signal?: AbortSignal): Promise<Calibration> {
     this.refuseWhileRecording()
     await this.stop()
     if (this.monitor) this.setMonitoring(null) // It would feed the test signal back.
+    if (!this.mic) await this.openMicrophone()
+    signal?.throwIfAborted()
+    await this.wake()
     const mic = this.requireMic()
-    const calibration = await calibrate(mic)
+    const calibration = { ...(await calibrate(mic, signal)), kept: false }
+    if (this.mic !== mic) throw new Error('The microphone was disconnected.')
     this.slippedAtCalibration = mic.slipped
+    this.calibratedFor = this.devicesInUse()
     this.set({ calibration })
+    this.saveSettings({ [DELAY]: `${calibration.latencyMs.toFixed(1)} ms, ${this.calibratedFor}` })
     return calibration
   }
 
