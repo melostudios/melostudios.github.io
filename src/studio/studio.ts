@@ -1325,6 +1325,25 @@ export class Studio {
     }
   }
 
+  /**
+   * Makes one change to the song and masters the result, as a single undo step. A song with too little
+   * sound to master is changed all the same.
+   */
+  async editAndMaster(change: (p: Project) => Project): Promise<void> {
+    this.refuseWhileRecording()
+    const { id } = this.project
+    const next = change(this.project)
+    this.set({ mastering: true })
+    try {
+      const mastering = await this.measureMastering(next, await this.mixDown(next, Infinity, true)).catch(() => null)
+      // Another song was opened meanwhile.
+      if (this.project.id !== id) return
+      this.edit((p) => ({ ...change(p), ...(mastering && { mastering }) }))
+    } finally {
+      this.set({ mastering: false })
+    }
+  }
+
   /** The last measure, as long as nothing that is heard has changed. */
   private masteringOf({ id, tracks, assets, tempo, room }: Project): Mastering | undefined {
     const m = this.measured

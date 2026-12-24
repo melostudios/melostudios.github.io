@@ -169,6 +169,18 @@ try {
   })
   check(Math.abs(lagMs) < 10, `the take lines up with the song (${lagMs.toFixed(2)} ms)`)
 
+  // One tap sets the whole song, and one undo takes it back.
+  const sound = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.row [role=slider]')].map((n) => n.getAttribute('aria-valuenow'))))
+  const untouched = await sound()
+  await click('Auto')
+  await page.waitForFunction(() => document.querySelector('.toast.shown')?.textContent.includes('Volumes and pans set.'), { timeout: 60000 })
+  check((await sound()) !== untouched, 'auto sets the volumes')
+  await shot('auto')
+  await click('Undo')
+  await page.waitForFunction((before) => JSON.stringify([...document.querySelectorAll('.row [role=slider]')].map((n) => n.getAttribute('aria-valuenow'))) === before, {}, untouched)
+  check(true, 'one undo takes it all back')
+  await click('Redo')
+
   // Compressed formats load extra code, which the security policy must allow.
   for (const format of ['mp3', 'flac']) {
     const before = await page.evaluate(() => window.saved.length)

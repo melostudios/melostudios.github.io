@@ -19,6 +19,7 @@ import { AddDialog, CommandDialog, ExportDialog, TempoDialog, TrackDialog } from
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { AudioMenu } from './ui/Audio'
 import { Beta } from './ui/Beta'
+import { AutoButton } from './ui/AutoButton'
 import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
 import { Icon } from './ui/icons'
@@ -585,6 +586,7 @@ function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: b
         <Menu />
         <button className="button small collab-wide" disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')}>{t('Collaborate')}</button>
         <IconButton className="collab-narrow" icon="people" label={t('Collaborate')} disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')} />
+        <AutoButton className="button small collab-wide" />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>{t('Export')}</button>
       </div>
     </header>

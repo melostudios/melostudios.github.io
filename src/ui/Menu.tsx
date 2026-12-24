@@ -1,3 +1,4 @@
+import { AutoButton } from './AutoButton'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { IconButton } from './controls'
@@ -37,6 +38,7 @@ export function Menu() {
       <IconButton icon="more" label={t('Menu')} expanded={open} onClick={() => setOpen(!open)} />
       {open && (
         <div className="menu-panel" role="group" aria-label={t('Menu')}>
+          <AutoButton className="item collab-narrow" onRun={() => setOpen(false)} />
           {item(t('Audio input and output'), () => setDialog('audio'))}
           {item(t('All commands'), () => setDialog('commands'))}
           {item(t('Report a problem'), () => setDialog('feedback'))}
