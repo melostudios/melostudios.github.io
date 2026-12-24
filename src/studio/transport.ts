@@ -158,7 +158,11 @@ export class Transport {
     for (const name of rideNames) {
       const param = params[name]
       // Replaces what was planned from there on, without a jump.
-      if (glide && notBefore > segment.at && notBefore < segment.at + (segment.to - segment.from)) param.cancelAndHoldAtTime?.(notBefore)
+      if (glide && notBefore > segment.at && notBefore < segment.at + (segment.to - segment.from)) {
+        // Where holding the current value is unknown, the old curve is at least removed.
+        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(notBefore)
+        else param.cancelScheduledValues(notBefore)
+      }
       scheduleCurve(param, track.automation?.[name] ?? [], RIDES[name].rest, segment, notBefore, glide)
     }
   }
