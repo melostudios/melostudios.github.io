@@ -137,7 +137,7 @@ await studio.setMastering(true)   // measures the whole song, a few seconds, the
 - **It replaces the master volume**, which comes back when mastering is turned off.
 - **Exports measure the song again** when it changed since. Live, the gain stays the one of the last measure.
 - Separate tracks are exported without it, and an excerpt sounds as it does in the mastered song.
-- Checked against ffmpeg (`ebur128`) on the eight pieces of `public/music`: seven reach -14 LUFS within 0.1, a solo drum loop -14.5. WAV peaks stay under -0.9 dB; MP3 can add up to 0.7 dB.
+- Checked against ffmpeg (`ebur128`) on eight pieces of music, among them a drum loop: seven reach -14 LUFS within 0.1, a solo drum loop -14.5. WAV peaks stay under -0.9 dB; MP3 can add up to 0.7 dB.
 
 ## Where projects live
 
