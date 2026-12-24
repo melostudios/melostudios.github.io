@@ -2,6 +2,13 @@
 
 What musicians will notice, the newest first. The studio online is always the latest version, so changes are listed by date.
 
+## December 24, 2026
+
+- **Colors:** twelve for the tracks instead of six, and a quiet interface around them.
+- **Audio menu:** microphone, headphones and delay in one place, next to the record button.
+- **Mix:** shows how far left or right each track is.
+- **Lyrics:** exact titles come first, and the language of a song is recognized.
+
 ## December 23, 2026
 
 First public version.
