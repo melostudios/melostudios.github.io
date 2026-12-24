@@ -76,10 +76,12 @@ try {
   }
 
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => localStorage.setItem('melo:appearance', JSON.stringify({ mode: t })), theme)
     await page.goto('http://localhost:4190/')
     await (await page.waitForSelector('.project')).click()
     await page.waitForSelector('.clip canvas')
+    // With its own button: the settings file of the folder has the last word on anything written elsewhere.
+    for (let i = 0; i < 3 && (await page.$eval('.mode', (b) => b.dataset.mode)) !== theme; i++) await page.click('.mode')
+    await page.waitForFunction((t) => document.documentElement.dataset.theme === t, {}, theme)
     // The whole song on screen.
     await page.$eval('.corner input', (input) => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
