@@ -48,6 +48,8 @@ export interface RecordingSession {
   slips?: { frame: number; frames: number }[]
 }
 
+type StoredAudio = Blob | { type: string; bytes: ArrayBuffer }
+
 interface StoredProject extends ProjectSummary {
   project: Project
 }
@@ -158,12 +160,22 @@ export class Storage implements ProjectStore {
     })
   }
 
-  saveAudio(project: Project, asset: Asset, file: Blob): Promise<void> {
-    return this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(file, [project.id, asset.id]))
+  async saveAudio(project: Project, asset: Asset, file: Blob): Promise<void> {
+    const put = (value: StoredAudio) =>
+      this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(value, [project.id, asset.id]))
+    try {
+      await put(file)
+    } catch (e) {
+      // Safari cannot keep a file as it is in some cases, such as a private window: keep its bytes.
+      await put({ type: file.type, bytes: await file.arrayBuffer() }).catch(() => Promise.reject(e))
+    }
   }
 
-  loadAudio(projectId: string, assetId: string): Promise<Blob | undefined> {
-    return this.run(['audio'], 'readonly', (tx) => wait(tx.objectStore('audio').get([projectId, assetId])))
+  async loadAudio(projectId: string, assetId: string): Promise<Blob | undefined> {
+    const stored = await this.run(['audio'], 'readonly', (tx) =>
+      wait<StoredAudio | undefined>(tx.objectStore('audio').get([projectId, assetId])),
+    )
+    return stored && 'bytes' in stored && !(stored instanceof Blob) ? new Blob([stored.bytes], { type: stored.type }) : (stored as Blob | undefined)
   }
 
   /** Audio is only deleted after days without use, so that a mistake of ours can still be undone. */

@@ -67,6 +67,7 @@ In French or English, by day or by night. See [what is new](CHANGELOG.md) and [w
 | --- | --- |
 | **Chrome and Edge** on a computer | Recommended: only they let a website save in a folder. |
 | **Safari and Firefox** | Not tested yet. Projects stay in the browser, and clearing its data erases them: export a `.melo` copy. |
+| **iPad** | First trial. Add Melo to the Home Screen; projects stay on the iPad and move to a computer as `.melo` files. |
 | **Phones and tablets** | The layout adapts, but recording is not tested yet. |
 
 ## Take part

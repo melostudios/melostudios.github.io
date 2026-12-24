@@ -87,6 +87,8 @@ export default {
     'La scène : huit cercles au nom de leur piste, répartis de gauche à droite autour de la voix principale.',
   'Choose a folder': 'Choisir un dossier',
   'Saved in “{folder}”.': 'Sauvegardé dans « {folder} ».',
+  'On iPad or iPhone, first add Melo to your Home Screen (Share, then Add to Home Screen) and work from that icon: in the browser, Safari may erase your projects after a week without a visit.':
+    'Sur iPad ou iPhone, ajoute d’abord Melo à l’écran d’accueil (Partager, puis Sur l’écran d’accueil) et travaille depuis cette icône : dans le navigateur, Safari peut effacer tes projets après une semaine sans visite.',
   'Saved in this browser. Export a .melo file to keep a copy.': 'Sauvegardé dans ce navigateur. Exporte un fichier .melo pour garder une copie.',
   'First you choose a folder. Your music stays there.': 'Tu choisis d’abord un dossier. Ta musique y reste.',
   'Choose a folder to carry on. Your music is saved there.': 'Choisis un dossier pour continuer. Ta musique y est sauvegardée.',

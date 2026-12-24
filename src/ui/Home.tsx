@@ -3,6 +3,7 @@ import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { AiDialog } from './Ai'
+import { appleTouch, installed } from './device'
 import { LicensesDialog } from './Licenses'
 import { Beta } from './Beta'
 import { formatDate } from './format'
@@ -105,6 +106,11 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             : refused ? t('Choose a folder to carry on. Your music is saved there.')
               : projects?.length ? t('These projects are still in the browser. They move to the folder you choose.')
                 : t('First you choose a folder. Your music stays there.')}{' '}
+      {appleTouch() && !installed() && (
+        <span className="install">
+          {t('On iPad or iPhone, first add Melo to your Home Screen (Share, then Add to Home Screen) and work from that icon: in the browser, Safari may erase your projects after a week without a visit.')}
+        </span>
+      )}
       {folder ? chooseFolder(t('Change folder')) : studio.folderSupported && !folderNeedsPermission && projects?.length ? chooseFolder(t('Choose a folder')) : null}
     </p>
   )
@@ -120,7 +126,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
         </nav>
       </div></header>
       <input
-        ref={picker} type="file" accept=".melo" hidden aria-label={t('Project file')}
+        ref={picker} type="file" accept={appleTouch() ? undefined : '.melo'} hidden aria-label={t('Project file')}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''

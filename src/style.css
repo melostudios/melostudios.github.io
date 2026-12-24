@@ -81,7 +81,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .top-bar { position: relative; z-index: 9; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 10px 18px 10px 10px; }
 .top-bar .identity, .actions { display: flex; align-items: center; gap: 6px; }
 .actions { justify-content: flex-end; }
-.actions > .button { margin-left: 8px; }
+.actions > .button { flex: none; margin-left: 8px; }
 .home-button { flex: none; display: flex; align-items: center; gap: 2px; min-height: 36px; margin-right: 10px; color: var(--quiet); }
 .home-button:hover:not(:disabled) { color: var(--ink); }
 .project-name { max-width: 200px; field-sizing: content; padding: 6px 8px; border: 0; border-radius: 7px; background: none; font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-overflow: ellipsis; }
@@ -475,6 +475,36 @@ dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 420px) { .transport { gap: 2px; } .transport .icon-button { width: 38px; height: 38px; } .tempo { width: 40px; } .clock { width: 82px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Fingers: targets large enough to touch, nothing that only shows under a mouse, and a timeline that scrolls. */
+#arrange { touch-action: pan-x pan-y; }
+.install { display: block; margin: 8px auto 0; max-width: 520px; }
+@media (pointer: coarse) {
+  .clip:not(.selected) { touch-action: pan-x pan-y; }
+  .take-body { touch-action: pan-y; }
+  .fader:not(.vertical) { touch-action: pan-y; }
+  .edge { width: 24px; }
+  .clip:not(.selected) .edge { display: none; }
+  .clip.selected .edge::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 4px; width: 3px; border-radius: 2px; background: var(--on-color); opacity: 0.7; }
+  .clip.selected .edge.end::after { left: auto; right: 4px; }
+  .clip.selected .fade { z-index: 1; width: 16px; height: 16px; }
+  .clip.selected .fade::after { content: ''; position: absolute; inset: -10px; }
+  .clip.selected span { left: 26px; }
+  .fade[data-edge='fade-in'] { margin-left: -8px; }
+  .fade[data-edge='fade-out'] { margin-right: -8px; }
+  .mute-solo button { width: 32px; height: 30px; }
+  .corner input, .take .remove { opacity: 1; }
+}
+
+/* A narrow window or an upright iPad: the two sides of the top bar must not meet the views. */
+@media (min-width: 721px) and (max-width: 860px) {
+  .top-bar { gap: 8px; padding-right: 10px; }
+  .top-bar .segments button { padding: 6px 9px; }
+  .top-bar .actions { gap: 0; }
+  .top-bar .icon-button { width: 34px; }
+  .top-bar .actions > .button { margin-left: 4px; padding: 0 12px; }
+  .top-bar .project-name { max-width: 110px; }
+}
 
 /* Free music */
 .sites { list-style: none; margin: 0; padding: 0; }

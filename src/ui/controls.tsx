@@ -13,6 +13,7 @@ export function drag(
   onEnd: (cancelled: boolean) => void = () => {},
 ) {
   const finish = (e: globalThis.PointerEvent) => {
+    if (e.pointerId !== event.pointerId) return // Another finger.
     removeEventListener('pointermove', move)
     removeEventListener('pointerup', finish)
     removeEventListener('pointercancel', finish)
@@ -24,6 +25,16 @@ export function drag(
   addEventListener('pointermove', move)
   addEventListener('pointerup', finish)
   addEventListener('pointercancel', finish)
+}
+
+/** Runs `then` if a finger lifts where it came down. A finger that scrolls does nothing. */
+export function tap(event: PointerEvent, then: () => void) {
+  let moved = false
+  drag(event, (at) => {
+    moved ||= Math.hypot(at.clientX - event.clientX, at.clientY - event.clientY) > 8
+  }, (cancelled) => {
+    if (!cancelled && !moved) then()
+  })
 }
 
 /** Arrow keys on a custom control. Shift takes bigger steps. */
@@ -103,8 +114,16 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
     const box = e.currentTarget.getBoundingClientRect()
     const follow = (at: { clientX: number; clientY: number }) =>
       set(travelToDb(vertical ? (box.bottom - at.clientY) / box.height : (at.clientX - box.left) / box.width), 'gain')
-    follow(e)
-    drag(e, follow, () => studio.endGesture())
+    // A finger may be scrolling the tracks: the volume only follows once it slides along the bar, or taps it.
+    let sliding = e.pointerType !== 'touch' || !!vertical
+    if (sliding) follow(e)
+    drag(e, (at) => {
+      sliding ||= Math.abs(at.clientX - e.clientX) > 6
+      if (sliding) follow(at)
+    }, (cancelled) => {
+      if (!sliding && !cancelled) follow(e)
+      studio.endGesture()
+    })
   }
 
   const travel = `${dbToTravel(gainToDb(gain)) * 100}%`
