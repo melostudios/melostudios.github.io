@@ -174,7 +174,7 @@ export class Microphone {
       sampleRate: s.sampleRate ?? null,
       appRate: this.ctx.sampleRate,
       channels: this.channels,
-      processing: (['echoCancellation', 'noiseSuppression', 'autoGainControl', 'voiceIsolation'] as const).filter((name) => s[name] === true),
+      processing: (['echoCancellation', 'noiseSuppression', 'autoGainControl', 'voiceIsolation'] as const).filter((name) => Boolean(s[name])),
     }
   }
 
