@@ -62,6 +62,17 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 - It works on one voice at a time, not on chords or a full song.
 - With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
 
+## Tempo of a song
+
+```ts
+const found = await studio.findTempo()            // of the longest recording, or null
+studio.edit((p) => edit.lineUp(withTempo(p, found.bpm), found.clipId, found.firstBar))
+```
+
+- The song must have a steady tempo. Below a `confidence` of 0.3, say that no beat was heard.
+- It may hear half or double the tempo: offer `alternatives`.
+- `lineUp` moves the recordings and the words by less than a bar, so that the first beat of a bar falls on a bar line. Beats and notes follow the tempo by themselves.
+
 ## A melody turned into notes
 
 ```ts
@@ -187,6 +198,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
 | `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
 | `midi.ts` | MIDI file reader |
+| `tempo.ts` | Finds the tempo of a song and where its bars start |
 | `key.ts`, `melody.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song and the notes of a melody, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |
 | `markdown.ts` | The Markdown files of the folder: settings, and project summaries |

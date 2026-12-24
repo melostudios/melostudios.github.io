@@ -74,6 +74,9 @@ export default {
   'Beats per minute (BPM)': 'Battements par minute (BPM)',
   'Beats per bar': 'Temps par mesure',
   'Tap': 'Taper',
+  'Find the tempo of the song': 'Trouver le tempo du morceau',
+  'No steady beat heard. Set the tempo by hand, or tap it.': 'Aucun battement régulier entendu. Règle le tempo à la main, ou tape-le.',
+  '{bpm} BPM, the bars now start with the song. Too slow or too fast? Choose another.': '{bpm} BPM, les mesures partent maintenant avec le morceau. Trop lent ou trop rapide ? Choisis-en un autre.',
   'Click in time with the song, at least four times': 'Clique en rythme avec le morceau, au moins quatre fois',
   'Not sure? Click Tap in time with the song. The grid, the metronome and the echo follow. Audio already on the timeline keeps its speed.':
     'Pas sûr ? Clique sur Taper en rythme avec le morceau. La grille, le métronome et l’écho suivent. L’audio déjà posé garde sa vitesse.',

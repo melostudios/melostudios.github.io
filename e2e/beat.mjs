@@ -148,6 +148,42 @@ try {
   check((await exported()).length === 8, 'and the beat still plays')
   const { theme } = await page.evaluate(() => ({ ...document.documentElement.dataset }))
   check(theme === 'dark', 'an old look is forgotten without a word, and the night stays')
+
+  // A drum recording at 100 BPM, not quite on the first beat: the studio finds its tempo and lines the grid up.
+  await click('Projects').catch(() => {})
+  await click('New project')
+  await page.waitForSelector('.empty')
+  await page.evaluate(() => {
+    const rate = 24000
+    const seconds = 20
+    const view = new DataView(new ArrayBuffer(44 + rate * seconds * 2))
+    const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+    text(0, 'RIFF'); view.setUint32(4, 36 + rate * seconds * 2, true); text(8, 'WAVEfmt ')
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true)
+    view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, rate * seconds * 2, true)
+    let noise = 1
+    for (let beat = 0, at = 0.37; at < seconds - 0.4; beat++, at = 0.37 + beat * 0.6) {
+      for (let i = 0; i < rate * 0.2; i++) {
+        const t = i / rate
+        noise = (noise * 48271) % 2147483647
+        const v = beat % 4 === 0 ? 0.8 * Math.exp(-t * 14) * Math.sin(2 * Math.PI * 60 * t) : 0.3 * Math.exp(-t * 25) * (noise / 1073741823 - 1)
+        view.setInt16(44 + 2 * (Math.round(at * rate) + i), Math.round(v * 30000), true)
+      }
+    }
+    const list = new DataTransfer()
+    list.items.add(new File([view.buffer], 'Drums.wav'))
+    const input = document.querySelector('input[type=file][multiple]')
+    input.files = list.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await page.waitForSelector('.clip canvas')
+  await page.click('.tempo')
+  await click('Find the tempo of the song')
+  await page.waitForFunction(() => /100 BPM/.test(document.querySelector('.tempo-finder [role=status]')?.textContent ?? ''), { timeout: 30000 })
+  const found = await page.$eval('dialog input[type=number]', (i) => i.value)
+  await shot('tempo')
+  await click('Done')
+  check(found === '100', `the tempo of a recording is found by listening (${found} BPM)`)
 } catch (e) {
   check(false, e.message)
 } finally {
