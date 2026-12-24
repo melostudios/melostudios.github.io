@@ -63,8 +63,7 @@ try {
   await sing('Humming', [[60, 0.52, 0.5], [64, 1.03, 0.45], [67, 1.49, 0.5], [67, 2.02, 0.9], [65, 5, 1]])
   await rows(2) // The file, and the voice track that comes with a first song.
   await select('Humming')
-  await click('Adjust')
-  await click('Tune')
+  await page.click('.voice-tools button:last-child')
   await find('Turn into notes')
   await shot('melody-button')
   await click('Turn into notes')
@@ -111,7 +110,8 @@ try {
   // With pitch correction, and only what is after a cut in the silence.
   await select('Humming')
   if (!(await page.$('.note-writer'))) await click('Tune')
-  await (await page.waitForSelector('[role=switch][aria-label=Tune]')).click()
+  await (await page.waitForSelector('.tune-dial [role=slider]')).focus()
+  await page.keyboard.press('ArrowUp')
   const clip = await page.$eval('.clip', (c) => { const r = c.getBoundingClientRect(); return { x: r.left, width: r.width } })
   const ruler = await page.$eval('.ruler', (r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 })
   await page.mouse.click(clip.x + (clip.width * 4) / 7, ruler)

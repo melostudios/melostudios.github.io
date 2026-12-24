@@ -51,6 +51,18 @@ try {
   await waitClips(2)
   check(true, 'a clip is copied and pasted by touch')
 
+  // The playhead is slid with a finger.
+  const headAt = async () => (await (await page.$('.playhead')).boundingBox()).x
+  const grip = await (await page.$('.grip')).boundingBox()
+  const before = await headAt()
+  await page.touchscreen.touchStart(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  for (let i = 1; i <= 6; i++) await page.touchscreen.touchMove(grip.x + grip.width / 2 - i * 15, grip.y + grip.height / 2)
+  await page.touchscreen.touchEnd()
+  await until((was) => document.querySelector('.playhead').getBoundingClientRect().x < was - 60, before)
+  if (shots) await page.screenshot({ path: `${shots}/playhead-ipad.png` })
+  check(true, `the playhead is slid by touch (${Math.round(before)} to ${Math.round(await headAt())})`)
+  await tapLane(length * 1.5 + 20)
+
   // Two clips selected without a Shift key.
   await press('Select more')
   const all = await page.$$('.row .clip')

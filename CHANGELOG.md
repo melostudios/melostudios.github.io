@@ -15,7 +15,8 @@ First public version.
 ### Voice
 
 - Twenty-four voice styles in one click, in four families, and a full set of effects. A voice sounds polished from its first take; Natural gives the plain sound.
-- Tuning in the key of the song, and backing voices.
+- One big dial for tuning, and one-tap modes in four families, from barely heard to stacked voices.
+- Describe the sound you want in a few words, and keep your own styles.
 
 ### Create
 

@@ -26,6 +26,7 @@ export function Arrange() {
   const { project, recordingTrackId } = state
   const scroller = useRef<HTMLElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
+  const grip = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(0)
   const [lane, setLane] = useState({ width: 800, header: 236 })
   const [scroll, setScroll] = useState(0)
@@ -107,6 +108,7 @@ export function Arrange() {
     const x = position * scale
     playhead.current.style.transform = `translateX(${lane.header + x}px)`
     playhead.current.classList.toggle('hidden', x < el.scrollLeft - 1)
+    if (grip.current) grip.current.style.transform = `translateX(${x}px)`
     if (state.playing && (x > el.scrollLeft + lane.width - 30 || x < el.scrollLeft)) el.scrollLeft = x - 60
     if (recordingTrackId && position > recordedTo + 4 * bar) setRecordedTo(position)
   })
@@ -129,6 +131,21 @@ export function Arrange() {
     }, () => {
       studio.endGesture()
       if (!moved) studio.seek(from)
+    })
+  }
+
+  /** The playhead is taken by its head and slid, with a finger too. It scrolls on at the edges. */
+  function dragPlayhead(e: PointerEvent<HTMLDivElement>) {
+    if (e.button || recordingTrackId) return
+    e.stopPropagation()
+    const ruler = e.currentTarget.parentElement!
+    const off = e.clientX - ruler.getBoundingClientRect().left - studio.position * scale
+    drag(e, (at) => {
+      const el = scroller.current!
+      const { left, right } = el.getBoundingClientRect()
+      if (at.clientX > right - 32) el.scrollLeft += 16
+      else if (at.clientX < left + lane.header + 32) el.scrollLeft -= 16
+      studio.seek(timeAt(at.clientX - off, ruler))
     })
   }
 
@@ -171,6 +188,7 @@ export function Arrange() {
             >
               <Ruler bar={bar} scale={scale} visible={visible} width={width} theme={appearance.theme} />
             </div>
+            <div className="grip" ref={grip} title={t('Drag the playhead')} onPointerDown={dragPlayhead}><i /></div>
           </div>
         </div>
 

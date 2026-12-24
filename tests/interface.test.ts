@@ -166,7 +166,7 @@ describe('settings file', () => {
 
   it('has every setting ready for the file, with a value that can be written', () => {
     const all = interfaceSettings()
-    expect(all.map(({ name }) => name)).toEqual(['Language', 'Day or night', 'Music sites'])
+    expect(all.map(({ name }) => name)).toEqual(['Language', 'Day or night', 'Music sites', 'My styles'])
     for (const { value, choices } of all.slice(0, 2)) expect(choices).toContain(value)
     expect(['Français', ' french', 'FR', 'English', 'klingon', '', undefined].map(readLanguage)).toEqual(['fr', 'fr', 'fr', 'en', undefined, undefined, undefined])
   })

@@ -2,6 +2,7 @@
 export default {
   Steps: 'Pas',
   Listen: 'Écouter',
+  Stop: 'Arrêter',
   Level: 'Niveau',
   '{drum} level': 'Niveau : {drum}',
   '{drum}, step {n}': '{drum}, pas {n}',

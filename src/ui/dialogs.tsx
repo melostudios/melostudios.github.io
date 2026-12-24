@@ -28,6 +28,28 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 
 type Content = 'mix' | 'excerpt' | 'stems' | 'project'
 
+/** Hears the song as it will be exported, with the mastering on or off, before deciding. */
+function Audition({ from }: { from: number }) {
+  const { studio, state, attempt } = useSession()
+  const [listening, setListening] = useState(false)
+  useEffect(() => {
+    if (!listening) return
+    return () => { void studio.stop() }
+  }, [listening, studio])
+  return (
+    <button
+      className="button small" disabled={state.mastering || state.recordingTrackId !== null}
+      onClick={() => {
+        const next = !(listening && state.playing)
+        setListening(next)
+        if (next) attempt(async () => { await studio.stop(); studio.seek(from); await studio.play() })
+      }}
+    >
+      {listening && state.playing ? t('Stop') : t('Listen')}
+    </button>
+  )
+}
+
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { studio, state, notify } = useSession()
   // When saving fails, what matters is a copy of the whole project.
@@ -125,6 +147,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <div className="option">
           <span><b>{t('Mastering')}</b><span className="quiet">{state.mastering ? t('Measuring…') : t('Ready to publish: even, full, and as loud as on music sites')}</span></span>
           <MasteringSwitch />
+          <Audition from={from} />
         </div>
       )}
       {content !== 'project' && (
