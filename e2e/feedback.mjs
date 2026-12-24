@@ -47,7 +47,9 @@ try {
   await click('Close')
   await page.waitForFunction(() => !document.querySelector('dialog'))
 
-  await click('Report a problem', '//footer')
+  await click('Beta')
+  await click('Report a problem', '//*[@id="beta"]')
+  check((await page.$$eval('button', (all) => all.filter((b) => b.textContent === 'Report a problem').length)) === 1, 'there is one way to report a problem')
   await page.waitForSelector('dialog[open] textarea')
   check((await page.$eval('dialog textarea', (a) => a.value)) === 'The loop does not start.', 'the text is still there after closing the window')
   await page.type('dialog input[type=email]', 'somebody@example.com')

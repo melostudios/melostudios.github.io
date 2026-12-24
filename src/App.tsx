@@ -10,10 +10,11 @@ import { addNotes, MAX_PART, newPart } from './studio/notes'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, InputMeter, Segments } from './ui/controls'
+import { AudioButton, IconButton, Segments } from './ui/controls'
 import { AiDialog } from './ui/Ai'
-import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
+import { AddDialog, CommandDialog, ExportDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
+import { AudioMenu } from './ui/Audio'
 import { Beta } from './ui/Beta'
 import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
@@ -427,7 +428,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       />
       {importing > 0 && <div className="toast shown" role="status">{importing === 1 ? t('Importing your file…') : t('Importing {n} files…', { n: importing })}</div>}
       {dialog === 'export' && <ExportDialog onClose={close} />}
-      {dialog === 'audio' && <AudioDialog onClose={close} />}
+      {dialog === 'audio' && <AudioMenu onClose={close} />}
       {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
@@ -492,8 +493,7 @@ function TransportBar() {
       <IconButton icon="start" label={t('Back to start')} shortcut="Home" disabled={recordingTrackId !== null} onClick={() => studio.seek(0)} />
       <IconButton className="play" icon={playing ? 'pause' : 'play'} label={playing ? t('Pause') : t('Play')} shortcut="Space" onClick={togglePlay} />
       <IconButton className="record" icon="record" label={recordingTrackId ? t('Stop recording') : t('Record')} shortcut="R" pressed={recordingTrackId !== null} onClick={record} />
-      <InputMeter />
-      <IconButton className="wide-only" icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
+      <AudioButton />
       <button ref={clock} className="clock" title={inBars ? t('Bars and beats. Click for time.') : t('Time. Click for bars and beats.')} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label={t('Loop')} shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label={t('Metronome')} shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />
