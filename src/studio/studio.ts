@@ -16,7 +16,8 @@ import { History } from './history'
 import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
 import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, contributorsOf, voiceTracks, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
-import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
+import { heldKey, loudness, newPart, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
+import { cutSample, LONGEST_SAMPLE, SAMPLE_RELEASE, sampleSpeed, type Sample } from './sample'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { duckCurve } from './duck'
 import { scheduleCurve, scheduleTrack } from './schedule'
@@ -225,8 +226,9 @@ export class Studio {
   private canTuneLive = false
   private readonly transport: Transport
   private readonly tuner: Tuner
+  private readonly sounds = new WeakMap<Sample, { buffer: AudioBuffer; sound: Float32Array }>()
   /** What the sound of each beat or part was computed from. */
-  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array; limit: number }>()
+  private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array; limit: number; sound?: Float32Array }>()
   private current: StudioState
 
   /** The last mastering found, and what it was measured on. */
@@ -422,19 +424,20 @@ export class Studio {
       const pattern = beat ?? part
       const { tempo } = project
       const known = this.patterns.get(id)
-      if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo)) continue
+      const sound = this.sampleSound(part)
+      if (!pattern || (known?.pattern === pattern && known.duration === duration && known.tempo === tempo && known.sound === sound)) continue
       let once: Float32Array | undefined
       let limit = 0
       if (part) {
         // A long part is computed only as far as it is played: that is what bounds the memory it takes.
         limit = Math.min(duration, partSeconds(part, tempo))
-        const updated = known?.once && known.tempo === tempo && known.limit === limit && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate)
-        once = updated ? known.once : renderPart(part, tempo, sampleRate, limit)
+        const updated = known?.once && known.tempo === tempo && known.limit === limit && known.sound === sound && updatePart(known.once, known.pattern as Part, part, tempo, sampleRate, sound)
+        once = updated ? known.once : renderPart(part, tempo, sampleRate, limit, sound)
       }
       const samples = beat ? renderBeat(beat, tempo, duration, sampleRate) : repeat(once!, partSeconds(part!, tempo), duration, sampleRate)
       this.buffers.set(id, monoBuffer(samples, sampleRate))
       this.peakCache.delete(id)
-      this.patterns.set(id, { pattern, duration, tempo, once, limit })
+      this.patterns.set(id, { pattern, duration, tempo, once, limit, sound })
       changed.add(id)
     }
     return changed
@@ -447,9 +450,20 @@ export class Studio {
   }
 
   /** Presses a key of an instrument, through the effects of a track. Call the returned function to release it. */
-  pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8): () => void {
+  pressKey(trackId: string, instrument: Instrument, pitch: number, strength = 0.8, sample?: Sample): () => void {
     void this.ctx.resume()
     const { currentTime, sampleRate } = this.ctx
+    if (instrument === 'sample') {
+      const sound = sample && this.sampleSound({ instrument, sample, length: 1, notes: [] })
+      if (!sound) return () => {}
+      const { source, gain } = this.playNow(trackId, new Float32Array(sound), loudness(strength), sampleSpeed(pitch, sample!.root))
+      return () => {
+        if (sample!.whole) return
+        const now = this.ctx.currentTime
+        gain.gain.setTargetAtTime(0, now, SAMPLE_RELEASE)
+        source.stop(now + SAMPLE_RELEASE * 8)
+      }
+    }
     const release = releaseOf(instrument)
     const samples = Math.ceil((LONGEST_KEY + release * 8) * sampleRate)
     const { source, gain } = this.playNow(trackId, heldKey(instrument, pitch, samples, sampleRate), loudness(strength))
@@ -463,8 +477,8 @@ export class Studio {
     }
   }
 
-  private playNow(trackId: string, samples: Float32Array<ArrayBuffer>, level: number) {
-    const source = new AudioBufferSourceNode(this.ctx, { buffer: monoBuffer(samples, this.ctx.sampleRate) })
+  private playNow(trackId: string, samples: Float32Array<ArrayBuffer>, level: number, playbackRate = 1) {
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: monoBuffer(samples, this.ctx.sampleRate), playbackRate })
     const gain = new GainNode(this.ctx, { gain: level })
     source.connect(gain).connect(this.mixer.input(trackId))
     source.onended = () => gain.disconnect()
@@ -1084,6 +1098,58 @@ export class Studio {
       if (this.isHeavy()) this.set({ problem: HEAVY })
     }
     return { imported: assets.length, failed }
+  }
+
+  /**
+   * Adds an instrument that plays a sound: an audio file, or the piece of a recording a clip plays.
+   * The note of the sound is listened for, so that the keys are in tune. Returns the new track.
+   */
+  addSampler(source: File | { trackId: string; clipId?: string }, name: string): Promise<string> {
+    this.refuseWhileRecording()
+    return this.inTurn(async () => {
+      if (this.project.tracks.length >= MAX_TRACKS) throw new Error(`A project can hold ${MAX_TRACKS} tracks at most.`)
+      let asset: Asset
+      let from = 0
+      let length: number
+      if (source instanceof File) {
+        asset = await this.storeAsset(source, source.name.replace(/\.[^.]+$/, '') || source.name, 0)
+        length = Math.min(LONGEST_SAMPLE, asset.duration)
+      } else {
+        const track = this.project.tracks.find((t) => t.id === source.trackId)
+        const clip = track?.clips.find((c) => c.id === source.clipId) ?? track?.clips.find((c) => !isPattern(this.project.assets[c.assetId]))
+        if (!clip || isPattern(this.project.assets[clip.assetId])) throw new Error('There is no sound on this track yet.')
+        asset = this.project.assets[clip.assetId]
+        from = clip.offset
+        length = Math.min(LONGEST_SAMPLE, clip.duration)
+      }
+      const buffer = this.buffers.get(asset.id)
+      if (!buffer) throw new Error('This sound could not be read.')
+      const sr = buffer.sampleRate
+      const piece = cutSample(toMono(buffer, Math.round(from * sr), Math.round((from + Math.min(length, 5)) * sr)), sr, { assetId: asset.id, from: 0, length: 5, root: 60, whole: false })
+      // The longest note heard is the note of the sound; a noise or a drum plays as it is on middle C.
+      const heard = await listenForMelody(new Float32Array(piece), sr).catch(() => null)
+      const root = heard?.notes.reduce<{ pitch: number; length: number } | null>((best, n) => (best && best.length >= n.length ? best : n), null)?.pitch ?? 60
+      const sample = { assetId: asset.id, from, length, root, whole: false }
+      const track = { ...newTrack(name, this.project.tracks.length), icon: 'keys' }
+      this.edit((p) => {
+        const next = edits.addPattern(edits.addAsset(p, asset), track, { part: { ...newPart(4 * p.beatsPerBar), instrument: 'sample', sample } }, { alone: 2 })
+        const made = next.tracks.at(-1)!.clips[0].assetId
+        return asset.credit ? edits.setCredit(next, made, asset.credit) : next
+      })
+      return track.id
+    })
+  }
+
+  /** The sound a sampler plays, ready to be read at any speed. */
+  private sampleSound(part: Part | undefined): Float32Array | undefined {
+    const sample = part?.sample
+    const buffer = sample && this.buffers.get(sample.assetId)
+    if (!sample || !buffer) return undefined
+    const known = this.sounds.get(sample)
+    if (known?.buffer === buffer) return known.sound
+    const sound = cutSample(toMono(buffer, 0, buffer.length), buffer.sampleRate, sample)
+    this.sounds.set(sample, { buffer, sound })
+    return sound
   }
 
   /** Whether the sounds of the project, kept ready to play, may be too much for this computer. */

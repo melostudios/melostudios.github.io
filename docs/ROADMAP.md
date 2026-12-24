@@ -11,8 +11,7 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Next
 
-1. Sampler
-2. A larger library of free music and loops
+1. A larger library of free music and loops
 
 ## Later
 

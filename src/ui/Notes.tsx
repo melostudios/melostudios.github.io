@@ -44,7 +44,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
 
   /** Plays a key, and writes it down if asked. Returns what to do when the key is released. */
   const press = (pitch: number, strength: number) => {
-    const release = studio.pressKey(track.id, part.instrument, pitch, strength)
+    const release = studio.pressKey(track.id, part.instrument, pitch, strength, part.sample)
     const from = writing ? beatNow() : null
     return () => {
       release()
@@ -117,7 +117,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
     const { beat, pitch } = at(e)
     const start = Math.floor(beat / grid + 1e-6) * grid
     const strength = e.shiftKey ? SOFT : STRONG
-    const release = studio.pressKey(track.id, part.instrument, pitch, strength)
+    const release = studio.pressKey(track.id, part.instrument, pitch, strength, part.sample)
     const write = (length: number) => change((p) => addNotes(p, [{ pitch, start, length, strength }]), 'note')
     write(lastLength.current)
     let dragged = false
@@ -155,7 +155,7 @@ export function NotesPanel({ track, asset, part }: { track: Track; asset: Asset;
       change((p) => changeNotes(p, [note], (n) => ({ ...n, pitch, start })), 'note')
       if (pitch !== heard && !studio.state.playing) {
         release()
-        release = studio.pressKey(track.id, part.instrument, pitch, note.strength)
+        release = studio.pressKey(track.id, part.instrument, pitch, note.strength, part.sample)
         heard = pitch
       }
     }, () => {

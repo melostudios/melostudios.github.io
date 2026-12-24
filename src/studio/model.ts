@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 14
+export const FORMAT_VERSION = 15
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /**
  * The rooms of the shared reverb: how long the sound stays, when the first echo of the walls comes,
@@ -223,6 +223,15 @@ export function mentionedAudio(raw: unknown): Set<string> {
 /** The recordings and patterns that clips and takes play. */
 export const playedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
 
+/** Adds the sounds that samplers play: no clip names them, and they are needed all the same. */
+function withSamples(ids: Set<string>, assets: Record<string, Asset>): Set<string> {
+  for (const id of [...ids]) {
+    const sample = assets[id]?.part?.sample?.assetId
+    if (sample && Object.hasOwn(assets, sample)) ids.add(sample)
+  }
+  return ids
+}
+
 /**
  * Adds, to sounds that are used, the ones they were made from by changing the key or the speed:
  * those are not played, but going back to them must stay possible, so they are kept everywhere.
@@ -238,15 +247,15 @@ export function withOriginals(ids: Set<string>, assets: unknown): Set<string> {
 }
 
 /** What the project needs: what is played, and the originals of changed songs. */
-export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOriginals(playedAssets(p), p.assets)
+export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOriginals(withSamples(playedAssets(p), p.assets), p.assets)
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11), lowering under the voice (12), a choice of room (13) or an amp (14) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11), lowering under the voice (12), a choice of room (13), an amp (14) or a sampler (15) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: p.tracks.some((t) => t.effects.amp) ? 14 : p.room ? 13 : p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.part?.instrument === 'sample') ? 15 : p.tracks.some((t) => t.effects.amp) ? 14 : p.room ? 13 : p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */

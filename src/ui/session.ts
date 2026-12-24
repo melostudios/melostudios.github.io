@@ -56,6 +56,10 @@ export interface Session {
   addTrack: () => void
   /** A track plugged into an amp, ready for a guitar or a bass. */
   addAmp: () => void
+  /** Asks for a sound, then makes an instrument of it. */
+  pickSample: () => void
+  /** An instrument that plays a sound file, or the sound of a track. */
+  addSampler: (source: File | { trackId: string; clipId?: string }) => void
   addBeat: () => void
   addInstrument: () => void
   removeTrack: (trackId: string) => void

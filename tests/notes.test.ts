@@ -19,9 +19,12 @@ function strengthAt(x: Float32Array, hz: number) {
   return Math.hypot(re, im)
 }
 
+/** The sampler plays somebody's own sound: it has its own tests. */
+const SYNTHS = INSTRUMENTS.filter((i) => i !== 'sample')
+
 describe('instruments', () => {
   it('stay clean and at a comfortable level from the lowest to the highest key', () => {
-    for (const instrument of INSTRUMENTS) {
+    for (const instrument of SYNTHS) {
       for (const pitch of [21, 48, 60, 84, 108]) {
         const x = noteSound(instrument, pitch, 0.5, RATE)
         expect(x.every(Number.isFinite), `${instrument} ${pitch}`).toBe(true)
@@ -33,14 +36,14 @@ describe('instruments', () => {
   })
 
   it('leave room for a voice, even with both hands on the keys', () => {
-    for (const instrument of INSTRUMENTS) {
+    for (const instrument of SYNTHS) {
       const chord = renderPart({ ...newPart(8), instrument, notes: [48, 55, 60, 64, 67].map((p) => note(p, 0, 4, 0.8)) }, 120, RATE)
       expect(loudest(chord), instrument).toBeLessThan(0.75)
     }
   })
 
   it('play in tune, within 6 cents', () => {
-    for (const instrument of INSTRUMENTS) {
+    for (const instrument of SYNTHS) {
       for (const pitch of [48, 60, 72]) {
         const x = noteSound(instrument, pitch, 1.5, RATE).subarray(0.3 * RATE, 1.3 * RATE)
         const hz = 440 * 2 ** ((pitch - 69) / 12)

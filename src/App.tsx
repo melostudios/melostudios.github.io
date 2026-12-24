@@ -141,6 +141,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [lyrics, showLyrics] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
+  const sampler = useRef<HTMLInputElement>(null)
   const starting = useRef(false)
   const listening = useRef(false)
 
@@ -310,6 +311,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         notify(t('Track deleted. {undo} brings it back.', { undo: shortcut('⌘Z') }))
       }),
       pickFiles: unlessRecording(() => picker.current!.click()),
+      pickSample: unlessRecording(() => sampler.current!.click()),
+      addSampler: unlessRecording((source) => attempt(async () => {
+        const of = source instanceof File ? undefined : studio.project.tracks.find((t) => t.id === source.trackId)
+        const id = await studio.addSampler(source, numbered(of ? t('{name} keys', { name: of.name.slice(0, 180) }) : t('Sampler')))
+        select(id)
+        setView('arrange')
+        setAdjusting(true)
+      })),
       importFiles: unlessRecording((files, credit) => attempt(async () => {
         const midi = files.filter((f) => /\.midi?$/i.test(f.name))
         for (const file of midi) await importMidi(file, credit)
@@ -513,6 +522,14 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           const files = [...(e.target.files ?? [])]
           e.target.value = ''
           session.importFiles(files)
+        }}
+      />
+      <input
+        ref={sampler} type="file" accept={IMPORT_ACCEPT} hidden aria-label={t('Sound for the sampler')}
+        onChange={(e) => {
+          const [file] = e.target.files ?? []
+          e.target.value = ''
+          if (file) session.addSampler(file)
         }}
       />
       {importing > 0 && <div className="toast shown" role="status">{importing === 1 ? t('Importing your file…') : t('Importing {n} files…', { n: importing })}</div>}
