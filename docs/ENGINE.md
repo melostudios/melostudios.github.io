@@ -84,7 +84,7 @@ studio.cancelSeparation()
 
 It adds a track for the voice and one for the instruments under the song, and mutes the song. `state.separation` gives the progress, and `asset.stem` tells the parts from whole songs. The song can be played and edited meanwhile; the work pauses during a take.
 
-- **Everything happens on the device.** The first use downloads about 24 MB, kept by the browser for later, network or not.
+- **Everything happens on the device.** The first use downloads about 21 MB, kept by the browser for later, network or not.
 - **Both parts together are exactly the original**, because the instruments are the song minus the voice.
 - **Time and memory:** a song takes about a ninth of its duration on two processor cores, and up to 400 MB per core used (four at most). No graphics card is needed.
 - **Length:** 15 minutes at most for all the sounds of a track, counted whole. The decoded sound stays in memory: with two cores, the page reached 2.2 GB for a song of 10 minutes and 4.6 GB for 30, and kept 2.2 GB after the longer one.
@@ -236,7 +236,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | FLAC, MP3 | Yes | Yes |
 | Opus (Ogg) | Yes | Where the browser can encode it |
 | M4A (AAC), MP4 audio | Where the browser can read it | Where the browser can encode it |
-| MIDI | Not yet | Not yet |
+| MIDI | Yes, as notes for the built-in instruments | Not yet |
 
 Use `canExport(format, sampleRate)` before offering a format.
 

@@ -4,7 +4,7 @@ title: 'Latency: '
 body:
   - type: markdown
     attributes:
-      value: In the studio, click the headphones button, then **Measure delay**, **Check** and **Download report**. The report contains your browser, microphone name and measurements, never any audio.
+      value: In the studio, click the headphones button, open **Recording delay**, then **Measure delay**, **Check** and **Download report**. The report contains your browser, microphone name and measurements, never any audio.
   - type: input
     id: system
     attributes:
