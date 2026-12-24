@@ -257,6 +257,7 @@ function TrackHeader({ track }: { track: Track }) {
           {track.name}
         </button>
       )}
+      {track.author && <span className="author quiet">{track.author}</span>}
       <MuteSoloArm track={track} />
       <Fader track={track} />
     </div>

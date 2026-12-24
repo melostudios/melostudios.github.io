@@ -1,5 +1,5 @@
 import type { Asset, Project } from './model'
-import { isIdentifier, mentionedAudio, withOriginals, newId, toStored } from './model'
+import { isIdentifier, contributorsOf, mentionedAudio, withOriginals, newId, toStored } from './model'
 import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Setting, type Settings } from './markdown'
 import type { LeftBehind, ProjectStore, ProjectSummary } from './storage'
 
@@ -66,6 +66,7 @@ interface Place {
   name: string
   modified: number
   damaged: boolean
+  people?: string[]
   /** Name of the project the folder was named after, when it has changed since. */
   followed?: string
 }
@@ -93,7 +94,7 @@ export class FolderStore implements ProjectStore {
     return this.alone(async () => {
       await this.scan()
       return [...this.places]
-        .map(([id, { name, modified, damaged }]) => ({ id, name, modified, ...(damaged ? { damaged } : {}) }))
+        .map(([id, { name, modified, damaged, people }]) => ({ id, name, modified, ...(damaged ? { damaged } : {}), ...(people && { people }) }))
         .sort((a, b) => b.modified - a.modified)
     })
   }
@@ -293,7 +294,7 @@ export class FolderStore implements ProjectStore {
       if (!main) continue // Some other folder of theirs.
       const data = main.data ?? (await readBackup(folder))
       const place: Place = {
-        folder, file: main.file, name: data ? title(data, folderName) : folderName, modified: main.modified, damaged: !main.data,
+        folder, file: main.file, name: data ? title(data, folderName) : folderName, modified: main.modified, damaged: !main.data, people: contributorsOf(data),
       }
       const id = data ? (data.id as string) : DAMAGED + folderName
       const known = this.places.get(id)
@@ -352,7 +353,7 @@ export class FolderStore implements ProjectStore {
     if (place.file && place.file !== file) await optional(place.folder.removeEntry(place.file))
     // The folder still bears the name the project had: remember it until `followName`.
     place.followed ??= place.name
-    Object.assign(place, { file, name: String(project.name), modified: Date.now(), damaged: false })
+    Object.assign(place, { file, name: String(project.name), modified: Date.now(), damaged: false, people: contributorsOf(project) })
   }
 
   /**

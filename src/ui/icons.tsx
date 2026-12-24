@@ -15,6 +15,7 @@ const CONTROLS = {
   folder: 'M3 6h6l2 2.5h10V19H3z',
   headphones: 'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z',
   plus: 'M12 5v14M5 12h14',
+  people: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 6M17.5 14.5A5.5 5.5 0 0 1 21 20',
   lyrics: 'M4 6h16M4 11h11M4 16h14M4 21h7',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   close: 'M6 6l12 12M18 6L6 18',

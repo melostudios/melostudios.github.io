@@ -105,6 +105,8 @@ export function creditsText(credits: Credit[]): string {
 }
 
 /** For the file that goes with the separate tracks. */
-export function creditsFile(credits: Credit[]): Blob {
-  return new Blob([`Music by other authors\n\n${creditsText(credits)}\n\nTo publish\n\n${conditions(credits).map((c) => `- ${c}\n`).join('')}`], { type: 'text/plain' })
+export function creditsFile(credits: Credit[], people: string[] = []): Blob {
+  const by = people.length ? `Made by\n\n${people.map((name) => `- ${name}\n`).join('')}` : ''
+  const music = credits.length ? `Music by other authors\n\n${creditsText(credits)}\n\nTo publish\n\n${conditions(credits).map((c) => `- ${c}\n`).join('')}` : ''
+  return new Blob([[by, music].filter(Boolean).join('\n')], { type: 'text/plain' })
 }

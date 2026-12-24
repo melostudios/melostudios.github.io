@@ -1,4 +1,4 @@
-// Brings a track from another copy of a song into one, in the built app.
+// Sends a song, takes back a track from another copy of it, and keeps it, in the built app.
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. No sound card needed.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from 'puppeteer-core'
@@ -71,19 +71,33 @@ try {
   tone(path)
   await (await page.waitForSelector('input[type=file][multiple]')).uploadFile(path)
   await count(2)
-  await click('Export')
-  await page.waitForSelector('dialog select')
-  await page.select('dialog select', 'project')
+  // Sam's copy goes out through "Collaborate", with their name on it.
   const before = await page.evaluate(() => window.saved.length)
-  await (await page.waitForSelector('dialog .button.main')).click()
+  await click('Collaborate')
+  await (await page.waitForSelector('dialog input[maxlength]')).type('Sam')
+  await click('Invite')
+  await click('Send the file')
   await page.waitForFunction((n) => window.saved.length > n, { timeout: 60000 }, before)
   const theirs = `${SHOTS}/Theirs.melo`
   writeFileSync(theirs, Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.saved.at(-1).arrayBuffer())))))
   await closed()
-  await page.keyboard.down('Control')
-  await page.keyboard.press('z')
-  await page.keyboard.up('Control')
+  check((await page.$$eval('.track-header .author', (all) => all.map((el) => el.textContent))).join() === 'Sam,Sam', 'the tracks carry the name')
+  // Back to what the song was before Sam: the name, then the new track, are undone.
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.down('Control')
+    await page.keyboard.press('z')
+    await page.keyboard.up('Control')
+  }
   await count(1)
+  // This side is Léa: the same browser plays both.
+  await click('Collaborate')
+  const field = await page.waitForSelector('dialog input[maxlength]')
+  await field.click({ count: 3 })
+  await field.type('Léa')
+  await click('Invite')
+  await page.waitForFunction(() => [...document.querySelectorAll('dialog button')].some((b) => b.textContent === 'Send the file'))
+  await page.keyboard.press('Escape')
+  await closed()
 
   const open = async () => {
     await click('Add track')
@@ -99,6 +113,16 @@ try {
   check((await tracks()).join() === 'Beat,Tone', `the track is added: ${(await tracks()).join(', ')}`)
   await page.waitForFunction(() => document.querySelectorAll('.row .clip canvas').length === 2)
   check(true, 'with its sound')
+
+  const bar = () => page.$eval('.review', (el) => el.textContent).catch(() => '')
+  check((await bar()).startsWith('1 new track from Sam'), `a bar asks what to do with it: ${await bar()}`)
+  await click('Keep')
+  await page.waitForFunction(() => !document.querySelector('.review'))
+  await click('Collaborate')
+  await says('Sam')
+  check(await page.$eval('dialog .history', (el) => el.textContent.includes('Tone')), 'the history tells what Sam brought')
+  await page.keyboard.press('Escape')
+  await closed()
 
   await open()
   await says('Nothing new')

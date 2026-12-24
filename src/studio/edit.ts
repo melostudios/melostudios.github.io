@@ -2,7 +2,7 @@ import type { Beat } from './beat'
 import type { Credit } from './credit'
 import type { Scale } from './tune'
 import {
-  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, SONG_PARTS, cleanPoints, rideNames, type Point, type Ride,
+  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, SONG_PARTS, MAX_NAME, cleanPoints, rideNames, type Point, type Ride,
   patternSeconds, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type SongPart, type Take, type Track,
 } from './model'
@@ -398,6 +398,19 @@ export function shiftSongs(p: Project, made: Map<string, Asset>): Project {
       ...(p.lyrics && { lyrics: { ...p.lyrics, lines: p.lyrics.lines.map((l) => (l.at === undefined ? l : { ...l, at: l.at * k })) } }),
     }),
   }
+}
+
+/** Puts a name on every track that has none. */
+export function signTracks(p: Project, name: string): Project {
+  if (p.tracks.every((t) => t.author)) return p
+  return { ...p, tracks: p.tracks.map((t) => (t.author ? t : { ...t, author: name.slice(0, MAX_NAME) })) }
+}
+
+/** Notes in the history of the song what somebody else brought, and was kept. */
+export function addContribution(p: Project, name: string, trackIds: string[], at: number): Project {
+  const tracks = p.tracks.filter((t) => trackIds.includes(t.id)).map((t) => t.name)
+  if (!tracks.length) return p
+  return { ...p, history: [...(p.history ?? []), { name: name.slice(0, MAX_NAME), at, tracks }].slice(-100) }
 }
 
 /** Sets the key of the song: the one every voice is corrected to. */

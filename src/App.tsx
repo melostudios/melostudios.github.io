@@ -13,6 +13,7 @@ import { Channel } from './ui/Channel'
 import { AudioButton, IconButton, Segments } from './ui/controls'
 import { AiDialog } from './ui/Ai'
 import { KeySpeedDialog } from './ui/KeySpeed'
+import { CollaborateDialog } from './ui/Collaborate'
 import { MergeDialog } from './ui/Merge'
 import { AddDialog, CommandDialog, ExportDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
@@ -132,6 +133,8 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   // Kept here, not in the clipboard of the system: sounds only exist inside their project.
   const [clipboard, setClipboard] = useState<{ projectId: string; clips: edit.Copied[] }>()
   const [selectingMore, setSelectingMore] = useState(false)
+  const [received, setReceived] = useState<File>()
+  const [pending, setPending] = useState<{ projectId: string; from: string; trackIds: string[] }>()
   const [takesId, showTakes] = useState<string | null>(null)
   const [automationId, showAutomation] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
@@ -206,7 +209,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, automationId, showAutomation, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
-      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' || next === 'keyspeed' || next === 'merge' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' || next === 'keyspeed' || next === 'merge' || next === 'collaborate' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error(t('Wait for the import to finish.'))
         await studio.stop()
@@ -331,6 +334,12 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }),
       duplicateClips: unlessRecording(() => attempt(() => studio.edit((p) => edit.duplicateClips(p, clipIds)))),
       removeClips: unlessRecording(() => studio.edit((p) => (clipIds.length ? edit.removeClips(p, clipIds) : p))),
+      received,
+      receive: unlessRecording((file) => {
+        setReceived(file)
+        setDialog('merge')
+      }),
+      review: (from, trackIds) => setPending({ projectId: project.id, from, trackIds }),
       canPaste: clipboard?.projectId === project.id,
       copyClips: () => {
         if (!clipIds.length) return
@@ -369,7 +378,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       undo: unlessRecording(() => studio.undo()),
       redo: unlessRecording(() => studio.redo()),
     }
-  }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, clipboard, selectingMore, setAppearance, notify, goHome, language])
+  }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, clipboard, selectingMore, received, setAppearance, notify, goHome, language])
 
   // Selecting several ends with the selection: the next tap on a clip picks that one alone.
   const nothingSelected = !session.clipIds.length
@@ -462,11 +471,21 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()
-          session.importFiles([...e.dataTransfer.files])
+          const files = [...e.dataTransfer.files]
+          const project = files.find((f) => /\.melo$/i.test(f.name))
+          if (project) session.receive(project)
+          else session.importFiles(files)
         }}
       >
         <TopBar lyrics={lyrics} showLyrics={showLyrics} />
         <SeparationStatus />
+        {pending?.projectId === project.id && pending.trackIds.some((id) => project.tracks.some((t) => t.id === id)) && (
+          <div className="work review" role="status">
+            <span>{pending.trackIds.length === 1 ? t('1 new track from {name}. Listen, then keep it or not.', { name: pending.from }) : t('{n} new tracks from {name}. Listen, then keep them or not.', { n: pending.trackIds.length, name: pending.from })}</span>
+            <button className="button small main" onClick={() => { studio.keepTracks(pending.from, pending.trackIds); setPending(undefined) }}>{t('Keep')}</button>
+            <button className="button small" onClick={() => session.attempt(() => { studio.ignoreTracks(pending.trackIds); setPending(undefined) })}>{t('Ignore')}</button>
+          </div>
+        )}
         {state.unsavedTakes.map((take) => (
           <div className="problem" role="alert" key={take.assetId}>
             <span>{t('“{name}” ({time}) is not saved yet. Melo keeps trying. Download it to be safe.', { name: take.name, time: formatTime(take.duration) })}</span>
@@ -505,6 +524,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'keyspeed' && <KeySpeedDialog onClose={close} />}
       {dialog === 'merge' && <MergeDialog onClose={close} />}
+      {dialog === 'collaborate' && <CollaborateDialog onClose={close} />}
       {dialog === 'ai' && <AiDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
       {dialog === 'feedback' && <Feedback onClose={close} />}
@@ -544,6 +564,8 @@ function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: b
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ mode })} />
         <Menu />
+        <button className="button small collab-wide" disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')}>{t('Collaborate')}</button>
+        <IconButton className="collab-narrow" icon="people" label={t('Collaborate')} disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')} />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>{t('Export')}</button>
       </div>
     </header>
