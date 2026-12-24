@@ -33,6 +33,8 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }])
   const root = await page.$eval('html', (h) => getComputedStyle(h).backgroundColor)
   const manifest = await page.evaluate(() => fetch('./manifest.webmanifest').then((r) => r.json()))
+  const scheme = await page.$eval('html', (h) => getComputedStyle(h).colorScheme)
+  check(scheme.includes('only'), `the browser is told not to darken the day mode (${scheme})`)
   check(root === 'rgb(255, 255, 255)' && manifest.background_color === '#ffffff' && manifest.theme_color === '#ffffff', `day is white everywhere (${root}, ${manifest.background_color})`)
   await page.emulateMediaFeatures([])
   check((await background()) === 'rgb(255, 255, 255)' && (await page.$('.hero h1')) !== null, 'a first visit gets a white page and a presentation')
