@@ -2,6 +2,7 @@
 export default {
   'Collaborate': 'Collaborer',
   'Your name': 'Ton nom',
+  'Your name goes with the song, and in the files you export.': 'Ton nom accompagne le morceau et les fichiers que tu exportes.',
   'Artist name': 'Nom d’artiste',
   'Send the song. The other person opens it in Melo Studios, adds their part and sends it back.':
     'Envoie le morceau. L’autre personne l’ouvre dans Melo Studios, ajoute sa partie et te le renvoie.',

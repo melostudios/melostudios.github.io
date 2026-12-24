@@ -42,6 +42,7 @@ export function CollaborateDialog({ onClose }: { onClose: () => void }) {
         <span>{t('Your name')}</span>
         <input value={name} maxLength={MAX_NAME} placeholder={t('Artist name')} onChange={(e) => { setName(e.target.value); setFile(undefined) }} />
       </label>
+      <p className="quiet">{t('Your name goes with the song, and in the files you export.')}</p>
       {voices.length > 0 && voices.length < state.project.tracks.length && (
         <>
           <Segments<'all' | 'voices'> label={t('What to send')} value={what} onChange={(next) => { setWhat(next); setFile(undefined) }} options={[['all', t('Whole song')], ['voices', t('Voices only')]]} />

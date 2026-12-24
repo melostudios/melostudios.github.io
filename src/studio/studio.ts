@@ -1347,7 +1347,9 @@ export class Studio {
   private commentFor(heard: (track: Track) => boolean, range?: { start: number; end: number }): string | undefined {
     const people = contributorsOf({ tracks: this.project.tracks.filter(heard), history: this.project.history })
     // Some tags only hold plain letters.
-    const by = people.length ? `By ${people.join(', ').normalize('NFD').replace(/[^\x20-\x7e]/g, '')}.` : ''
+    // A name written in another alphabet would leave nothing: it is left out, and stays in CREDITS.txt.
+    const plain = people.map((name) => name.normalize('NFD').replace(/[^\x20-\x7e]/g, '').trim()).filter((name) => /[a-z0-9]/i.test(name))
+    const by = plain.length ? `By ${plain.join(', ')}.` : ''
     return [aiStatement(aiIn(this.project, heard, range)), by].filter(Boolean).join(' ') || undefined
   }
 
