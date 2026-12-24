@@ -186,6 +186,7 @@ try {
   check(found === '100', `the tempo of a recording is found by listening (${found} BPM)`)
 
   // A curve drawn under the track: two points, moved and removed like a person would.
+  await click('More')
   await click('Automation')
   const curve = await (await page.waitForSelector('.row.automation .lane')).boundingBox()
   await page.mouse.click(curve.x + 60, curve.y + 20)

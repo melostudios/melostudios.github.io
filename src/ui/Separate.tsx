@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { aiIn } from '../studio/ai'
 import type { NamePart } from '../studio/edit'
-import { isPattern, type Track } from '../studio/model'
+import { isPattern, type Project, type Track } from '../studio/model'
 import type { Split } from '../studio/separation/separator'
 import { AiBadge } from './Ai'
 import { useSession } from './session'
@@ -15,14 +15,24 @@ const nameOf: NamePart = (name, part) => ({
 })[part]()
 
 /** Labelled as AI, and so are the parts it made. Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
+/** A whole song: not a part already, not a beat, not a take of the singer. */
+function canSeparate(project: Project, track: Track) {
+  const takes = new Set(track.takes.map((k) => k.assetId))
+  return track.clips.some(({ assetId }) => {
+    const asset = project.assets[assetId]
+    return !asset.stem && !isPattern(asset) && !takes.has(assetId)
+  })
+}
+
+/** On a track that came out of a separation: it says so in the bar itself, not in a menu. */
+export function SeparatedBadge({ track }: { track: Track }) {
+  const { state } = useSession()
+  return !canSeparate(state.project, track) && aiIn(state.project, (t) => t.id === track.id).length ? <AiBadge made /> : null
+}
+
 export function SeparateButton({ track }: { track: Track }) {
   const { studio, state, attempt, notify, select } = useSession()
-  const takes = new Set(track.takes.map((k) => k.assetId))
-  const whole = (assetId: string) => {
-    const asset = state.project.assets[assetId]
-    return !asset.stem && !isPattern(asset) && !takes.has(assetId)
-  }
-  if (!track.clips.some((c) => whole(c.assetId))) return aiIn(state.project, (t) => t.id === track.id).length ? <AiBadge made /> : null
+  if (!canSeparate(state.project, track)) return null
   const split = (kind: Split, message: string) => () => attempt(async () => {
     const made = await studio.separateVoice(track.id, nameOf, kind)
     if (!made) return

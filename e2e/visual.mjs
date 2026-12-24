@@ -165,7 +165,7 @@ const SCREENS = {
   arrange: () => click('Arrange'),
   mix: () => click('Mix'),
   stage: () => click('Stage'),
-  automation: async () => { await click('Arrange'); if (!(await page.$('.row.automation'))) await click('Automation') },
+  automation: async () => { await click('Arrange'); if (!(await page.$('.row.automation'))) { await click('More'); await click('Automation') } },
   export: async () => { await click('Arrange'); await click('Export') },
   audio: async () => {
     if (page.viewport().width < 721) await click('Menu')
@@ -229,7 +229,7 @@ try {
           await pickTrack(n)
           if (await page.$('dialog[open]')) await close()
           if (!(await page.$('#channel.open'))) await click('Adjust')
-          if (n < 2) await page.$eval('#channel .channel-row > .segments button', (b) => b.click())
+          if (n < 2) await page.$eval('#channel .channel-row .segments button', (b) => b.click())
           await see(name)
           await click('Tone')
           await see(name + '-tone')

@@ -120,6 +120,7 @@ try {
   const selectSong = () => page.click(xpath('Duet')) // Under an empty track for the voice.
   await selectSong()
 
+  await page.click('#channel .more')
   await click('Separate voice')
   await until(() => document.querySelector('.work')?.textContent.includes('Splitting'))
   await page.screenshot({ path: `${SHOTS}/separation-progress.png` })
@@ -129,6 +130,7 @@ try {
   check((await tracks()).length === 2, 'cancelling leaves the project as it was')
 
   // The artist can keep working meanwhile, even take the song away.
+  await page.click('#channel .more')
   await click('Separate voice')
   await until(() => document.querySelector('.work')?.textContent.includes('Splitting'))
   while ((await tracks()).includes('Duet')) await page.click('button[aria-label^="Undo"]')
@@ -139,6 +141,7 @@ try {
 
   // A computer with room for the song, but not for its parts as well.
   await page.evaluate(() => Object.defineProperty(navigator, 'deviceMemory', { value: 0.06, configurable: true }))
+  await page.click('#channel .more')
   await click('Separate voice')
   await page.keyboard.press('Space')
   await until(() => document.querySelector('.clock').textContent > '0:01', 10000)
@@ -186,6 +189,7 @@ try {
   check(true, 'one undo step')
 
   await selectSong()
+  await page.click('#channel .more')
   await click('Voice, drums, bass')
   await until(() => document.querySelectorAll('.track-header').length === 6, 240000)
   const names = (await tracks()).slice(2)
@@ -199,6 +203,7 @@ try {
   await selectSong()
   await page.setOfflineMode(true)
   await page.evaluate(() => [...document.querySelectorAll('.language')].find((b) => b.offsetWidth).click())
+  await page.click('#channel .more')
   await click('Séparer la voix')
   await until(() => document.querySelector('.work')?.textContent.includes('Séparation de'))
   await page.screenshot({ path: `${SHOTS}/separation-french.png` })
@@ -262,6 +267,7 @@ try {
   await (await page.waitForSelector('input[type=file][multiple]')).uploadFile(`${SHOTS}/Long.wav`)
   await until(() => [...document.querySelectorAll('.track-header .track-name')].some((el) => el.textContent === 'Long'))
   await page.click(xpath('Long'))
+  await page.click('#channel .more')
   await click('Séparer la voix')
   await until(() => document.querySelector('.toast.shown')?.textContent.startsWith('On peut séparer 15 minutes'), 5000)
   await page.screenshot({ path: `${SHOTS}/separation-long.png` })

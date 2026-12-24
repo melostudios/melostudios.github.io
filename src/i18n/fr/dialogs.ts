@@ -87,7 +87,7 @@ export default {
   'Type a command': 'Tape une commande',
   'No command found.': 'Aucune commande trouvée.',
   'Play or pause': 'Lecture ou pause',
-  'Split clip at the playhead': 'Couper le clip à la tête de lecture',
+  'Split clip at the playhead': 'Scinder le clip à la tête de lecture',
   'Add a track': 'Ajouter une piste',
   'Record with your microphone': 'Enregistre avec ton micro',
   'Beat machine': 'Boîte à rythmes',

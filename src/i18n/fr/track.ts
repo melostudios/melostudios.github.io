@@ -1,8 +1,8 @@
 /** The selected track: name, icon, voice styles, effects and tuning. */
 export default {
   'Selected track': 'Piste sélectionnée',
-  'Split': 'Couper',
-  'Split at the playhead (T)': 'Couper à la tête de lecture (T)',
+  'Split': 'Scinder',
+  'Split at the playhead (T)': 'Scinder à la tête de lecture (T)',
   'Duplicate': 'Dupliquer',
   'Cut': 'Couper',
   'Paste': 'Coller',
