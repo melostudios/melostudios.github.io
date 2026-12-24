@@ -137,6 +137,35 @@ export const STYLES: Style[] = [
   { group: 'Character', name: mark('Muffled'), hint: mark('Behind a door'), effects: sound({ eq: [40, 3, 600, 0, -24], squeeze: 30, reverb: 0.1 }) },
 ]
 
+/** One-tap ways of staying in tune, family by family. */
+export const TUNE_GROUPS = [mark('Essentials'), mark('Hip-hop'), mark('Hyperpop'), mark('Sci-fi')] as const
+export interface TuneMode {
+  group: (typeof TUNE_GROUPS)[number]
+  name: string
+  hint: string
+  tune: { amount: number; speedMs: number }
+  /** Backing voices to add, in steps of the scale away from the lead. */
+  harmony: number[]
+  /** A sound that goes with it. None leaves the track's own. */
+  effects?: Effects
+}
+const styled = (name: string) => STYLES.find((s) => s.name === name)!.effects
+const mode = (group: TuneMode['group'], name: string, hint: string, amount: number, speedMs: number, harmony: number[] = [], effects?: Effects): TuneMode =>
+  ({ group, name, hint, tune: { amount, speedMs }, harmony, ...(effects && { effects }) })
+export const TUNE_MODES: TuneMode[] = [
+  mode('Essentials', mark('Natural'), mark('Barely heard'), 1, 60),
+  mode('Essentials', mark('Snap'), mark('Clearly tuned'), 1, 0),
+  mode('Essentials', mark('Two voices'), mark('A voice above'), 1, 25, [2]),
+  mode('Essentials', mark('Full stack'), mark('Three more voices'), 1, 25, [2, -2, -5]),
+  mode('Hip-hop', mark('Trap'), mark('Fast and dry'), 1, 8, [], styled('Pop tune')),
+  mode('Hip-hop', mark('Melodic'), mark('Sung rap'), 1, 20, [], styled('Slapback')),
+  mode('Hip-hop', mark('Shadow'), mark('A voice below'), 1, 10, [-2], styled('Power')),
+  mode('Hyperpop', mark('Sugar'), mark('Bright and high'), 1, 0, [4], styled('Bright')),
+  mode('Hyperpop', mark('Glitter'), mark('Two voices above'), 1, 0, [2, 4], styled('Double')),
+  mode('Sci-fi', mark('Android'), mark('Synthetic crowd'), 1, 0, [], styled('Robot choir')),
+  mode('Sci-fi', mark('Swarm'), mark('Many machines'), 1, 0, [2, -2], styled('Choir')),
+]
+
 /** What a voice gets for its first take, so that it sounds good with nothing to set. "Natural" takes it off. */
 export const DEFAULT_VOICE = STYLES.find((s) => s.name === 'Studio')!
 /**

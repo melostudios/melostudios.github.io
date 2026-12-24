@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeSound } from '../src/ui/describe'
+import { TUNE_GROUPS, TUNE_MODES } from '../src/ui/presets'
 
 describe('describing a sound in words', () => {
   it('understands French and English, with or without accents', () => {
@@ -27,5 +28,16 @@ describe('describing a sound in words', () => {
   it('says nothing was understood', () => {
     expect(describeSound('')).toBeNull()
     expect(describeSound('quelque chose de joli')).toBeNull()
+  })
+})
+
+describe('one-tap tuning modes', () => {
+  it('all belong to a family and add sensible voices', () => {
+    for (const mode of TUNE_MODES) {
+      expect(TUNE_GROUPS).toContain(mode.group)
+      expect(new Set(mode.harmony).size).toBe(mode.harmony.length)
+      for (const steps of mode.harmony) expect(Math.abs(steps)).toBeGreaterThan(0)
+    }
+    expect(new Set(TUNE_MODES.map((m) => m.name)).size).toBe(TUNE_MODES.length)
   })
 })
