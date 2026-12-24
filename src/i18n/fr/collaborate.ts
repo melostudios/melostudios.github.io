@@ -6,6 +6,10 @@ export default {
   'Send the song. The other person opens it in Melo Studios, adds their part and sends it back.':
     'Envoie le morceau. L’autre personne l’ouvre dans Melo Studios, ajoute sa partie et te le renvoie.',
   'Invite': 'Inviter',
+  'What to send': 'Quoi envoyer',
+  'Whole song': 'Tout le morceau',
+  'Voices only': 'Les voix seulement',
+  'Send your voices. The other person adds them to their copy of the song.': 'Envoie tes voix. L’autre personne les ajoute à sa copie du morceau.',
   'Send the file': 'Envoyer le fichier',
   'Receive a file': 'Recevoir un fichier',
   'someone else': 'quelqu’un',

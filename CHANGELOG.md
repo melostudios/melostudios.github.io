@@ -36,6 +36,7 @@ First public version.
 - Draw how volume and reverb change along the song.
 - Export the mix, an excerpt, every track or the whole project.
 - Add the tracks of somebody else's copy of a song, without replacing yours.
+- Make a song with others: send it, listen to what comes back, keep it or not, with everybody's name.
 
 ### Your music stays yours
 

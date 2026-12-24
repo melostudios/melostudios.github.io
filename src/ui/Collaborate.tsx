@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { getLanguage, t } from '../i18n'
-import { MAX_NAME } from '../studio/model'
+import { MAX_NAME, voiceTracks } from '../studio/model'
 import { ARTIST } from '../studio/studio'
+import { Segments } from './controls'
 import { Dialog } from './dialogs'
 import { useSession } from './session'
 
@@ -11,9 +12,12 @@ export function CollaborateDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(state.settings[ARTIST] ?? '')
   const [file, setFile] = useState<File>()
   const [working, setWorking] = useState(false)
+  const [what, setWhat] = useState<'all' | 'voices'>('all')
+  const voices = voiceTracks(state.project)
+  const onlyVoices = what === 'voices' && voices.length > 0
   const prepare = () => {
     setWorking(true)
-    attempt(() => studio.invitation(name.trim()).then(setFile).finally(() => setWorking(false)))
+    attempt(() => studio.invitation(name.trim(), onlyVoices).then(setFile).finally(() => setWorking(false)))
   }
   // Sharing has to follow a click at once, which is why the file is prepared first.
   const send = () => attempt(async () => {
@@ -38,7 +42,13 @@ export function CollaborateDialog({ onClose }: { onClose: () => void }) {
         <span>{t('Your name')}</span>
         <input value={name} maxLength={MAX_NAME} placeholder={t('Artist name')} onChange={(e) => { setName(e.target.value); setFile(undefined) }} />
       </label>
-      <p>{t('Send the song. The other person opens it in Melo Studios, adds their part and sends it back.')}</p>
+      {voices.length > 0 && voices.length < state.project.tracks.length && (
+        <>
+          <Segments<'all' | 'voices'> label={t('What to send')} value={what} onChange={(next) => { setWhat(next); setFile(undefined) }} options={[['all', t('Whole song')], ['voices', t('Voices only')]]} />
+          {onlyVoices && <p className="quiet">{voices.map((v) => v.name).join(', ')}</p>}
+        </>
+      )}
+      <p>{onlyVoices ? t('Send your voices. The other person adds them to their copy of the song.') : t('Send the song. The other person opens it in Melo Studios, adds their part and sends it back.')}</p>
       <div className="dialog-actions">
         <button className="button" onClick={() => receive()}>{t('Receive a file')}</button>
         {file

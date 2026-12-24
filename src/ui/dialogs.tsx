@@ -334,6 +334,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       ...(track ? [{ name: t('Rename track, change its icon or color'), run: () => setDialog('track') }] : []),
       ...(track && hasRecording(state.project, track) ? [{ name: t('Turn {name} into notes', { name: track.name }), run: () => session.attempt(() => session.writeNotes(track.id)) }] : []),
       { name: t('Import audio'), run: session.pickFiles },
+      { name: t('Collaborate'), run: () => setDialog('collaborate') },
       { name: t('Tracks from a .melo file'), run: () => setDialog('merge') },
       { name: t('Free music'), run: () => setDialog('library') },
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },

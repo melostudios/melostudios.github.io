@@ -564,7 +564,8 @@ function TopBar({ lyrics, showLyrics }: { lyrics: boolean; showLyrics: (shown: b
         <LanguageSwitch className="wide-only" />
         <ModeSwitch className="wide-only" mode={appearance.mode} onChange={(mode) => setAppearance({ mode })} />
         <Menu />
-        <button className="button small" disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')}>{t('Collaborate')}</button>
+        <button className="button small collab-wide" disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')}>{t('Collaborate')}</button>
+        <IconButton className="collab-narrow" icon="people" label={t('Collaborate')} disabled={busy || !project.tracks.length} onClick={() => setDialog('collaborate')} />
         <button className="button main" disabled={busy || !project.tracks.length} onClick={() => setDialog('export')}>{t('Export')}</button>
       </div>
     </header>

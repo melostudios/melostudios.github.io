@@ -560,3 +560,5 @@ dialog details .credit-form { margin: 12px 0; }
 .history { display: grid; gap: 8px; max-height: 30vh; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .history li { display: grid; }
 .review span { flex: 1; }
+.collab-narrow { display: none; }
+@media (max-width: 1000px) { .collab-wide { display: none; } .collab-narrow { display: inline-flex; } }

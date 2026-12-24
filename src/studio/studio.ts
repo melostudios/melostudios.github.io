@@ -15,7 +15,7 @@ import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './f
 import { History } from './history'
 import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, contributorsOf, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, contributorsOf, voiceTracks, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleCurve, scheduleTrack } from './schedule'
@@ -1352,21 +1352,21 @@ export class Studio {
   }
 
   /** The file to send to somebody who plays on the song: the whole project, with your name on your tracks. */
-  invitation(name: string): Promise<File> {
+  invitation(name: string, voicesOnly = false): Promise<File> {
     this.refuseWhileRecording()
     this.saveSettings({ [ARTIST]: name })
     if (name) this.edit((p) => edits.signTracks(p, name))
-    return this.exportProject()
+    return this.exportProject(voicesOnly ? voiceTracks(this.project) : undefined)
   }
 
-  /** The complete project in a single file, to back up or share. */
-  async exportProject(): Promise<File> {
+  /** The project in a single file, to back up or share: all of it, or only some of its tracks. */
+  async exportProject(only?: Track[]): Promise<File> {
     await this.flush()
     const { project } = this
-    const { file, missing } = await packProject(project, (id) => this.loadAudio(project.id, id))
+    const { file, missing } = await packProject(only ? { ...project, tracks: only } : project, (id) => this.loadAudio(project.id, id))
     if (missing.length) this.set({ problem: `This backup lacks audio that could not be read: ${missing.join(', ')}.` })
     // Not declared as a zip: Safari would add ".zip" to its name.
-    return new File([file], `${this.fileName}.${PROJECT_EXTENSION}`, { type: 'application/octet-stream' })
+    return new File([file], `${this.fileName}${only ? ' (voices)' : ''}.${PROJECT_EXTENSION}`, { type: 'application/octet-stream' })
   }
 
   private get fileName() {

@@ -271,6 +271,12 @@ export const patternOf = (p: Project, track: Track) => track.clips.map((c) => p.
 /** Whether a track holds real sound: a recording or an imported file. */
 export const hasRecording = (p: Project, track: Track) => track.clips.some((c) => !isPattern(p.assets[c.assetId]))
 
+/** The tracks that hold voices: what was recorded here, their copies, and the voice taken out of a song. */
+export function voiceTracks(p: Project): Track[] {
+  const recorded = new Set(p.tracks.flatMap((t) => t.takes.map((take) => take.assetId)))
+  return p.tracks.filter((t) => t.clips.some((c) => recorded.has(c.assetId) || p.assets[c.assetId]?.stem === 'voice'))
+}
+
 /** How long a pattern lasts before it starts again, in seconds. */
 export const patternSeconds = ({ beat, part }: Pick<Asset, 'beat' | 'part'>, tempo: number) =>
   beat ? beatSeconds(beat, tempo) : partSeconds(part!, tempo)

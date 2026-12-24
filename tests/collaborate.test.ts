@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { creditsFile } from '../src/studio/credit'
 import * as edit from '../src/studio/edit'
 import { senderOf } from '../src/studio/merge'
-import { contributorsOf, newProject, newTrack, parseProject, toStored } from '../src/studio/model'
+import { contributorsOf, newProject, newTrack, parseProject, toStored, voiceTracks } from '../src/studio/model'
 
 const song = edit.addTrack(edit.addTrack(newProject(), { ...newTrack('Voice'), id: 'v' }), { ...newTrack('Guitar'), id: 'g', author: 'Léa' })
 
@@ -31,5 +31,17 @@ describe('a song made by several people', () => {
 
   it('names everybody in the credits', async () => {
     expect(await creditsFile([], ['Sam', 'Léa']).text()).toBe('Made by\n\n- Sam\n- Léa\n')
+  })
+})
+
+describe('sending voices only', () => {
+  const asset = (id: string, stem?: 'voice') => ({ id, name: id, type: 'audio/wav', duration: 4, ...(stem && { stem }) })
+  let p = ['take', 'song', 'split'].reduce((q, id) => edit.addAsset(q, asset(id, id === 'split' ? 'voice' : undefined)), newProject())
+  for (const id of ['take', 'song', 'split']) p = edit.addClip(edit.addTrack(p, { ...newTrack(id), id }), id, { id: `c-${id}`, assetId: id, start: 0 })
+  p = { ...p, tracks: p.tracks.map((t) => (t.id === 'take' ? { ...t, takes: [{ id: 'k', name: 'Take 1', assetId: 'take', start: 0, offset: 0, duration: 4 }] } : t)) }
+
+  it('takes what was recorded, its copies and the voice out of a song, not the song itself', () => {
+    const harmony = edit.addHarmony(p, 'take', 4, 'Higher')
+    expect(voiceTracks(harmony).map((t) => t.name)).toEqual(['take', 'Higher', 'split'])
   })
 })

@@ -139,6 +139,18 @@ await studio.importTracks(other, ids, (name) => `${name} (theirs)`)
 
 `merge.ts` lists the tracks that are new or changed (`compareTracks`) and adds the chosen ones. Nothing is replaced: a changed track comes in under yours. The tempo and key of your project stay: beats and notes follow your tempo, and recordings keep their place in seconds.
 
+## A song made by several people
+
+No account and no server: the `.melo` file goes back and forth.
+
+```ts
+const file = await studio.invitation(name)   // saves the name, puts it on unsigned tracks, packs the project
+studio.keepTracks(from, addedIds)             // goes in the history of the song
+studio.ignoreTracks(addedIds)                 // one undo step
+```
+
+The name of the musician is the setting `Artist name`. Each track can carry an `author`, and the project a `history` of who brought what (format 11). Names go in `CREDITS.txt` and in the comment of exported files. They are declared by the people, never checked.
+
 ## Saying where AI is used
 
 `ai.ts` lists the tools that rely on a neural network and how to recognise the sounds they made. The badge in the interface, the summary of the project and the exported files all read it, and [AI.md](AI.md) explains it to musicians. A tool that is not listed there must not ship.
