@@ -37,8 +37,8 @@ After the first visit, the studio also opens without a network.
 | **Record** | Sing over a song, keep every take and pick the best parts. Hear yourself with effects and tuning. The lyrics follow the song, with their pronunciation. |
 | **Work on a voice** | Twelve styles in one click, then EQ, noise clean-up, softer "s" sounds, compressor, warmth, doubling, chorus, echo and reverb. Tuning in the key of the song, and backing voices. |
 | **Create** | A beat machine, seven instruments, a note editor and MIDI keyboards. Hum a melody and an instrument plays it. Free music to sing over, with what its license allows. |
-| **Edit** | Cut, copy, paste, split and duplicate, with a finger or the keyboard. Change the key or the speed of a song. |
-| **Separate** | The voice and the instruments of a song, or its voice, drums and bass. [Uses AI](docs/AI.md), on your device. |
+| **Edit** | Split, trim, fade, cut, copy, paste and duplicate, with a finger or the keyboard. Find the tempo of a song, and change its key or speed. |
+| **Separate** | A song split into voice and instruments, or into voice, drums, bass and the rest. [Uses AI](docs/AI.md), on your device. |
 | **Mix** | Faders, or the **Stage**: slide a track left or right, bring it closer to make it louder. Draw how volume and reverb change, lower the music while you sing, and master in one click. |
 | **Import** | WAV, FLAC, MP3, Opus, M4A and MIDI. |
 | **Export** | The mix, a short excerpt, every track or the whole project, in WAV, FLAC, MP3, and in Opus or M4A where the browser can. |

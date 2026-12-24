@@ -128,7 +128,7 @@ It adds a track per part under the song, and mutes the song. `state.separation` 
 - **All parts together are exactly the original**, because the last one is the song minus the others.
 - **Time and memory:** two parts take about a ninth of the duration on two processor cores, and up to 400 MB per core used (four at most). Four parts take about twice as long. No graphics card is needed.
 - **Length:** 15 minutes at most for all the sounds of a track with two parts, 8 minutes with four. The decoded sound stays in memory.
-- **Quality:** on three complete songs with a known voice, the voice comes out at 5.5 to 10.8 dB (signal to distortion). Drums and bass were only checked by ear of the numbers: instrumental pieces leave the voice almost silent. Good enough to play along or to work on an arrangement, not to replace the original recording.
+- **Quality:** on three complete songs with a known voice, the voice comes out at 5.5 to 10.8 dB (signal to distortion). Drums and bass were only checked on their levels, not by ear. Instrumental pieces leave the voice almost silent. Good enough to play along or to work on an arrangement, not to replace the original recording.
 - **Space:** each part is stored without loss, about 16 MB per minute of stereo song.
 - **Limits:** some of each part is always heard in the others. What is above 16.5 kHz stays with the instruments or the rest. Backing vocals count as voice.
 
@@ -248,6 +248,9 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
 | `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
 | `midi.ts` | MIDI file reader |
+| `stretch.ts` | Changes the key and the speed of a song, one without the other |
+| `duck.ts` | Lowers a track while somebody sings |
+| `merge.ts` | Compares two copies of a song, and adds the chosen tracks |
 | `tempo.ts` | Finds the tempo of a song and where its bars start |
 | `key.ts`, `melody.ts`, `listen.ts`, `listen.worker.ts` | Finds the key of a song and the notes of a melody, in the background |
 | `live-tune.worklet.js` | Pitch correction heard while singing |

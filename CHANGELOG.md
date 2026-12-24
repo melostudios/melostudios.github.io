@@ -8,8 +8,9 @@ First public version.
 
 ### Record
 
-- Sing over a song with a count-in, in time with the music.
-- Keep every take, even after a crash.
+- Sing over a song with a count-in, and hear yourself with effects and tuning.
+- Keep every take, even after a crash, and use the best parts.
+- Measure the delay of your equipment once: it is remembered.
 
 ### Voice
 
@@ -18,19 +19,19 @@ First public version.
 
 ### Create
 
-- Beat machine, instruments, note editor and MIDI.
+- Beat machine, seven instruments, note editor and MIDI.
 - Hum a melody and an instrument plays it.
 
 ### Songs
 
-- Import your audio, or sing over free music.
+- Import your audio, or sing over eight free instrumentals.
 - Find the tempo of a song, and change its key or speed.
-- Lyrics on screen, with their pronunciation.
-- Separate the voice from the instruments, drums and bass too. Uses AI, on your device.
+- Find lyrics, and follow them with their pronunciation.
+- Split a song into voice and instruments, or voice, drums, bass and the rest. Uses AI, on your device.
 
 ### Edit and mix
 
-- Cut, copy, paste and duplicate, with a finger or the keyboard.
+- Split, trim, fade, copy, paste and duplicate, with a finger or the keyboard.
 - Mix with faders or on the Stage, and master in one click.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
@@ -39,12 +40,13 @@ First public version.
 
 - Make a song with others: send the whole song, or your voices only.
 - Hear what comes back, then keep it or ignore it. Nothing of yours is replaced.
+- Take only the tracks you want from another copy of the song.
 - Everybody's name stays on their tracks and in the exported files.
 - No account and no server: you send the file the way you like.
 
 ### Export
 
-- The mix, an excerpt, every track or the whole project.
+- The mix, a short excerpt, every track or the whole project.
 
 ### Your music stays yours
 
