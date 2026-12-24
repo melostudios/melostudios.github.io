@@ -13,7 +13,7 @@ First public version.
 
 ### Voice
 
-- Eight styles in one click, and a full set of effects.
+- Twelve styles in one click, and a full set of effects.
 - Tuning in the key of the song, and backing voices.
 
 ### Create
