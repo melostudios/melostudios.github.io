@@ -40,7 +40,7 @@ jobs:
       # The package server is sometimes very slow: ask again rather than wait.
       - run: |
           for attempt in 1 2 3; do
-            sudo timeout 90 sh -c 'apt-get update && apt-get install -y pulseaudio pulseaudio-utils' && exit 0
+            sudo timeout 90 sh -c 'dpkg --configure -a && apt-get update && apt-get install -y pulseaudio pulseaudio-utils' && exit 0
           done
           exit 1
       - run: pulseaudio --start --exit-idle-time=-1

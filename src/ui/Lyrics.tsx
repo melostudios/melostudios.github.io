@@ -146,7 +146,7 @@ function Sing({ lyrics: { lines }, soundOf, timed }: { lyrics: Lyrics; soundOf?:
     <div className="lyric-lines" ref={box} lang={languageOf(lines)} onWheel={byHand} onTouchMove={byHand} onPointerDown={byHand}>
       {lines.map((line, i) => (
         <button
-          key={i} dir="auto" className={i === current ? 'lyric on' : timed && i < current ? 'lyric past' : 'lyric'} aria-current={i === current || undefined}
+          key={i} dir="auto" className={i === current ? 'lyric on' : timed ? (i < current ? 'lyric past' : 'lyric waiting') : 'lyric'} aria-current={i === current || undefined}
           disabled={line.at === undefined || state.recordingTrackId !== null} onClick={() => studio.seek(line.at!)}
         >
           {line.text || '\u00a0'}
