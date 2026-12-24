@@ -111,7 +111,8 @@ try {
       wide[kind] = { sides: maxDiff(l.slice(0, SR), r.slice(0, SR)), level: rms(out, 0.2, 0.9) / rms(dry, 0.2, 0.9) }
     }
     const presets = []
-    for (const { id: preset, effects } of VOICE_PRESETS) {
+    const styles = (await import('/src/ui/presets.ts')).STYLES.map((s) => ({ id: s.name, effects: s.effects }))
+    for (const { id: preset, effects } of [...VOICE_PRESETS, ...styles]) {
       const out = await render(effects)
       const peak = out.getChannelData(0).reduce((m, v) => Math.max(m, Math.abs(v)), 0)
       presets.push([preset, +peak.toFixed(2)])
@@ -129,7 +130,7 @@ try {
   check(effects.colour[0.3].third > 0.005 && effects.colour[1].third > 0.1 && effects.colour[1].between < 0.001, 'saturation adds harmonics, without false ones')
   check(Object.values(effects.colour).every((c) => c.level > 0.6 && c.level < 1.3), 'saturation keeps the loudness')
   check(Object.values(effects.wide).every((w) => w.sides > 0.05 && w.level > 0.5 && w.level < 2), 'doubling and chorus widen the voice')
-  check(effects.presets.every(([, peak]) => peak > 0.05 && peak <= 1), 'every voice preset gives a healthy level')
+  check(effects.presets.every(([, peak]) => peak > 0.05 && peak <= 1), 'every voice preset and style gives a healthy level')
 
   const tuned = await page.evaluate(async () => {
     const s = window.studio

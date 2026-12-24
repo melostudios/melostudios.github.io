@@ -265,7 +265,7 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function TrackDialog({ onClose }: { onClose: () => void }) {
-  const { studio, track, appearance } = useSession()
+  const { studio, track, appearance, duplicateTrack } = useSession()
   if (!track) return null
   const set = (change: { name?: string; icon?: string; color?: number }) => studio.edit((p) => edit.updateTrack(p, track.id, change))
   const colors = TRACK_COLORS[appearance.theme]
@@ -297,7 +297,7 @@ export function TrackDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <TrackCredits track={track} />
-      <div className="dialog-actions"><button className="button main" onClick={onClose}>{t('Done')}</button></div>
+      <div className="dialog-actions"><button className="button" onClick={() => { duplicateTrack(track.id); onClose() }}>{t('Duplicate track')}</button><button className="button main" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
 }
@@ -323,6 +323,10 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: t('Metronome'), shortcut: 'K', run: () => studio.setMetronome(!state.metronome) },
       { name: t('Split clip at the playhead'), shortcut: 'T', run: session.splitClips },
       { name: t('Duplicate clip'), shortcut: '⌘D', run: session.duplicateClips },
+      { name: t('Copy clip'), shortcut: '⌘C', run: session.copyClips },
+      { name: t('Cut clip'), shortcut: '⌘X', run: session.cutClips },
+      { name: t('Paste at the playhead'), shortcut: '⌘V', run: session.pasteClips },
+      ...(track ? [{ name: t('Duplicate track'), run: () => session.duplicateTrack(track.id) }] : []),
       { name: t('Delete clip'), shortcut: '⌫', run: session.removeClips },
       { name: t('Add a voice track'), run: session.addTrack },
       { name: t('Add a beat'), run: session.addBeat },

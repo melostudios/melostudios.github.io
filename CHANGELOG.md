@@ -13,13 +13,14 @@ First public version.
 
 ### Voice
 
-- Eight styles in one click, and a full set of effects.
+- Twelve styles in one click, and a full set of effects.
 - Tuning in the key of the song, and backing voices.
 
 ### Create
 
 - Beat machine, instruments, note editor and MIDI.
 - Hum a melody and an instrument plays it.
+- Copy, cut and paste clips, and duplicate a track, by touch or keyboard.
 
 ### Songs
 
