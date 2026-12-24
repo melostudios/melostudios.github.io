@@ -290,7 +290,7 @@ export class Studio {
   /** Starts the studio with a new, empty project. `settings` are those of the interface, to be kept in the folder with ours. */
   static async create(options: { database?: string; latencyHint?: AudioContextLatencyCategory | number; settings?: Setting[] } = {}): Promise<Studio> {
     const storage = await Storage.open(options.database)
-    const ctx = new AudioContext({ latencyHint: options.latencyHint ?? 'interactive' })
+    const ctx = await openContext(options.latencyHint ?? 'interactive')
     const studio = new Studio(ctx, await Mixer.create(ctx), storage, new History(newProject()))
     studio.allSettings = [...(options.settings ?? []), ...AUDIO_SETTINGS]
     await studio.adopt(studio.project)
@@ -1995,6 +1995,18 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       .catch(reject)
   })
 }
+
+/**
+ * The audio engine runs at the rate of the sound output, but no higher than 48 kHz: an output set to
+ * 96 or 192 kHz would multiply the work and the size of every take for nothing anybody can hear.
+ */
+async function openContext(latencyHint: AudioContextLatencyCategory | number): Promise<AudioContext> {
+  const ctx = new AudioContext({ latencyHint })
+  if (ctx.sampleRate <= HIGHEST_RATE) return ctx
+  await ctx.close()
+  return new AudioContext({ latencyHint, sampleRate: HIGHEST_RATE })
+}
+const HIGHEST_RATE = 48_000
 
 /** Says why the microphone could not be opened. Only here: elsewhere a refusal is about something else. */
 function microphoneRefused(error: unknown): never {
