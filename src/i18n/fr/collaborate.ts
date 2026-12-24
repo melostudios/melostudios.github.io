@@ -1,5 +1,7 @@
 /** Working on a song with other people. */
 export default {
+  'Received a .melo file in Messages? On iPhone or iPad, tap it, then the share button, then “Save to Files”. Then open it here with “Receive a file”, or with “Open a .melo file” on the home screen.':
+    'Fichier .melo reçu dans Messages ? Sur iPhone ou iPad, touche-le, puis le bouton de partage, puis « Enregistrer dans Fichiers ». Ouvre-le ensuite ici avec « Recevoir un fichier », ou avec « Ouvrir un fichier .melo » à l’accueil.',
   'Collaborate': 'Collaborer',
   'Your name': 'Ton nom',
   'Your name goes with the song, and in the files you export.': 'Ton nom accompagne le morceau et les fichiers que tu exportes.',

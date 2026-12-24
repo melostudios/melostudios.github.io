@@ -49,6 +49,7 @@ export function CollaborateDialog({ onClose }: { onClose: () => void }) {
         </>
       )}
       <p>{onlyVoices ? t('Send your voices. The other person adds them to their copy of the song.') : t('Send the song. The other person opens it in Melo Studios, adds their part and sends it back.')}</p>
+      <p className="quiet">{t('Received a .melo file in Messages? On iPhone or iPad, tap it, then the share button, then “Save to Files”. Then open it here with “Receive a file”, or with “Open a .melo file” on the home screen.')}</p>
       <div className="dialog-actions">
         <button className="button" onClick={() => receive()}>{t('Receive a file')}</button>
         {file
