@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 9
+export const FORMAT_VERSION = 10
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -23,6 +23,12 @@ export const SONG_PARTS = ['voice', 'instruments', 'drums', 'bass', 'other'] as 
 /** A song is split either into voice and instruments, or into voice, drums, bass and the rest (`other`). */
 export type SongPart = (typeof SONG_PARTS)[number]
 
+export interface Shift {
+  from: string
+  semitones: number
+  speed: number
+}
+
 export interface Asset {
   id: string
   name: string
@@ -31,6 +37,8 @@ export interface Asset {
   duration: number
   /** What was taken out of a song, if this is not a whole one. */
   stem?: SongPart
+  /** Made from another sound by changing its key or speed: that sound, and the change. */
+  shift?: Shift
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
   /** For instruments: the notes to play. Works like `beat`. */
@@ -158,15 +166,32 @@ export function mentionedAudio(raw: unknown): Set<string> {
 }
 
 /** The recordings and patterns that clips and takes play. */
-export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
+export const playedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatMap((t) => [...t.clips, ...t.takes].map((c) => c.assetId)))
+
+/**
+ * Adds, to sounds that are used, the ones they were made from by changing the key or the speed:
+ * those are not played, but going back to them must stay possible, so they are kept everywhere.
+ */
+export function withOriginals(ids: Set<string>, assets: unknown): Set<string> {
+  const all = (typeof assets === 'object' && assets !== null ? assets : {}) as Record<string, { shift?: { from?: unknown } } | undefined>
+  // A file that was written by hand, or damaged, may name an original that is not there.
+  for (const id of [...ids]) {
+    const from = all[id]?.shift?.from
+    if (typeof from === 'string' && Object.hasOwn(all, from)) ids.add(from)
+  }
+  return ids
+}
+
+/** What the project needs: what is played, and the originals of changed songs. */
+export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOriginals(playedAssets(p), p.assets)
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8) or drums and bass (9) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9) or a change of key (10) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -247,6 +272,11 @@ export function snapTime(p: Project, time: number, division = 1): number {
  * Rebuilds a project from untrusted JSON (a shared file, or older saved data). Unknown fields are
  * dropped, numbers are clamped, and clips that make no sense are refused.
  */
+function parseShift(raw: unknown): Shift {
+  const s = object(raw, 'shift')
+  return { from: identifier(s.from), semitones: number(s.semitones, -12, 12, 0), speed: number(s.speed, 0.5, 1.5, 1) }
+}
+
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
   if (!READABLE.includes(p.version as number)) {
@@ -269,6 +299,7 @@ export function parseProject(data: unknown): Project {
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
       duration: number(a.duration, 0, MAX_DURATION, 0),
       ...(SONG_PARTS.includes(a.stem as SongPart) && { stem: a.stem as SongPart }),
+      ...(a.shift !== undefined && { shift: parseShift(a.shift) }),
       ...(beat && { beat }),
       ...(part && { part }),
       ...(credit && { credit }),

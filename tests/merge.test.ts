@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as edit from '../src/studio/edit'
 import { addTracksFrom, compareTracks } from '../src/studio/merge'
-import { newProject, newTrack, type Asset } from '../src/studio/model'
+import { newProject, newTrack, parseProject, toStored, usedAssets, type Asset } from '../src/studio/model'
 
 const asset = (id: string): Asset => ({ id, name: id, type: 'audio/wav', duration: 10 })
 const song = { ...newTrack('Song'), id: 'song' }
@@ -30,6 +30,16 @@ describe('tracks from another copy of the song', () => {
     expect(new Set(project.tracks.flatMap((t) => t.clips.map((c) => c.id))).size).toBe(3)
     // Importing the same file again brings nothing.
     expect(compareTracks(project, theirs)).toEqual([])
+  })
+
+  it('brings the original of a song whose key was changed', () => {
+    const changed = edit.shiftSongs(edit.addTrack(edit.addAsset(newProject(), asset('o')), { ...newTrack('Loop'), id: 'loop' }), new Map())
+    const loop = edit.addClip(changed, 'loop', { id: 'c4', assetId: 'o', start: 0 })
+    const higher = edit.shiftSongs(loop, new Map([['o', { ...asset('o2'), shift: { from: 'o', semitones: 2, speed: 1 } }]]))
+    const { project, sounds } = addTracksFrom(mine, higher, ['loop'], (n) => n)
+    expect(sounds.map((s) => s.from).sort()).toEqual(['o', 'o2'])
+    const read = parseProject(JSON.parse(JSON.stringify(toStored(project))))
+    expect([...usedAssets(read)].sort()).toEqual(['a', 'o', 'o2'])
   })
 
   it('keeps your tempo and key', () => {

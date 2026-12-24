@@ -355,6 +355,51 @@ export function addSeparated(p: Project, trackId: string, assets: SeparatedAsset
   return updateTrack(next, trackId, { muted: true, solo: false })
 }
 
+/** The imported songs of a project: what its key and speed changes apply to. Not takes, beats or notes. */
+export function songAssets(p: Project): Asset[] {
+  const takes = new Set(p.tracks.flatMap((t) => t.takes.map((k) => k.assetId)))
+  return [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.assetId)))]
+    .filter((id) => !takes.has(id) && !isPattern(p.assets[id]))
+    .map((id) => p.assets[id])
+}
+
+/**
+ * Puts the new version of each song in place of the old one. A slower or faster song takes its
+ * clips with it. When there is nothing else in the project, the whole song follows: tempo, loop,
+ * lyrics and curves.
+ */
+export function shiftSongs(p: Project, made: Map<string, Asset>): Project {
+  const first = [...made][0]
+  if (!first) return p
+  const [oldId, asset] = first
+  const before = p.assets[oldId].shift ?? { semitones: 0, speed: 1 }
+  const after = asset.shift ?? { semitones: 0, speed: 1 }
+  const k = before.speed / after.speed
+  const semitones = after.semitones - before.semitones
+  const alone = p.tracks.every((t) => t.clips.every((c) => made.has(c.assetId)))
+  let next = p
+  for (const a of made.values()) if (!next.assets[a.id]) next = addAsset(next, a)
+  const change = (c: Clip): Clip => {
+    const a = made.get(c.assetId)
+    if (!a) return c
+    const offset = Math.min(c.offset * k, a.duration - MIN_CLIP)
+    return fitFades({ ...c, assetId: a.id, start: c.start * k, offset, duration: Math.min(c.duration * k, a.duration - offset), fadeIn: c.fadeIn * k, fadeOut: c.fadeOut * k })
+  }
+  return {
+    ...next,
+    tracks: next.tracks.map((t) => {
+      const follows = t.clips.some((c) => made.has(c.assetId))
+      const tune = semitones ? { ...t.tune, key: (((t.tune.key + semitones) % 12) + 12) % 12 } : t.tune
+      return { ...t, tune, ...((alone || follows) && retimed(t, (at) => at * k)), clips: t.clips.map(change).sort(byStart) }
+    }),
+    ...(alone && {
+      tempo: Math.min(300, Math.max(20, p.tempo / k)),
+      loop: { ...p.loop, start: p.loop.start * k, end: p.loop.end * k },
+      ...(p.lyrics && { lyrics: { ...p.lyrics, lines: p.lyrics.lines.map((l) => (l.at === undefined ? l : { ...l, at: l.at * k })) } }),
+    }),
+  }
+}
+
 /** Sets the key of the song: the one every voice is corrected to. */
 export function setKey(p: Project, { key, scale, cents = 0 }: { key: number; scale: Scale; cents?: number }): Project {
   return { ...p, tracks: p.tracks.map((t) => ({ ...t, tune: { ...t.tune, key, scale, cents } })) }

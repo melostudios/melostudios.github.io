@@ -62,6 +62,18 @@ studio.edit((p) => edit.updateTrack(p, id, { tune: { ...track.tune, on: true, ke
 - It works on one voice at a time, not on chords or a full song.
 - With `setMonitoring`, singers hear a live version of it, about 3 ms later than without (`live-tune.worklet.js`). The recording stays untouched: the take is corrected afterwards, more precisely, with the same settings. A `harmony` is not heard live.
 
+## Key and speed of a song
+
+```ts
+await studio.changeKeyAndSpeed(-2, 0.9)   // two semitones down, at 90 %
+await studio.changeKeyAndSpeed(0, 1)      // as imported
+```
+
+- It applies to the imported songs (`songAssets`), never to takes, beats or notes. Both values count from the songs as imported: changing them again starts from the originals.
+- `stretch.ts` runs [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (MIT) in an offline audio context; new sound files are stored next to the originals, which stay.
+- The original stays part of the project (`usedAssets`): loaded, saved, copied to the folder and put in the `.melo` file. Such a project is stored as format 10.
+- The tune key follows the semitones. When nothing else is in the project, the tempo, loop, lyrics and curves follow the speed; otherwise recordings stay where they are.
+
 ## Tempo of a song
 
 ```ts

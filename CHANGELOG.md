@@ -26,6 +26,7 @@ First public version.
 
 - Import your audio, or sing over free music.
 - Find the tempo of a song by listening.
+- Change the key and the speed of a song, one without the other.
 - Lyrics on screen, with their pronunciation.
 - Separate the voice from the instruments, or the voice, drums and bass. Uses AI, on your device.
 

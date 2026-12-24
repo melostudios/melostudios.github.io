@@ -8,7 +8,7 @@ import {
 } from '../lyrics/lyrics'
 import { pronounce } from '../lyrics/pronounce'
 import { readCredit } from '../studio/codecs'
-import { projectDuration, usedAssets, type Asset, type Project } from '../studio/model'
+import { projectDuration, playedAssets, type Asset, type Project } from '../studio/model'
 import { Field, IconButton, Segments, Switch } from './controls'
 import { formatTime } from './format'
 import { useFrame, useSession } from './session'
@@ -245,7 +245,7 @@ function Finder({ onPick }: { onPick: (lyrics: FoundLyrics) => void }) {
 
 /** The longest file that was imported, which is often a whole song. */
 function importedSong(project: Project): Asset | undefined {
-  const songs = [...usedAssets(project)].map((id) => project.assets[id]).filter((a) => a && !a.beat && !a.part && !a.stem && a.duration > 60 && a.name !== 'Recording')
+  const songs = [...playedAssets(project)].map((id) => project.assets[id]).filter((a) => a && !a.beat && !a.part && !a.stem && a.duration > 60 && a.name !== 'Recording')
   return songs.sort((a, b) => b.duration - a.duration)[0]
 }
 
