@@ -2,7 +2,7 @@ import type { Beat } from './beat'
 import type { Credit } from './credit'
 import type { Scale } from './tune'
 import {
-  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack,
+  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, cleanPoints, rideNames, type Point, type Ride,
   patternSeconds, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type SongPart, type Take, type Track,
 } from './model'
@@ -132,6 +132,23 @@ export function moveClips(p: Project, clipIds: string[], delta: number, trackDel
   return { ...p, tracks }
 }
 
+/** Replaces one curve of a track. Without points, the curve goes away. */
+export function setPoints(p: Project, trackId: string, ride: Ride, points: Point[]): Project {
+  const track = p.tracks.find((t) => t.id === trackId)
+  if (!track) throw new Error('Unknown track.')
+  const curves = { ...track.automation, [ride]: cleanPoints(points, ride) }
+  if (!curves[ride]!.length) delete curves[ride]
+  const { automation: _, ...bare } = track
+  return { ...p, tracks: p.tracks.map((t) => (t === track ? { ...bare, ...(Object.keys(curves).length && { automation: curves }) } : t)) }
+}
+
+/** The curves of a track, with their times changed. */
+function retimed({ automation }: Track, time: (t: number) => number): Pick<Track, 'automation'> {
+  if (!automation) return {}
+  const entries = rideNames.flatMap((ride) => (automation[ride] ? [[ride, cleanPoints(automation[ride].map((p) => ({ ...p, time: time(p.time) })), ride)]] : []))
+  return { automation: Object.fromEntries(entries) }
+}
+
 /**
  * Moves the recordings and the words of the song together, by less than a bar, so that the moment
  * `after` seconds into a clip falls on a bar line. Beats and notes already follow the grid.
@@ -152,7 +169,7 @@ export function lineUp(p: Project, clipId: string, after: number): Project {
       if (!t.clips.some(recorded)) return t
       const moved = t.clips.filter(recorded).map((c) => ({ ...c, start: c.start + delta }))
       const still = t.clips.filter((c) => !recorded(c))
-      return { ...t, clips: [...moved.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), still), ...moved].sort(byStart) }
+      return { ...t, ...retimed(t, (at) => at + delta), clips: [...moved.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), still), ...moved].sort(byStart) }
     }),
     loop: { ...p.loop, start: Math.max(0, p.loop.start + delta), end: Math.max(0, p.loop.end + delta) },
     ...(p.lyrics && { lyrics: { ...p.lyrics, lines: p.lyrics.lines.map((l) => (l.at === undefined ? l : { ...l, at: Math.max(0, l.at + delta) })) } }),
@@ -408,7 +425,7 @@ export function setTempo(p: Project, tempo: number): Project {
       })
       // On a track that mixes both, a recording is never covered by a pattern that grows.
       const still = t.clips.filter((c) => !follows(c))
-      return { ...t, clips: [...still.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), moved), ...still].sort(byStart) }
+      return { ...t, ...retimed(t, (at) => at * k), clips: [...still.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), moved), ...still].sort(byStart) }
     }),
   }
 }

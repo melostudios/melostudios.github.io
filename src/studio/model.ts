@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 7
+export const FORMAT_VERSION = 8
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -92,6 +92,17 @@ export interface Tune {
   cents: number
 }
 
+/** What can change while the song plays. The volume multiplies the fader, the reverb adds to the one of the track. */
+export const RIDES = { volume: { rest: 1, max: 2 }, reverb: { rest: 0, max: 1 } } as const
+export type Ride = keyof typeof RIDES
+export const rideNames = Object.keys(RIDES) as Ride[]
+/** A moment of an automation curve: between two of them the value moves in a straight line. */
+export interface Point {
+  time: number
+  value: number
+}
+export const MAX_POINTS = 500
+
 export interface Track {
   id: string
   name: string
@@ -108,6 +119,8 @@ export interface Track {
   /** Sorted by start, never overlapping. */
   clips: Clip[]
   takes: Take[]
+  /** Curves drawn over the song. Undefined when there are none. */
+  automation?: Partial<Record<Ride, Point[]>>
 }
 
 export interface Project {
@@ -147,11 +160,11 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6) or mastering (7) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7) or automation (8) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -312,6 +325,7 @@ export function parseProject(data: unknown): Project {
         solo: t.solo === true,
         effects: parseEffects(t.effects),
         tune: parseTune(t.tune),
+        ...parseAutomation(t.automation),
         takes: list(t.takes).map((rawTake): Take => {
           const k = object(rawTake, 'take')
           return { id: unique(k.id), name: text(k.name, 'Take'), ...placement(k, assets) }
@@ -326,6 +340,29 @@ export function parseProject(data: unknown): Project {
       }
     }),
   }
+}
+
+/** Sorted, within bounds, and no more than `MAX_POINTS` per curve. */
+export function cleanPoints(points: Point[], ride: Ride): Point[] {
+  const { max } = RIDES[ride]
+  return points
+    .map(({ time, value }) => ({ time: Math.min(MAX_DURATION, Math.max(0, time)), value: Math.min(max, Math.max(0, value)) }))
+    .sort((a, b) => a.time - b.time)
+    .slice(0, MAX_POINTS)
+}
+
+function parseAutomation(raw: unknown): Pick<Track, 'automation'> {
+  if (raw === undefined) return {}
+  const source = object(raw, 'automation')
+  const found = rideNames.flatMap((ride) => {
+    if (source[ride] === undefined) return []
+    const points = list(source[ride]).map((point) => {
+      const q = object(point, 'point')
+      return { time: number(q.time, 0, MAX_DURATION, 0), value: number(q.value, 0, RIDES[ride].max, RIDES[ride].rest) }
+    })
+    return points.length ? [[ride, cleanPoints(points, ride)]] : []
+  })
+  return found.length ? { automation: Object.fromEntries(found) } : {}
 }
 
 /** Shortens fades that no longer fit in the clip. */

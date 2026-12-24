@@ -109,7 +109,7 @@ const clock = (seconds: number) => {
 }
 const side = (pan: number) => (Math.abs(pan) < 0.005 ? 'centre' : `${Math.round(Math.abs(pan) * 100)} % ${pan < 0 ? 'left' : 'right'}`)
 
-function effects({ effects: e, tune }: Track): string[] {
+function effects({ effects: e, tune, automation }: Track): string[] {
   const key = `${NOTES[tune.key]} ${tune.scale}`
   return [
     tune.on && `pitch correction (${tune.scale in SCALES && tune.scale !== 'chromatic' ? key : 'nearest note'}, ${Math.round(tune.amount * 100)} %${tune.harmony ? `, harmony ${tune.harmony > 0 ? '+' : ''}${tune.harmony}` : ''})`,
@@ -122,6 +122,7 @@ function effects({ effects: e, tune }: Track): string[] {
     e.chorus.on && 'chorus',
     e.delay.on && `delay (${Math.round(e.delay.seconds * 1000)} ms)`,
     e.reverb > 0 && `reverb (${Math.round(e.reverb * 100)} %)`,
+    !!automation && 'automation',
   ].filter((x) => x !== false)
 }
 

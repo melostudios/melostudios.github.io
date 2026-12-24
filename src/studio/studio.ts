@@ -13,10 +13,10 @@ import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './f
 import { History } from './history'
 import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
-import { scheduleTrack } from './schedule'
+import { scheduleCurve, scheduleTrack } from './schedule'
 import { refuseTooLong } from './separation/dsp'
 import { separate, type Separation } from './separation/separator'
 import { Storage, type ProjectStore, type ProjectSummary, type RecordingSession } from './storage'
@@ -1255,6 +1255,8 @@ export class Studio {
       scheduleTrack(offline, mixer.input(track.id), track.clips, (id) => buffers(id, track), segment, (e) => {
         throw e // An export is complete, or fails.
       })
+      const rides = mixer.rides(track.id)!
+      for (const name of rideNames) scheduleCurve(rides[name], track.automation?.[name] ?? [], RIDES[name].rest, segment)
     }
     const mix = await offline.startRendering()
     return bare ? mix : onTime(mix)

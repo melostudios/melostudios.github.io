@@ -214,6 +214,40 @@ try {
   // Alone, a 100 Hz wave at this level moves by 0.0033 at most from one sample to the next.
   check(mastered.loud > 0.23 && mastered.seconds > 2 && mastered.jump < 0.005, 'mastering is turned on and off while playing, without a click')
 
+  const automated = await page.evaluate(async () => {
+    const s = studio
+    await solo(sine(100, 4, 0.4))
+    const { id } = s.project.tracks[0]
+    s.edit((p) => edit.setPoints(p, id, 'volume', [{ time: 1, value: 1 }, { time: 2, value: 0 }, { time: 3, value: 2 }]))
+    const out = await left()
+    const around = (t) => peak(out.slice(Math.round((t - 0.05) * SR), Math.round((t + 0.05) * SR)))
+    const levels = [0.5, 1.5, 2.02, 3.5].map(around)
+    const stored = model.toStored(s.project).version
+    // While it plays, then over the end of a loop.
+    s.edit((p) => ({ ...p, loop: { on: true, start: 0.5, end: 2.5 } }))
+    const { heard, tap, all } = await listen()
+    s.mixer.meterNode.connect(tap)
+    s.seek(0.5)
+    await s.play()
+    await sleep(1400)
+    const faded = peak(all().slice(-Math.round(0.02 * SR)))
+    await sleep(1200)
+    s.edit((p) => edit.setPoints(p, id, 'volume', [{ time: 0, value: 0.5 }]))
+    await sleep(600)
+    const x = all()
+    await s.stop()
+    s.mixer.meterNode.disconnect(tap)
+    s.edit((p) => edit.setPoints({ ...p, loop: { ...p.loop, on: false } }, id, 'volume', []))
+    const back = await left()
+    return { levels, stored, faded, jump: jump(x), after: peak(x.slice(-Math.round(0.1 * SR))), back: maxDiff(back, sine(100, 4, 0.4)) }
+  })
+  console.log(JSON.stringify(automated))
+  // Peaks of 0.1 s windows: a window in a slope gives its highest end.
+  const [full, half, gone, doubled] = automated.levels
+  check(Math.abs(full - 0.4) < 0.01 && Math.abs(half - 0.22) < 0.01 && gone < 0.06 && Math.abs(doubled - 0.8) < 0.02 && automated.stored === 8, 'the volume follows its curve in an export')
+  check(automated.faded < 0.25 && automated.jump < 0.02 && Math.abs(automated.after - 0.2) < 0.02, 'it follows it while playing, without a click, and changes at once')
+  check(automated.back < 1e-6, 'without points, the mix is as before')
+
   const cuts = await page.evaluate(async () => {
     const wave = sine(100, 3, 0.5)
     await solo(wave)

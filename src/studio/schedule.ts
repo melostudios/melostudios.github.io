@@ -1,4 +1,4 @@
-import { clipEnd, type Clip } from './model'
+import { clipEnd, type Clip, type Point } from './model'
 
 /** Cutting a sound in the middle of a wave makes a click: every cut gets a fade this short, in seconds. */
 const EDGE = 0.003
@@ -47,6 +47,33 @@ export function withSoftEdges(clip: Clip, others: Clip[], audioDuration: number,
     else fadeOut = Math.min(EDGE, duration - fadeIn)
   }
   return { ...clip, fadeIn, fadeOut, duration }
+}
+
+/** Time to move to a new value, so that it does not click. */
+const GLIDE = 0.005
+
+/** Value of a curve at a moment of the song. */
+export function valueAt(points: Point[], time: number, rest: number): number {
+  const next = points.findIndex((p) => p.time >= time)
+  if (next === -1) return points.at(-1)?.value ?? rest
+  if (next === 0) return points[0].value
+  const [a, b] = [points[next - 1], points[next]]
+  return b.time === a.time ? b.value : a.value + ((b.value - a.value) * (time - a.time)) / (b.time - a.time)
+}
+
+/**
+ * Makes a setting follow a curve over a segment. With `glide`, the setting moves over to it from the
+ * value it has; without, it starts right on it.
+ */
+export function scheduleCurve(param: AudioParam, points: Point[], rest: number, segment: Segment, notBefore = segment.at, glide = false) {
+  const origin = segment.at - segment.from
+  const from = Math.max(segment.from, notBefore - origin)
+  if (from >= segment.to) return
+  const start = glide ? Math.min(segment.to, from + GLIDE) : from
+  if (glide) param.linearRampToValueAtTime(valueAt(points, start, rest), origin + start)
+  else param.setValueAtTime(valueAt(points, from, rest), origin + from)
+  for (const point of points) if (point.time > start && point.time < segment.to) param.linearRampToValueAtTime(point.value, origin + point.time)
+  if (segment.to !== Infinity && segment.to > start) param.linearRampToValueAtTime(valueAt(points, segment.to, rest), origin + segment.to)
 }
 
 /**

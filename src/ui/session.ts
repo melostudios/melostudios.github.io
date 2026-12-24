@@ -25,6 +25,9 @@ export interface Session {
   /** The track whose takes are unfolded on the timeline. */
   takesId: string | null
   showTakes: (trackId: string | null) => void
+  /** The track whose automation is unfolded on the timeline. */
+  automationId: string | null
+  showAutomation: (trackId: string | null) => void
   /** Files are being read: the project must stay open until they are in. */
   importing: boolean
   /** The settings of the selected track are open. */
