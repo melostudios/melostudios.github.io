@@ -24,12 +24,14 @@ const db = (gain: number) => 20 * Math.log10(gain)
 /**
  * Finds the gain that brings a mix to the loudness of music sites. `measure` gives the loudness of the
  * mix once mastered with a gain. Null when there is nothing to hear.
+ * `guess` is the gain found last time: after a small change to the song it is right, or nearly so,
+ * and each try saved is a pass over the whole song.
  */
-export async function findMastering(mix: Float32Array[], sampleRate: number, measure: (gain: number) => Promise<number>): Promise<Mastering | null> {
+export async function findMastering(mix: Float32Array[], sampleRate: number, measure: (gain: number) => Promise<number>, guess?: number): Promise<Mastering | null> {
   const before = loudness(mix, sampleRate)
   if (before === -Infinity) return null
   const most = PEAK_DB - db(truePeak(mix)) + MOST_LIMITING
-  let at = Math.min(most, TARGET_LUFS - before)
+  let at = Math.min(most, guess && guess > 0 ? db(guess) : TARGET_LUFS - before)
   let slope = 0.8
   let last: { at: number; reached: number } | null = null
   for (let tries = 1; ; tries++) {

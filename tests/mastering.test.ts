@@ -66,6 +66,21 @@ describe('findMastering', () => {
   })
 })
 
+describe('measuring again', () => {
+  it('needs one try when the gain of last time still fits', async () => {
+    const quiet = tone(1000, 2, 0.1)
+    let tries = 0
+    const measure = async (gain: number) => {
+      tries++
+      return loudness([quiet], 48000) + 20 * Math.log10(gain)
+    }
+    const first = await findMastering([quiet], 48000, measure)
+    tries = 0
+    expect((await findMastering([quiet], 48000, measure, first!.gain))!.gain).toBeCloseTo(first!.gain, 4)
+    expect(tries).toBe(1)
+  })
+})
+
 describe('a mastered project', () => {
   const mastered = { ...newProject(), mastering: { gain: 2.5, loudness: -14.02 } }
 

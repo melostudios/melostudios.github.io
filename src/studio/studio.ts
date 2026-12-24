@@ -1236,8 +1236,12 @@ export class Studio {
     this.set({ mastering: true })
     try {
       const mastering = this.masteringOf(project) ?? (await this.measureMastering(project, await this.mixDown(project, Infinity, true)))
+      // Another song was opened meanwhile: its sounds are no longer here to be measured.
+      if (this.project.id !== project.id) return
       if (!mastering) throw new Error('There is not enough sound to master yet.')
-      if (this.project.id === project.id) this.edit((p) => ({ ...p, mastering }))
+      this.edit((p) => ({ ...p, mastering }))
+    } catch (e) {
+      if (this.project.id === project.id) throw e
     } finally {
       this.set({ mastering: false })
     }
@@ -1251,7 +1255,7 @@ export class Studio {
 
   private async measureMastering(project: Project, bare: AudioBuffer): Promise<Mastering | null> {
     const sr = bare.sampleRate
-    const mastering = await findMastering(channelsOf(bare), sr, async (gain) => loudnessOf(channelsOf(await this.master(bare, gain)), sr))
+    const mastering = await findMastering(channelsOf(bare), sr, async (gain) => loudnessOf(channelsOf(await this.master(bare, gain)), sr), project.mastering?.gain)
     const { id, tracks, assets, tempo, room } = project
     if (mastering) this.measured = { id, tracks, assets, tempo, room, mastering }
     return mastering
