@@ -392,7 +392,10 @@ export function shiftSongs(p: Project, made: Map<string, Asset>): Project {
     tracks: next.tracks.map((t) => {
       const follows = t.clips.some((c) => made.has(c.assetId))
       const tune = semitones ? { ...t.tune, key: (((t.tune.key + semitones) % 12) + 12) % 12 } : t.tune
-      return { ...t, tune, ...((alone || follows) && retimed(t, (at) => at * k)), clips: t.clips.map(change).sort(byStart) }
+      // What does not follow the song, a recording or a beat on its track, stays whole where it is.
+      const kept = t.clips.filter((c) => !made.has(c.assetId))
+      const songs = kept.reduce((list, c) => carve(list, c.start, clipEnd(c)), t.clips.filter((c) => made.has(c.assetId)).map(change))
+      return { ...t, tune, ...((alone || follows) && retimed(t, (at) => at * k)), clips: [...songs, ...kept].sort(byStart) }
     }),
     ...(alone && {
       tempo: Math.min(300, Math.max(20, p.tempo / k)),
