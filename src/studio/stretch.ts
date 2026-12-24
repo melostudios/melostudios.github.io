@@ -14,15 +14,11 @@ export async function stretched(sound: AudioBuffer, semitones: number, speed: nu
   const length = Math.round(sound.length / speed)
   const channels = Math.min(2, numberOfChannels)
   SignalsmithStretch.moduleUrl = moduleUrl
-  // The first moments of the output are the delay of the effect: rendered, then cut.
-  const render = async (extra: number) => {
-    const ctx = new OfflineAudioContext(channels, length + extra, sampleRate)
-    const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [channels] })
-    await node.addBuffers(Array.from({ length: channels }, (_, c) => sound.getChannelData(c).slice()))
-    await node.schedule({ output: 0, active: true, input: 0, rate: speed, semitones })
-    node.connect(ctx.destination)
-    return { ctx, node }
-  }
-  const { ctx } = await render(0)
+  const ctx = new OfflineAudioContext(channels, length, sampleRate)
+  const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [channels] })
+  await node.addBuffers(Array.from({ length: channels }, (_, c) => sound.getChannelData(c).slice()))
+  // The delay of the effect is compensated by the library: the sound starts where it did.
+  await node.schedule({ output: 0, active: true, input: 0, rate: speed, semitones })
+  node.connect(ctx.destination)
   return ctx.startRendering()
 }

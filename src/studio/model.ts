@@ -23,6 +23,12 @@ export const SONG_PARTS = ['voice', 'instruments', 'drums', 'bass', 'other'] as 
 /** A song is split either into voice and instruments, or into voice, drums, bass and the rest (`other`). */
 export type SongPart = (typeof SONG_PARTS)[number]
 
+export interface Shift {
+  from: string
+  semitones: number
+  speed: number
+}
+
 export interface Asset {
   id: string
   name: string
@@ -31,6 +37,8 @@ export interface Asset {
   duration: number
   /** What was taken out of a song, if this is not a whole one. */
   stem?: SongPart
+  /** Made from another sound by changing its key or speed: that sound, and the change. */
+  shift?: Shift
   /** For the beat machine: the pattern to play, repeated for `duration`. Such an asset has no file. */
   beat?: Beat
   /** For instruments: the notes to play. Works like `beat`. */
@@ -247,6 +255,11 @@ export function snapTime(p: Project, time: number, division = 1): number {
  * Rebuilds a project from untrusted JSON (a shared file, or older saved data). Unknown fields are
  * dropped, numbers are clamped, and clips that make no sense are refused.
  */
+function parseShift(raw: unknown): Shift {
+  const s = object(raw, 'shift')
+  return { from: identifier(s.from), semitones: number(s.semitones, -12, 12, 0), speed: number(s.speed, 0.5, 1.5, 1) }
+}
+
 export function parseProject(data: unknown): Project {
   const p = object(data, 'project')
   if (!READABLE.includes(p.version as number)) {
@@ -269,6 +282,7 @@ export function parseProject(data: unknown): Project {
       type: typeof a.type === 'string' && /^audio\/[\w.+-]{1,60}$/.test(a.type) ? a.type : 'audio/wav',
       duration: number(a.duration, 0, MAX_DURATION, 0),
       ...(SONG_PARTS.includes(a.stem as SongPart) && { stem: a.stem as SongPart }),
+      ...(a.shift !== undefined && { shift: parseShift(a.shift) }),
       ...(beat && { beat }),
       ...(part && { part }),
       ...(credit && { credit }),

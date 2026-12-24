@@ -2,6 +2,7 @@ import { calibrate, verify, type Measurement, type Verification } from '../audio
 import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microphone'
 import { loudness as loudnessOf, truePeak } from '../audio/loudness'
 import { encodeWav } from '../audio/wav'
+import { stretched } from './stretch'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
@@ -1157,6 +1158,34 @@ export class Studio {
         this.set({ separation: null })
       }
     }
+  }
+
+  /**
+   * Plays the imported songs higher or lower, slower or faster. Both values are counted from the
+   * songs as they were imported, so changing them again loses no quality. One undo step.
+   */
+  async changeKeyAndSpeed(semitones: number, speed: number): Promise<void> {
+    this.refuseWhileRecording()
+    const songs = edits.songAssets(this.project).filter((a) => this.buffers.has(a.id))
+    if (!songs.length) throw new Error('Import a song first.')
+    const made = new Map<string, Asset>()
+    for (const song of songs) {
+      const source = song.shift && this.buffers.has(song.shift.from) ? this.project.assets[song.shift.from] : song
+      if (!semitones && speed === 1) {
+        if (source !== song) made.set(song.id, source)
+        continue
+      }
+      const sound = await stretched(this.buffers.get(source.id)!, semitones, speed)
+      const channels = Array.from({ length: sound.numberOfChannels }, (_, c) => sound.getChannelData(c))
+      const loud = channels.some((c) => c.some((v) => Math.abs(v) > 1))
+      const file = new Blob([encodeWav(channels, sound.sampleRate, loud ? 32 : 24)], { type: 'audio/wav' })
+      const asset: Asset = { ...source, id: newId(), type: file.type, duration: sound.duration, shift: { from: source.id, semitones, speed } }
+      await this.projects.saveAudio(this.project, asset, file)
+      this.buffers.set(asset.id, sound)
+      made.set(song.id, asset)
+    }
+    await this.inTurn(async () => this.edit((p) => edits.shiftSongs(p, new Map([...made].filter(([id]) => p.tracks.some((t) => t.clips.some((c) => c.assetId === id)))))))
+    if (this.isHeavy()) this.set({ problem: HEAVY })
   }
 
   cancelSeparation() {

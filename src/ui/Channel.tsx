@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
+import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
 import { hasRecording, isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
@@ -106,6 +107,9 @@ export function Channel() {
         >
           {t('Automation')}
         </button>
+        {!adjusting && songAssets(state.project).some((a) => track.clips.some((k) => k.assetId === a.id)) && (
+          <button className="button small takes-button" onClick={() => setDialog('keyspeed')}>{t('Key and speed')}</button>
+        )}
         {!adjusting && <SeparateButton track={track} />}
         {adjusting && (asset
           ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
