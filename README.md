@@ -35,7 +35,7 @@ After the first visit, the studio also opens without a network.
 | | |
 | --- | --- |
 | **Record** | Sing over a song, keep every take and pick the best parts. Hear yourself with effects and tuning. The lyrics follow the song, with their pronunciation. |
-| **Work on a voice** | Twelve styles in one click, then EQ, noise clean-up, softer "s" sounds, compressor, warmth, doubling, chorus, echo and reverb, with a choice of room. Tuning in the key of the song, and backing voices. |
+| **Work on a voice** | Twenty-four styles in one click, then EQ, noise clean-up, softer "s" sounds, compressor, warmth, doubling, chorus, echo and reverb, with a choice of room. Tuning in the key of the song, and backing voices. |
 | **Create** | A beat machine, seven instruments, a sampler, a note editor and MIDI keyboards. Guitar and bass amps. Hum a melody and an instrument plays it. Free music to sing over, with what its license allows. |
 | **Edit** | Split, trim, fade, cut, copy, paste and duplicate, with a finger or the keyboard. Find the tempo of a song, and change its key or speed. |
 | **Separate** | A song split into voice and instruments, or into voice, drums, bass and the rest. [Uses AI](docs/AI.md), on your device. |

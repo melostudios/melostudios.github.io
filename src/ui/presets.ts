@@ -100,25 +100,45 @@ export function tappedTempo(taps: number[]): number | null {
   return Math.round(Math.min(300, Math.max(20, 60000 / beat)))
 }
 
-/** Starting points for a voice. Every value stays adjustable afterwards. */
-export interface Style { name: string; hint: string; effects: Effects; /** Also locks the voice to the notes of the key. */ tuned?: boolean }
+/** Starting points for a voice, listed family by family. Every value stays adjustable afterwards. */
+export const STYLE_GROUPS = [mark('Voice'), mark('Tune'), mark('Space'), mark('Character')] as const
+export interface Style {
+  group: (typeof STYLE_GROUPS)[number]
+  name: string
+  hint: string
+  effects: Effects
+  /** Also locks the voice to the notes of the key, this firmly. */
+  tuned?: { amount: number; speedMs: number }
+}
 export const STYLES: Style[] = [
-  { name: mark('Natural'), hint: mark('Just you'), effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
-  { name: mark('Studio'), hint: mark('Polished'), effects: sound({ eq: [90, -2, 420, -3, 4], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.14 }) },
-  { name: mark('Hard tune'), hint: mark('In key'), tuned: true, effects: sound({ eq: [100, -2, 3000, 1, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 14, reverb: 0.16 }) },
-  { name: mark('Double'), hint: mark('Wide'), effects: { ...sound({ eq: [100, -2, 420, -2, 3], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.18 }), double: { on: true, amount: 0.7 } } },
-  { name: mark('Warm'), hint: mark('Close and round'), effects: sound({ eq: [60, 3, 2600, -2, -1.5], soften: 40, squeeze: 45, reverb: 0.08 }) },
-  { name: mark('Bright'), hint: mark('Cuts through'), effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
-  { name: mark('Dream'), hint: mark('Far away'), effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
-  { name: mark('Radio'), hint: mark('Lo-fi'), effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
-  { name: mark('Rock'), hint: mark('Gritty'), effects: sound({ eq: [110, -2, 2200, 3, 2], soften: 40, squeeze: 70, grit: 45, echo: 10, reverb: 0.12 }) },
-  { name: mark('Megaphone'), hint: mark('Loud and narrow'), effects: sound({ eq: [650, -18, 2100, 10, -18], squeeze: 70, grit: 75 }) },
-  { name: mark('Choir'), hint: mark('Many voices'), effects: sound({ eq: [120, -2, 500, -2, 3], cleanUp: 40, soften: 55, squeeze: 45, double: 85, chorus: 55, reverb: 0.4 }) },
-  { name: mark('Stadium'), hint: mark('Huge'), effects: sound({ eq: [130, -3, 2500, 2, 2], soften: 50, squeeze: 60, echo: 55, reverb: 0.7 }) },
+  { group: 'Voice', name: mark('Natural'), hint: mark('Just you'), effects: sound({ eq: [70, 0, 1000, 0, 0] }) },
+  { group: 'Voice', name: mark('Studio'), hint: mark('Polished'), effects: sound({ eq: [90, -2, 420, -3, 4], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.14 }) },
+  { group: 'Voice', name: mark('Warm'), hint: mark('Close and round'), effects: sound({ eq: [60, 3, 2600, -2, -1.5], soften: 40, squeeze: 45, reverb: 0.08 }) },
+  { group: 'Voice', name: mark('Bright'), hint: mark('Cuts through'), effects: sound({ eq: [120, -3, 3200, 4, 5], cleanUp: 50, soften: 65, squeeze: 60, reverb: 0.1 }) },
+  { group: 'Voice', name: mark('Podcast'), hint: mark('Clear speech'), effects: sound({ eq: [90, -2, 2500, 2, 1], cleanUp: 55, soften: 55, squeeze: 65 }) },
+  { group: 'Voice', name: mark('Soft'), hint: mark('Gentle and airy'), effects: sound({ eq: [80, 0, 300, -2, 3], cleanUp: 30, soften: 45, squeeze: 30, reverb: 0.22 }) },
+  { group: 'Voice', name: mark('Power'), hint: mark('Big and steady'), effects: sound({ eq: [90, 2, 1500, 2, 3], cleanUp: 50, soften: 55, squeeze: 80, grit: 12, reverb: 0.1 }) },
+  { group: 'Tune', name: mark('Soft tune'), hint: mark('Barely heard'), tuned: { amount: 0.6, speedMs: 100 }, effects: sound({ eq: [90, -1, 420, -2, 3], cleanUp: 50, soften: 45, squeeze: 45, reverb: 0.13 }) },
+  { group: 'Tune', name: mark('Pop tune'), hint: mark('Clean and in key'), tuned: { amount: 1, speedMs: 30 }, effects: sound({ eq: [100, -2, 400, -2, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 8, reverb: 0.12 }) },
+  { group: 'Tune', name: mark('Hard tune'), hint: mark('In key'), tuned: { amount: 1, speedMs: 0 }, effects: sound({ eq: [100, -2, 3000, 1, 4], cleanUp: 50, soften: 55, squeeze: 60, echo: 14, reverb: 0.16 }) },
+  { group: 'Tune', name: mark('Robot choir'), hint: mark('Synthetic crowd'), tuned: { amount: 1, speedMs: 0 }, effects: sound({ eq: [120, -3, 2000, 2, 3], squeeze: 60, double: 80, chorus: 45, reverb: 0.3 }) },
+  { group: 'Space', name: mark('Small room'), hint: mark('Right here'), effects: sound({ eq: [80, -1, 1000, 0, 1], soften: 30, squeeze: 35, reverb: 0.2 }) },
+  { group: 'Space', name: mark('Slapback'), hint: mark('One quick echo'), effects: sound({ eq: [90, -1, 2000, 1, 2], soften: 40, squeeze: 50, echo: 30, reverb: 0.04 }) },
+  { group: 'Space', name: mark('Echo'), hint: mark('Repeats on the beat'), effects: sound({ eq: [110, -2, 900, -1, 2], soften: 45, squeeze: 45, echo: 60, reverb: 0.15 }) },
+  { group: 'Space', name: mark('Dream'), hint: mark('Far away'), effects: sound({ eq: [160, -5, 500, -3, 5], soften: 50, squeeze: 40, echo: 40, reverb: 0.6 }) },
+  { group: 'Space', name: mark('Stadium'), hint: mark('Huge'), effects: sound({ eq: [130, -3, 2500, 2, 2], soften: 50, squeeze: 60, echo: 55, reverb: 0.7 }) },
+  { group: 'Space', name: mark('Canyon'), hint: mark('Endless'), effects: sound({ eq: [150, -4, 800, -2, 1], soften: 50, squeeze: 40, echo: 75, reverb: 0.85 }) },
+  { group: 'Character', name: mark('Double'), hint: mark('Wide'), effects: { ...sound({ eq: [100, -2, 420, -2, 3], cleanUp: 50, soften: 50, squeeze: 50, reverb: 0.18 }), double: { on: true, amount: 0.7 } } },
+  { group: 'Character', name: mark('Choir'), hint: mark('Many voices'), effects: sound({ eq: [120, -2, 500, -2, 3], cleanUp: 40, soften: 55, squeeze: 45, double: 85, chorus: 55, reverb: 0.4 }) },
+  { group: 'Character', name: mark('Rock'), hint: mark('Gritty'), effects: sound({ eq: [110, -2, 2200, 3, 2], soften: 40, squeeze: 70, grit: 45, echo: 10, reverb: 0.12 }) },
+  { group: 'Character', name: mark('Radio'), hint: mark('Lo-fi'), effects: sound({ eq: [520, -18, 1700, 9, -20], squeeze: 85 }) },
+  { group: 'Character', name: mark('Megaphone'), hint: mark('Loud and narrow'), effects: sound({ eq: [650, -18, 2100, 10, -18], squeeze: 70, grit: 75 }) },
+  { group: 'Character', name: mark('Phone'), hint: mark('Down the line'), effects: sound({ eq: [350, -12, 1800, 6, -24], squeeze: 55 }) },
+  { group: 'Character', name: mark('Muffled'), hint: mark('Behind a door'), effects: sound({ eq: [40, 3, 600, 0, -24], squeeze: 30, reverb: 0.1 }) },
 ]
 
 /** What a voice gets for its first take, so that it sounds good with nothing to set. "Natural" takes it off. */
-export const DEFAULT_VOICE = STYLES[1]
+export const DEFAULT_VOICE = STYLES.find((s) => s.name === 'Studio')!
 /**
  * Gives that sound to a track nobody has recorded on or set yet. One with an amp, an instrument's,
  * is left alone. The recording itself is never altered.
@@ -140,7 +160,7 @@ export function withStyle(p: Project, trackId: string, style: Style): Project {
     tracks: p.tracks.map((t) => {
       if (t.id !== trackId) return t
       const before = STYLES.find((s) => s.name === matchStyle(t.effects, p.tempo))
-      const tune = style.tuned ? { ...t.tune, on: true, amount: 1, speedMs: 0 } : before?.tuned ? { ...t.tune, on: false } : t.tune
+      const tune = style.tuned ? { ...t.tune, on: true, ...style.tuned } : before?.tuned ? { ...t.tune, on: false } : t.tune
       // A style is for the sound of the voice or the instrument: the amp it is plugged into stays.
       return { ...t, effects: { ...styleEffects(style, p.tempo), ...(t.effects.amp && { amp: t.effects.amp }) }, tune }
     }),
