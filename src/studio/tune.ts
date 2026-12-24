@@ -31,6 +31,8 @@ export interface Analysis {
   pitch: Float32Array
   /** Centre of each slice of sound, in frames. */
   marks: Int32Array
+  /** The same centres to a fraction of a frame. Whole frames would put high notes out of tune. */
+  exact: Float64Array
   /** 1 where the slice is one vibration of a note, 0 for breath, consonants and silence. */
   voiced: Uint8Array
 }
@@ -99,8 +101,7 @@ function refine(samples: Float32Array, start: number, size: number, rough: numbe
   }
   const before = at(best - 1)
   const after = at(best + 1)
-  const curve = before - 2 * least + after
-  return curve > 0 ? best + Math.max(-0.5, Math.min(0.5, (before - after) / (2 * curve))) : best
+  return best + top(before, least, after)
 }
 
 /** Removes octave jumps and notes too short to be sung. */
@@ -139,6 +140,7 @@ function placeMarks(samples: Float32Array, sampleRate: number, pitch: Float32Arr
   const hop = HOP_S * sampleRate
   const still = Math.round(hop)
   const marks: number[] = [0]
+  const exact: number[] = [0]
   const voiced: number[] = [0]
   const periodAt = (frame: number) => {
     const p = pitch[Math.round(frame / hop)]
@@ -148,9 +150,11 @@ function placeMarks(samples: Float32Array, sampleRate: number, pitch: Float32Arr
     const last = marks[marks.length - 1]
     const period = periodAt(last)
     let next = last + still
+    let centre = next
     let sung = 0
     if (period && voiced[voiced.length - 1]) {
-      next = last + mostSimilar(samples, last, period)
+      centre = exact[exact.length - 1] + mostSimilar(samples, last, period)
+      next = Math.round(centre)
       sung = periodAt(next) ? 1 : 0
     } else {
       const starting = periodAt(next)
@@ -159,22 +163,23 @@ function placeMarks(samples: Float32Array, sampleRate: number, pitch: Float32Arr
         let peak = next
         for (let i = next; i < next + starting && i < samples.length; i++) if (Math.abs(samples[i]) > Math.abs(samples[peak])) peak = i
         next = peak
+        centre = peak
         sung = 1
       }
     }
     if (next >= samples.length) break
     marks.push(next)
+    // The next slice starts from here again once the note is over.
+    exact.push(sung ? centre : next)
     voiced.push(sung)
   }
-  return { marks: Int32Array.from(marks), voiced: Uint8Array.from(voiced) }
+  return { marks: Int32Array.from(marks), exact: Float64Array.from(exact), voiced: Uint8Array.from(voiced) }
 }
 
-/** Distance to the next vibration: where the wave looks most like the current one. */
+/** Distance to the next vibration, to a fraction of a frame: where the wave looks most like the current one. */
 function mostSimilar(samples: Float32Array, mark: number, period: number): number {
   const half = Math.round(period / 2)
-  let best = Math.round(period)
-  let most = -Infinity
-  for (let d = Math.round(period * 0.85); d <= Math.round(period * 1.15); d++) {
+  const likenessAt = (d: number) => {
     let dot = 0
     let energy = 1e-9
     for (let i = -half; i <= half; i++) {
@@ -182,10 +187,21 @@ function mostSimilar(samples: Float32Array, mark: number, period: number): numbe
       dot += (samples[mark + i] ?? 0) * v
       energy += v * v
     }
-    const likeness = dot / Math.sqrt(energy)
+    return dot / Math.sqrt(energy)
+  }
+  let best = Math.round(period)
+  let most = -Infinity
+  for (let d = Math.round(period * 0.85); d <= Math.round(period * 1.15); d++) {
+    const likeness = likenessAt(d)
     if (likeness > most) [most, best] = [likeness, d]
   }
-  return best
+  return best + top(likenessAt(best - 1), most, likenessAt(best + 1))
+}
+
+/** Where a curve is the highest (or the lowest), from three neighbours: -0.5 to 0.5 frame from the middle one. */
+function top(before: number, middle: number, after: number): number {
+  const curve = before - 2 * middle + after
+  return curve ? Math.max(-0.5, Math.min(0.5, (before - after) / (2 * curve))) : 0
 }
 
 /** Whether these settings change anything at all. */
@@ -242,7 +258,7 @@ export function plan(pitch: Float32Array, { key, scale, amount, speedMs, harmony
 }
 
 /** Returns corrected copies of the channels, of exactly the same length. */
-export function correct(channels: Float32Array[], sampleRate: number, { pitch, marks, voiced }: Analysis, tune: Tune): Float32Array<ArrayBuffer>[] {
+export function correct(channels: Float32Array[], sampleRate: number, { pitch, marks, exact, voiced }: Analysis, tune: Tune): Float32Array<ArrayBuffer>[] {
   const hop = HOP_S * sampleRate
   const shift = plan(pitch, tune)
   const { length } = channels[0]
@@ -257,7 +273,7 @@ export function correct(channels: Float32Array[], sampleRate: number, { pitch, m
     if (!voiced[source]) at = Math.max(at, mark)
     const before = mark - (marks[source - 1] ?? mark - 1)
     const after = (marks[source + 1] ?? length) - mark
-    const place = Math.round(at)
+    const place = Math.round(at + mark - exact[source])
     for (let i = -before + 1; i < after; i++) {
       const to = place + i
       const from = mark + i
@@ -268,8 +284,7 @@ export function correct(channels: Float32Array[], sampleRate: number, { pitch, m
     }
     if (voiced[source]) {
       const n = Math.min(shift.length - 1, Math.round(at / hop))
-      // The measured pitch is finer than the distance between marks, which are whole frames.
-      at += shift[n] ? sampleRate / toHz(pitch[n] + shift[n]) : after
+      at += shift[n] ? sampleRate / toHz(pitch[n] + shift[n]) : (exact[source + 1] ?? length) - exact[source]
     } else {
       if (source + 1 >= marks.length) break
       at = marks[source + 1]
