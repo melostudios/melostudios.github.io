@@ -197,6 +197,8 @@ export class Studio {
   private slippedAtCalibration = 0
   /** The microphone and the output `calibration` is about. */
   private calibratedFor = ''
+  /** The delay is being measured or checked: the microphone is busy. */
+  private measuring: AbortController | null = null
   private stopTake: (() => void) | null = null
   private take: Promise<void> | null = null
   private livePeaks: number[] = []
@@ -552,6 +554,7 @@ export class Studio {
   }
 
   closeMicrophone() {
+    this.measuring?.abort(new Error('The microphone was disconnected.'))
     this.mic?.close()
     this.mic = null
     this.liveTune?.disconnect()
@@ -563,6 +566,7 @@ export class Studio {
   /** Audio interfaces carry the microphone and the instrument on separate channels: pick one. */
   setInputChannel(inputChannel: InputChannel) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     this.requireMic().selectChannel(inputChannel)
     this.set({ inputChannel })
     this.saveSettings({ [CHANNEL]: inputChannel === null ? 'All' : String(inputChannel + 1) })
@@ -581,6 +585,8 @@ export class Studio {
    * Returns false, and changes nothing, when none stands out.
    */
   async detectInputChannel(seconds = 3): Promise<boolean> {
+    this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     const mic = this.requireMic()
     const peaks = Array.from({ length: mic.channels }, () => 0)
     for (const end = performance.now() + seconds * 1000; performance.now() < end; ) {
@@ -588,7 +594,7 @@ export class Studio {
       await new Promise((resolve) => setTimeout(resolve, 15))
     }
     const channel = loudestChannel(peaks)
-    if (channel === null || mic !== this.mic) return false
+    if (channel === null || mic !== this.mic || this.measuring || this.current.recordingTrackId) return false
     this.setInputChannel(channel)
     return true
   }
@@ -605,6 +611,7 @@ export class Studio {
   /** Sends the sound to a device, or to the default one with ''. Calibrate again afterwards. */
   async setOutput(outputId: string) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (!this.canChooseOutput) throw new Error('This browser always plays through the default output of the computer.')
     await this.stop()
     await (this.ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId)
@@ -699,14 +706,14 @@ export class Studio {
   /** Measures the delay of recordings, opening the microphone if needed. It is kept for the next visits. */
   async calibrate(signal?: AbortSignal): Promise<Calibration> {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     await this.stop()
     if (this.monitor) this.setMonitoring(null) // It would feed the test signal back.
     if (!this.mic) await this.openMicrophone()
     signal?.throwIfAborted()
     await this.wake()
     const mic = this.requireMic()
-    const calibration = { ...(await calibrate(mic, signal)), kept: false }
-    if (this.mic !== mic) throw new Error('The microphone was disconnected.')
+    const calibration = { ...(await this.measure((s) => calibrate(mic, s), signal)), kept: false }
     this.slippedAtCalibration = mic.slipped
     this.calibratedFor = this.devicesInUse()
     this.set({ calibration })
@@ -716,11 +723,26 @@ export class Studio {
 
   async verifyCalibration(): Promise<Verification> {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (!this.current.calibration) throw new Error('Calibrate first.')
     await this.stop()
     if (this.monitor) this.setMonitoring(null)
     const mic = this.requireMic()
-    return verify(mic, this.latencyMs(mic))
+    return this.measure((signal) => verify(mic, this.latencyMs(mic), signal))
+  }
+
+  /** Keeps the microphone for a measurement, which ends if it is unplugged. */
+  private async measure<T>(work: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
+    const control = (this.measuring = new AbortController())
+    try {
+      const result = await work(signal ? AbortSignal.any([control.signal, signal]) : control.signal)
+      control.signal.throwIfAborted()
+      return result
+    } finally {
+      this.measuring = null
+    }
   }
 
   /**
@@ -730,10 +752,12 @@ export class Studio {
    */
   async record(trackId: string, options: { countInBars?: number } = {}) {
     this.refuseWhileRecording()
+    this.refuseWhileMeasuring()
     if (this.changing) throw new Error('Wait until the project is open.')
     const mic = this.requireMic()
     if (!this.project.tracks.some((t) => t.id === trackId)) throw new Error('Unknown track.')
     await this.wake()
+    this.refuseWhileMeasuring()
     mic.balance()
     const { loop } = this.project
     const looping = loop.on && loop.end - loop.start >= MIN_LOOP
@@ -873,6 +897,10 @@ export class Studio {
   private requireMic(): Microphone {
     if (!this.mic) throw new Error('Choose a microphone first.')
     return this.mic
+  }
+
+  private refuseWhileMeasuring() {
+    if (this.measuring) throw new Error('Wait until the delay is measured.')
   }
 
   private refuseWhileRecording() {

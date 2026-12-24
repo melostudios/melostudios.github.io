@@ -15,6 +15,7 @@ export default {
   'The take is kept up to that point.': 'La prise est gardée jusque-là.',
 
   // Timing
+  'Wait until the delay is measured.': 'Attends que le retard soit mesuré.',
   'Calibrate first.': 'Mesure d’abord le retard.',
   'The microphone sends no sound. Check that it is on, not muted, and chosen as the input.':
     'Le micro n’envoie aucun son. Vérifie qu’il est allumé, pas en sourdine, et choisi comme entrée.',

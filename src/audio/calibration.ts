@@ -111,9 +111,9 @@ const slippedMs = (mic: Microphone) => (mic.slipped / mic.ctx.sampleRate) * 1000
 const spread = (lags: number[]) => (lags.length ? Math.max(...lags) - Math.min(...lags) : 0)
 
 /** Repeats the measurement and reports what is left once `latencyMs` is compensated. */
-export async function verify(mic: Microphone, latencyMs: number, rounds = 5): Promise<Verification> {
+export async function verify(mic: Microphone, latencyMs: number, signal?: AbortSignal, rounds = 5): Promise<Verification> {
   const expected = latencyMs - slippedMs(mic)
-  const { heard } = await listen(mic, rounds, LOUDNESS.at(-1)!)
+  const { heard } = await listen(mic, rounds, LOUDNESS.at(-1)!, signal)
   const errors = heard.filter((h) => h.clarity >= CERTAIN).map((h) => h.lagMs - expected)
   if (!errors.length) throw new Error('No test signal detected. Check the volume and the microphone.')
   const maxErrorMs = Math.max(...errors.map(Math.abs))

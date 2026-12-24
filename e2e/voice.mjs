@@ -221,6 +221,15 @@ try {
     await s.setOutput(s.state.outputs.at(-1).id)
     const { outputId, calibration } = s.state
     await s.setOutput('')
+    // A take cannot start during a measurement, and the measurement ends with the microphone.
+    const measuring = s.calibrate().catch((e) => e.message)
+    await sleep(1500)
+    const refused = [await s.record(voice).catch((e) => e.message), s.state.recordingTrackId]
+    const from = performance.now()
+    s.mic.track.dispatchEvent(new Event('ended'))
+    const stopped = [await measuring, performance.now() - from]
+    await s.openMicrophone()
+    s.dismissProblem()
     // Monitoring: the microphone must reach the mix through the track, then stop.
     s.edit((p) => edit.updateTrack(p, voice, { gain: 0.3 }))
     s.setInputChannel(0)
@@ -253,13 +262,15 @@ try {
     s.mic.track.dispatchEvent(new Event('ended'))
     await sleep(800)
     return {
-      remembered, channels, detected, inputChannel, peaks, outputId, calibration, heard, quiet: s.level(voice),
+      refused, stopped, remembered, channels, detected, inputChannel, peaks, outputId, calibration, heard, quiet: s.level(voice),
       unplugged: { kept: s.project.tracks[1].takes.length - before, microphone: s.state.microphone, recording: s.state.recordingTrackId, problem: s.state.problem },
     }
   })
   console.log(JSON.stringify(inputs))
   check(inputs.channels === 2 && inputs.detected && inputs.inputChannel === 0, 'finds the input in use on a two-channel device')
   check(inputs.peaks[0] > 0.1 && inputs.peaks[1] < 0.001, 'records only the chosen input')
+  check(inputs.refused[0] === 'Wait until the delay is measured.' && inputs.refused[1] === null, 'a take waits for the end of a measurement')
+  check(inputs.stopped[0] === 'The microphone was disconnected.' && inputs.stopped[1] < 500, 'a measurement stops when the microphone is unplugged')
   check(inputs.outputId !== '' && inputs.calibration === null, 'changing the output asks for a new calibration')
   check(inputs.heard > 0.01 && inputs.quiet < 0.001, 'singers can hear themselves through their track')
   check(inputs.remembered.same && inputs.remembered.channel === 1 && inputs.remembered.output, 'the microphone, its input and the output are found again by name')
