@@ -171,6 +171,13 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .clip span { position: absolute; left: 10px; top: 4px; max-width: calc(100% - 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; pointer-events: none; }
 .clip canvas { position: absolute; bottom: 3px; pointer-events: none; }
 .row.take { height: 38px; }
+.row.automation { height: 96px; }
+.automation .track-header { grid-template-columns: 1fr; gap: 8px; justify-items: start; padding-left: 14px; }
+.automation-actions { display: flex; gap: 6px; }
+.automation .lane { cursor: crosshair; touch-action: none; }
+.automation svg { position: absolute; inset: 0; pointer-events: none; fill: none; stroke: var(--c); stroke-width: 2; }
+.automation svg .rest { stroke: var(--line-strong); stroke-dasharray: 4 4; }
+.point { position: absolute; width: 24px; height: 24px; margin: -12px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 5px, #0000 5.5px); cursor: grab; touch-action: none; }
 .take .track-header { grid-template-columns: 1fr auto; padding-left: 52px; font-size: 13px; }
 .take .remove { padding: 2px 8px; border-radius: 7px; color: var(--quiet); opacity: 0; }
 .take .track-header:hover .remove, .take .remove:focus-visible { opacity: 1; }

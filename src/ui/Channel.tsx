@@ -29,7 +29,7 @@ type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Ef
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
+  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
   const [page, setPage] = useState<Page>('tone')
   const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
@@ -96,6 +96,16 @@ export function Channel() {
             {takesId === track.id ? t('Hide takes') : t('{n} takes', { n: track.takes.length })}
           </button>
         )}
+        <button
+          className="button small takes-button" aria-expanded={view === 'arrange' && automationId === track.id}
+          title={t('Change the volume and the reverb along the song')}
+          onClick={() => {
+            showAutomation(view === 'arrange' && automationId === track.id ? null : track.id)
+            setView('arrange')
+          }}
+        >
+          {t('Automation')}
+        </button>
         {!adjusting && <SeparateButton track={track} />}
         {adjusting && (asset
           ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
