@@ -273,7 +273,8 @@ export function correct(channels: Float32Array[], sampleRate: number, { pitch, m
     if (!voiced[source]) at = Math.max(at, mark)
     const before = mark - (marks[source - 1] ?? mark - 1)
     const after = (marks[source + 1] ?? length) - mark
-    const place = Math.round(at + mark - exact[source])
+    // Not at the half: a hair of noise would then move a slice by a whole frame.
+    const place = Math.floor(at + mark - exact[source] + 0.5137)
     for (let i = -before + 1; i < after; i++) {
       const to = place + i
       const from = mark + i
