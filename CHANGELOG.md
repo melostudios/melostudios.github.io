@@ -4,12 +4,16 @@ What musicians will notice, the newest first. The studio online is always the la
 
 ## December 24, 2026
 
+- **Mastering:** one click makes a song even, full, and as loud as on music sites.
+- **Excerpt:** 15 seconds unless you choose otherwise.
+- **Tuning:** exact on high notes too.
 - **iPad (first trial):** touch gestures, pinch to zoom, saving a project to Files, and takes that are kept in Safari.
 - **Colors:** twelve for the tracks instead of six, and a quiet interface around them.
 - **Audio menu:** microphone, headphones and delay in one place, next to the record button.
 - **Recording delay:** measured at your first visit, then remembered in your music folder.
 - **Backing voices:** added in one click.
 - **Mix:** shows how far left or right each track is.
+- **Music sites:** your list is saved in your music folder, with the other settings.
 - **Lyrics:** exact titles come first, and the language of a song is recognized.
 
 ## December 23, 2026

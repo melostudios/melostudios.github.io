@@ -210,9 +210,9 @@ describe('lyrics', () => {
     expect(toStored(song).version).toBe(5)
     expect(toStored(newProject()).version).toBe(1)
     expect(parseProject(JSON.parse(JSON.stringify(toStored(song))))).toEqual(song)
-    for (const version of [1, 2, 3, 5, 6]) expect(parseProject({ ...song, version }).lyrics).toEqual(song.lyrics)
+    for (const version of [1, 2, 3, 5, 6, 7]) expect(parseProject({ ...song, version }).lyrics).toEqual(song.lyrics)
     for (const version of [0, 1.5, '5', undefined]) expect(() => parseProject({ ...song, version })).toThrow('This is not a Melo Studios project.')
-    for (const version of [4, 7]) expect(() => parseProject({ ...song, version })).toThrow('newer version')
+    for (const version of [4, 8]) expect(() => parseProject({ ...song, version })).toThrow('newer version')
   })
 
   it('are saved with the project, and damaged ones do not prevent it from opening', () => {

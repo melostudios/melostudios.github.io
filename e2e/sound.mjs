@@ -149,6 +149,71 @@ try {
   check(limiter.exact, 'a mastered song comes out bit for bit')
   check(Object.values(limiter.loud).every(([d, p]) => d < -80 && p < 1.0001) && limiter.hit < 1.0001 && limiter.after > 0.495, 'a mix that is too loud is turned down without distortion')
 
+  const mastering = await page.evaluate(async () => {
+    const { loudness, truePeak } = await import('/src/audio/loudness.ts')
+    const heard = (mix) => [mix.getChannelData(0), mix.getChannelData(1)]
+    const read = async (file) => heard(await new OfflineAudioContext(2, 1, SR).decodeAudioData(await file.arrayBuffer()))
+    const s = studio
+    // Drums over a chord, much too quiet, with peaks far above the rest.
+    const song = Float32Array.from({ length: SR * 12 }, (_, i) => {
+      const hit = Math.exp(-((i % (SR / 2)) / SR) * 40)
+      return 0.03 * (Math.sin(i / 35) + Math.sin(i / 28) + Math.sin(i / 23.3)) + 0.16 * hit * Math.sin(i / (3 + 60 * (1 - hit)))
+    })
+    await solo(song)
+    const before = heard(await s.render())
+    await s.setMastering(true)
+    const { loudness: said } = s.project.mastering
+    const file = await read(await s.exportMix('wav32'))
+    const excerpt = await read(await s.exportExcerpt('wav32', { start: 2, end: 6 }))
+    const excerptOff = maxDiff(file[0].slice(3 * SR, 5 * SR), excerpt[0].slice(SR, 3 * SR))
+    // One percent of a sample is far below what a compressor changes: compare the time of the beats.
+    const late = lag(before[0], file[0], 200)
+    // The mix changes: the file is measured again, whatever was found before.
+    s.edit((p) => edit.updateTrack(p, p.tracks[0].id, { gain: 0.3 }))
+    const quieter = loudness(await read(await s.exportMix('wav32')), SR)
+    const stems = await s.exportStems('wav32')
+    s.edit((p) => ({ ...p, masterGain: 0.5 }))
+    await s.setMastering(false)
+    const off = heard(await s.render())
+    return {
+      before: loudness(before, SR), said, after: loudness(file, SR), peak: 20 * Math.log10(truePeak(file)), late, excerptOff, quieter, stems: stems.size > 0,
+      off: maxDiff(off[0], song.map((v) => v * Math.fround(0.3) * 0.5)), seconds: file[0].length / SR,
+    }
+  })
+  console.log(JSON.stringify(mastering))
+  check(mastering.before < -20 && Math.abs(mastering.said + 14) < 0.2 && Math.abs(mastering.after + 14) < 0.2 && mastering.peak < -0.99, 'one click brings a quiet mix to the loudness of music sites, under -1 dB')
+  check(mastering.late === 0 && mastering.seconds === 12 && mastering.excerptOff < 1e-6, 'a mastered song keeps its time, and an excerpt sounds like it')
+  check(Math.abs(mastering.quieter + 14) < 0.2, 'a mix changed since is measured again for the file')
+  check(mastering.off < 1e-6, 'without mastering, the mix and its volume are as they were')
+
+  const mastered = await page.evaluate(async () => {
+    const s = studio
+    await solo(sine(100, 30, 0.2))
+    await s.setMastering(true)
+    await s.setMastering(false)
+    const { heard, tap, all } = await listen()
+    s.mixer.meterNode.connect(tap)
+    await s.play()
+    await sleep(500)
+    heard.length = 0
+    for (let n = 0; n < 6; n++) {
+      await s.setMastering(n % 2 === 0)
+      await sleep(400 + n * 7)
+    }
+    const x = all()
+    await s.setMastering(true)
+    await sleep(300)
+    heard.length = 0
+    await sleep(300)
+    const loud = peak(all())
+    await s.stop()
+    s.mixer.meterNode.disconnect(tap)
+    return { jump: jump(x), loud, seconds: x.length / SR }
+  })
+  console.log(JSON.stringify(mastered))
+  // Alone, a 100 Hz wave at this level moves by 0.0033 at most from one sample to the next.
+  check(mastered.loud > 0.23 && mastered.seconds > 2 && mastered.jump < 0.005, 'mastering is turned on and off while playing, without a click')
+
   const cuts = await page.evaluate(async () => {
     const wave = sine(100, 3, 0.5)
     await solo(wave)

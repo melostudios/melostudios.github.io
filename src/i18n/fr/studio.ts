@@ -102,6 +102,9 @@ export default {
   // Mixer and stage
   'Master': 'Master',
   'Peak': 'Crête',
+  'Mastering': 'Mastering',
+  'Ready to publish: even, full, and as loud as on music sites': 'Prêt à publier : équilibré, plein, et au volume des sites de musique',
+  'Set by the mastering': 'Réglé par le mastering',
   'Highest recent level': 'Niveau le plus haut récemment',
   'Select {name}': 'Choisir {name}',
   'Mute: silence this track': 'Muet : coupe le son de cette piste',

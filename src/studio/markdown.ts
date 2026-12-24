@@ -22,7 +22,7 @@ export interface Setting {
 const SETTINGS_MARK = '<!-- melo-studios:settings -->'
 const LINE = /^(\s*[-*]\s+)([^:\n]{1,60}?)(\s*:[ \t]*)(.*?)\s*$/
 const MOST_SETTINGS = 100
-const LONGEST_VALUE = 300
+export const LONGEST_VALUE = 5000
 
 export const isSettingsFile = (text: string) => text.includes(SETTINGS_MARK)
 
@@ -139,7 +139,7 @@ export function summarize(p: Project): string {
     `- Length: ${clock(projectDuration(p))}`,
     `- Tempo: ${+p.tempo.toFixed(2)} BPM, ${p.beatsPerBar} beats per bar`,
     ...(voices.length ? [`- Key: ${voices.join(', ')}`] : []),
-    `- Master volume: ${decibels(p.masterGain)}`,
+    p.mastering ? `- Mastering: on, ${p.mastering.loudness.toFixed(1)} LUFS` : `- Master volume: ${decibels(p.masterGain)}`,
     '',
     '## Tracks',
     '',

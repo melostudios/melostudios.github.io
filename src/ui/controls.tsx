@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import * as edit from '../studio/edit'
 import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB, MIN_DB, travelToDb, shortcut } from './format'
 import { Icon, type IconName } from './icons'
-import { useFrame, useSession } from './session'
+import { explain, useFrame, useSession } from './session'
 
 /** Follows a pointer from press to release, wherever it goes. */
 export function drag(
@@ -91,6 +91,8 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
   const { studio, state } = useSession()
   const bar = useRef<HTMLElement>(null)
   const gain = track ? track.gain : state.project.masterGain
+  // Mastering sets the volume of the song: the one chosen by hand waits for its return.
+  const waiting = !track && state.project.mastering !== undefined
   const name = track ? track.name : t('Master')
   useMeter(
     () => studio.level(track?.id),
@@ -100,12 +102,13 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
   )
 
   const set = (db: number, group?: string) => {
+    if (waiting) return
     const rounded = Math.abs(db) < 0.6 ? 0 : Math.round(db * 2) / 2
     const next = dbToGain(clamp(rounded, MIN_DB, MAX_DB))
     studio.edit((p) => (track ? edit.updateTrack(p, track.id, { gain: next }) : { ...p, masterGain: next }), group)
   }
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button) return
+    if (e.button || waiting) return
     e.stopPropagation()
     const box = e.currentTarget.getBoundingClientRect()
     const follow = (at: { clientX: number; clientY: number }) =>
@@ -128,13 +131,14 @@ export function Fader({ track, vertical }: { track?: Track; vertical?: boolean }
       className={vertical ? 'fader vertical' : 'fader'}
       role="slider"
       tabIndex={0}
+      aria-disabled={waiting}
       aria-label={t('{name} volume', { name })}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-valuemin={MIN_DB}
       aria-valuemax={MAX_DB}
       aria-valuenow={Math.max(MIN_DB, Math.round(gainToDb(gain) * 10) / 10)}
       aria-valuetext={`${formatDb(gain)} dB`}
-      title={t('{volume} dB. Double-click to reset.', { volume: formatDb(gain) })}
+      title={waiting ? t('Set by the mastering') : t('{volume} dB. Double-click to reset.', { volume: formatDb(gain) })}
       onPointerDown={onPointerDown}
       onDoubleClick={() => set(0)}
       onKeyDown={(e) => {
@@ -238,6 +242,18 @@ export function Knob(props: {
 
 export function Switch({ label, on, disabled, onChange }: { label: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return <button className="switch" disabled={disabled} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
+}
+
+/** One click from a mix to a song ready to publish. */
+export function MasteringSwitch() {
+  const { studio, state, notify } = useSession()
+  const { mastering } = state.project
+  return (
+    <Switch
+      label={t('Mastering')} on={state.mastering || mastering !== undefined} disabled={state.mastering}
+      onChange={(on) => studio.setMastering(on).catch((e: unknown) => notify(explain(e)))}
+    />
+  )
 }
 
 export function MuteSoloArm({ track }: { track: Track }) {

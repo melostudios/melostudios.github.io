@@ -8,51 +8,17 @@ import { Field, IconButton } from './controls'
 import { Dialog } from './dialogs'
 import { MUSIC, type Piece } from './music'
 import { useSession } from './session'
+import { MAX_SITES, readSites, SITES, sitesIn, sitesSettings, writeSites, type Site } from './sites'
 
-interface Site { name: string; url: string; note?: string }
-
-/** The first three are shown from the start, the others are suggestions. */
-const SITES: Site[] = [
-  { name: 'ccMixter', url: 'https://ccmixter.org/', note: mark('Made for remixing, good for singing over') },
-  { name: 'Jamendo', url: 'https://www.jamendo.com/', note: mark('Complete songs. Some do not allow changes (ND)') },
-  { name: 'Freesound', url: 'https://freesound.org/', note: mark('Sounds and loops') },
-  { name: 'Openverse', url: 'https://openverse.org/', note: mark('Searches several free collections at once') },
-  { name: 'Free Music Archive', url: 'https://freemusicarchive.org/', note: mark('Complete songs, all styles') },
-  { name: 'OpenGameArt', url: 'https://opengameart.org/', note: mark('Music and loops made for games') },
-]
 const musicUrl = (piece: Piece) => `./music/${piece.file}.opus`
 const OFFLINE = mark('This music could not be loaded. Check your connection, then try again.')
-const SITES_KEY = 'melo:music-sites'
-const MAX_SITES = 50
-
-function keptSites(): string | undefined {
-  try {
-    return localStorage.getItem(SITES_KEY) ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** The list kept by the browser is checked like any other file. */
-export function parseSites(stored: string | undefined): Site[] {
-  try {
-    const list: unknown = JSON.parse(stored ?? '')
-    if (!Array.isArray(list)) throw new Error()
-    return list.slice(0, MAX_SITES).flatMap((s: Partial<Site> | null) => {
-      const url = webAddress(s?.url)
-      return url ? [SITES.find((k) => k.url === url) ?? { name: String(s?.name ?? '').slice(0, 60) || new URL(url).hostname, url }] : []
-    })
-  } catch {
-    return SITES.slice(0, 3)
-  }
-}
 
 export function LibraryDialog({ onClose }: { onClose: () => void }) {
-  const { importFiles } = useSession()
+  const { studio, state, importFiles } = useSession()
   const [playing, setPlaying] = useState('')
   const [fetching, setFetching] = useState(false)
   const player = useRef<HTMLAudioElement>(null)
-  const [sites, setSites] = useState(() => parseSites(keptSites()))
+  const sites = sitesIn(state.settings)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const [files, setFiles] = useState<File[]>([])
@@ -67,20 +33,15 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
     return () => void (open.current = false)
   }, [])
 
-  const keep = (next: Site[]) => {
-    setSites(next)
-    try {
-      localStorage.setItem(SITES_KEY, JSON.stringify(next))
-    } catch {
-      // Without storage, the list lasts as long as this window.
-    }
-  }
+  const keep = (next: Site[]) => studio.saveSettings(sitesSettings(next))
   const add = () => {
     const url = webAddress(address.current!.value)
     if (!url) return setError('This is not a web address. It should look like https://example.com')
     if (sites.some((s) => s.url === url)) return setError('This site is already in your list.')
     if (sites.length >= MAX_SITES) return setError(t('Your list can hold {n} sites.', { n: MAX_SITES }))
-    keep([...sites, { name: name.current!.value.trim() || new URL(url).hostname, url }])
+    const next = [...sites, { name: name.current!.value.trim() || new URL(url).hostname, url }]
+    if (readSites(writeSites(next)).length < next.length) return setError('This address is too long for your list.')
+    keep(next)
     setError('')
     setAdding(false)
   }
@@ -149,7 +110,7 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
         {sites.map((s) => (
           <li key={s.url}>
             <a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b><span className="quiet">{s.note ? t(s.note) : new URL(s.url).hostname}</span></a>
-            <button className="button small" aria-label={t('Remove {name}', { name: s.name })} onClick={() => keep(sites.filter((k) => k !== s))}>{t('Remove')}</button>
+            <button className="button small" aria-label={t('Remove {name}', { name: s.name })} onClick={() => keep(sites.filter((k) => k.url !== s.url))}>{t('Remove')}</button>
           </li>
         ))}
       </ul>

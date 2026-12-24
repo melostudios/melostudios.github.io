@@ -102,6 +102,20 @@ The network is the "2stems" model of [Spleeter](https://github.com/deezer/spleet
 - `aiStatement(tools)` is the sentence written in the comment of the file (WAV, FLAC, MP3, Opus, M4A). It never contains the name of a song or a track.
 - An exported file that is imported again is an ordinary sound: its comment is not read back.
 
+## Mastering
+
+```ts
+await studio.setMastering(true)   // measures the whole song, a few seconds, then one undo step
+```
+
+- **The chain:** a low cut at 25 Hz, a gentle compressor, then the limiter at -1.1 dB, which also watches the wave between its samples. It is the same live and in exports, and adds no delay.
+- **The level:** -14 LUFS with peaks under -1 dB, [as Spotify asks](https://support.spotify.com/artists/article/loudness-normalization/). `loudness` follows ITU-R BS.1770.
+- **Very dynamic music stays a little quieter:** peaks are never pushed down by more than 6 dB. `project.mastering.loudness` tells what the song reaches.
+- **It replaces the master volume**, which comes back when mastering is turned off.
+- **Exports measure the song again** when it changed since. Live, the gain stays the one of the last measure.
+- Separate tracks are exported without it, and an excerpt sounds as it does in the mastered song.
+- Checked against ffmpeg (`ebur128`) on the eight pieces of `public/music`: seven reach -14 LUFS within 0.1, a solo drum loop -14.5. WAV peaks stay under -0.9 dB; MP3 can add up to 0.7 dB.
+
 ## Where projects live
 
 By default in the browser's own storage. In Chrome and Edge (`folderSupported`), the artist can choose a folder of the computer instead:
@@ -133,7 +147,7 @@ Everything is an open format, works without a network, and can be copied, synchr
 
 - **The `.melo` file is the project.** `studio.importProject(file)` returns `'reopened'` when it belongs to a project of the chosen folder, and `'added'` when it is a complete backup made by `exportProject()`. Older folders with a `project.json` still open.
 - Renaming a project renames its folder and its file shortly after. Everything is copied and compared before the originals are removed. A folder the artist named by hand keeps its name.
-- `toStored(project)` writes the oldest format version able to read the project: 1, 2 when it has a beat, 3 when it has notes, 5 when it has lyrics, or 6 when it has music with a license. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
+- `toStored(project)` writes the oldest format version able to read the project: 1, 2 when it has a beat, 3 when it has notes, 5 when it has lyrics, 6 when it has music with a license, or 7 when it is mastered. An older page then refuses the project instead of losing them. Do the same for anything new that would be missed.
 - Before a save that takes recordings out of the project, such as deleting a track, the version that held them is kept in `backup`, with its date. The last 30 stay. To go back, copy one over the `.melo` file while the app is closed.
 - `backup` also holds an earlier version, reopened by itself if the project file is damaged. Without one, the project is listed with `damaged: true` and its files are left alone.
 
@@ -153,7 +167,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 - A license that is missing or unknown is never taken for a permission.
 - Links are typed by people or read from files: pass them through `webAddress`, which only accepts web pages.
 - The music served with the studio is in `public/music`, with its sources. It is loaded on demand and needs a network.
-- The studio does not contact any of the music sites. They open in their own tab.
+- The studio does not contact any of the music sites. They open in their own tab. The list is the line `Music sites` of the settings file (`src/ui/sites.ts`): a name and an address per site, separated by semicolons.
 
 ## Files
 
@@ -164,6 +178,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `history.ts` | Undo and redo |
 | `mixer.ts`, `dynamics.worklet.js` | Gate, EQ, de-esser, compressor, saturation, doubling, chorus, delay, pan, fader, reverb send |
 | `limiter.worklet.js` | Master limiter |
+| `mastering.ts`, `src/audio/loudness.ts` | One-click mastering, and the loudness and true peak of a song |
 | `schedule.ts`, `transport.ts` | Clip scheduling, playback, loop, metronome, count-in |
 | `codecs.ts` | Import and export formats |
 | `credit.ts` | Licenses, credits and conditions to publish |
