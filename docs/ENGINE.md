@@ -167,7 +167,7 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 - A license that is missing or unknown is never taken for a permission.
 - Links are typed by people or read from files: pass them through `webAddress`, which only accepts web pages.
 - The music served with the studio is in `public/music`, with its sources. It is loaded on demand and needs a network.
-- The studio does not contact any of the music sites. They open in their own tab.
+- The studio does not contact any of the music sites. They open in their own tab. The list is the line `Music sites` of the settings file (`src/ui/sites.ts`): a name and an address per site, separated by semicolons.
 
 ## Files
 

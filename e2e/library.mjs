@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withoutDelayWindow } from './music-folder.mjs'
+import { withMusicFolder, withoutDelayWindow } from './music-folder.mjs'
 
 /** One second of sound that names its author and license, like many downloaded files. */
 function makeSong(path) {
@@ -153,6 +153,38 @@ try {
   await page.waitForFunction(() => window.saved.length > 1, { timeout: 60000 })
   const seconds = await page.evaluate(async () => (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await window.saved.at(-1).arrayBuffer())).duration)
   check(Math.abs(seconds - 32 * 60 / 127) < 0.01, `the loop lasts 8 bars (${seconds.toFixed(3)} s)`)
+
+  // With a music folder, the list is in its settings file. A browser that kept one hands it over.
+  const inFolder = await (await browser.createBrowserContext()).newPage()
+  inFolder.on('pageerror', (e) => check(false, `page error: ${e.message}`))
+  await inFolder.setViewport({ width: 1280, height: 800 })
+  await withMusicFolder(inFolder)
+  await inFolder.evaluateOnNewDocument(() => localStorage.setItem('melo:music-sites', JSON.stringify([{ name: 'My loops', url: 'https://example.com/loops' }])))
+  const press = async (name) => (await inFolder.waitForSelector(`::-p-xpath(//button[normalize-space()=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}])`, { timeout: 10000 })).click()
+  const listed = async () => {
+    await inFolder.goto(`http://localhost:${PORT}/`)
+    await press('New project')
+    await press('Find free music')
+    await inFolder.waitForSelector('.sites')
+    return inFolder.$$eval('.sites:not(.music) b', (all) => all.map((b) => b.textContent).join())
+  }
+  const settingsFile = (from, to) => inFolder.evaluate(async (from, to) => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('My music')
+    const file = await folder.getFileHandle('Melo Studios.md')
+    const text = await (await file.getFile()).text()
+    if (from) {
+      const writer = await file.createWritable()
+      await writer.write(text.replace(from, to))
+      await writer.close()
+    }
+    return text
+  }, from, to)
+  check((await listed()) === 'My loops' && (await settingsFile()).includes('- Music sites: My loops https://example.com/loops\n'), 'the sites a browser kept move to the settings file')
+  await press('Add a site')
+  await press('+ Openverse')
+  await new Promise((r) => setTimeout(r, 1000)) // Written shortly after.
+  check((await settingsFile('Openverse https://openverse.org/', 'Bad javascript:alert(1); By hand https://example.com/hand')).includes('My loops https://example.com/loops; Openverse https://openverse.org/\n'), 'a site added on the screen is written there')
+  check((await listed()) === 'My loops,By hand', 'and a list changed by hand is read again, without its dangerous address')
 } catch (e) {
   check(false, e.message.split('\n')[0])
 } finally {

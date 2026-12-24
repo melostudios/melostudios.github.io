@@ -22,7 +22,7 @@ export interface Setting {
 const SETTINGS_MARK = '<!-- melo-studios:settings -->'
 const LINE = /^(\s*[-*]\s+)([^:\n]{1,60}?)(\s*:[ \t]*)(.*?)\s*$/
 const MOST_SETTINGS = 100
-const LONGEST_VALUE = 300
+export const LONGEST_VALUE = 5000
 
 export const isSettingsFile = (text: string) => text.includes(SETTINGS_MARK)
 

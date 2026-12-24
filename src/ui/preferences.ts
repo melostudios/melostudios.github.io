@@ -2,6 +2,7 @@ import { getLanguage, LANGUAGES, onLanguageChange, setLanguage, type Language } 
 import type { Setting } from '../studio/markdown'
 import type { Studio } from '../studio/studio'
 import { appearanceChoices, appearanceSettings, savedAppearance } from './look'
+import { sitesSetting } from './sites'
 
 const LANGUAGE = 'Language'
 
@@ -11,6 +12,7 @@ export function interfaceSettings(): Setting[] {
   return [
     { name: LANGUAGE, value: LANGUAGES[getLanguage()].name, choices: Object.values(LANGUAGES).map(({ name }) => name) },
     ...Object.entries(appearanceChoices()).map(([name, choices]) => ({ name, value: appearance[name], choices })),
+    sitesSetting(),
   ]
 }
 

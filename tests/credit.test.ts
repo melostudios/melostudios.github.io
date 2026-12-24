@@ -4,7 +4,6 @@ import { conditions, creditsFile, creditsOf, creditsText, licenseIn, parseCredit
 import * as edit from '../src/studio/edit'
 import { isAudible, newProject, newTrack, parseProject, toStored } from '../src/studio/model'
 import { setLanguage, translateMessage } from '../src/i18n'
-import { parseSites } from '../src/ui/Library'
 
 const music = (license: License, title: string = license): Credit => ({ title, author: 'Ana', license, version: license === 'other' ? '' : '4.0', url: 'https://example.com/a' })
 
@@ -25,12 +24,6 @@ describe('links', () => {
     for (const bad of ['', 'javascript:alert(1)', 'javascript://example.com/%0aalert(1)', 'data:text/html,x', 'file:///etc/passwd', 'https://bank.com@evil.com', 'localhost', 'x'.repeat(3000), 5, null]) {
       expect(webAddress(bad)).toBe('')
     }
-  })
-  it('checks the sites kept by the browser', () => {
-    expect(parseSites(undefined).map((s) => s.name)).toEqual(['ccMixter', 'Jamendo', 'Freesound'])
-    expect(parseSites('[]')).toEqual([])
-    expect(parseSites('{"a":1}')).toHaveLength(3)
-    expect(parseSites(JSON.stringify([null, { name: 'Bad', url: 'javascript:alert(1)' }, { url: 'https://example.com' }]))).toEqual([{ name: 'example.com', url: 'https://example.com/' }])
   })
 })
 

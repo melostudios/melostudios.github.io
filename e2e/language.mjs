@@ -25,7 +25,7 @@ const SAME = [
   'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
   ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
   // The free music: titles, authors and sites.
-  ...['music.ts', 'Library.tsx'].flatMap((f) => [...readFileSync(`src/ui/${f}`, 'utf8').matchAll(/\b(?:title|author|name): '([^']+)'|\bbeat\('[^']+', '([^']+)'/g)].map((m) => m[1] ?? m[2])),
+  ...['music.ts', 'sites.ts'].flatMap((f) => [...readFileSync(`src/ui/${f}`, 'utf8').matchAll(/\b(?:title|author|name): '([^']+)'|\bbeat\('[^']+', '([^']+)'/g)].map((m) => m[1] ?? m[2])),
   'Modular Drums {n}',
 ].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
 SAME.push(/^LRCLIB$/, /\p{Script=Hangul}/u, /^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)

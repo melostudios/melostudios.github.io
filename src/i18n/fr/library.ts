@@ -32,6 +32,7 @@ export default {
   'Close': 'Fermer',
   'This is not a web address. It should look like https://example.com': 'Ce n’est pas une adresse web. Elle doit ressembler à https://example.com',
   'This site is already in your list.': 'Ce site est déjà dans ta liste.',
+  'This address is too long for your list.': 'Cette adresse est trop longue pour ta liste.',
   'Your list can hold {n} sites.': 'Ta liste peut contenir {n} sites.',
   'What may I publish?': 'Qu’ai-je le droit de publier ?',
   'The license is on the page of each piece. This is a summary, not legal advice.':
