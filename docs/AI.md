@@ -8,7 +8,8 @@ Melo Studios generates no music, no voice and no lyrics. One tool uses a neural 
 | Voice effects: EQ, compressor, noise clean-up, softer "s" sounds, reverb, echo | No | Calculations, as on a mixing desk |
 | Pitch correction | No | Measures the note you sing and moves it to the right one |
 | Backing voices | No | Your own recording, moved to other notes. No voice is invented |
-| Finding the key, turning a melody into notes | No | Measures the notes and compares them |
+| Finding the key or the tempo, turning a melody into notes | No | Measures the sound and compares it |
+| Changing the key or the speed of a song | No | Calculations ([Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)) |
 | Beats and instruments | No | Sounds computed by formulas |
 | Pronunciation of lyrics | No | Dictionaries and rules |
 
