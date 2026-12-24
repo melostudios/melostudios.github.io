@@ -21,6 +21,8 @@ export const dbToGain = (db: number) => (db <= MIN_DB ? 0 : 10 ** (db / 20))
 export const dbToTravel = (db: number) => ((clamp(db, MIN_DB, MAX_DB) - MIN_DB) / (MAX_DB - MIN_DB)) ** 1.6
 export const travelToDb = (x: number) => clamp(x, 0, 1) ** (1 / 1.6) * (MAX_DB - MIN_DB) + MIN_DB
 
+export const formatLufs = (loudness: number) => loudness.toFixed(1).replace('-', '−')
+
 export function formatDb(gain: number): string {
   const db = gainToDb(gain)
   if (db <= MIN_DB) return '−∞'

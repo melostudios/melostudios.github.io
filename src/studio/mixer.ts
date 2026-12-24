@@ -1,5 +1,6 @@
 import dynamicsUrl from './dynamics.worklet.js?url'
 import limiterUrl from './limiter.worklet.js?url'
+import { CEILING, GLUE, LOW_CUT_HZ } from './mastering'
 import { isAudible, type Project, type Track } from './model'
 
 const SMOOTHING = 0.015
@@ -24,28 +25,45 @@ interface Strip {
 /** Builds the same signal path for live playback and for export, so both sound identical. */
 export class Mixer {
   private strips = new Map<string, Strip>()
-  private readonly bus: GainNode
+  /** Where all the tracks meet. */
+  readonly bus: GainNode
+  private readonly master: (p: Project, smooth: boolean) => void
   private readonly reverb: ConvolverNode
   private readonly meterNode: AnalyserNode
   private readonly samples = new Float32Array(1024)
 
-  static async create(ctx: BaseAudioContext, destination: AudioNode = ctx.destination): Promise<Mixer> {
+  /** `bare` leaves out everything after the master volume, even the limiter: the mix, as mastering needs it. */
+  static async create(ctx: BaseAudioContext, bare = false): Promise<Mixer> {
     await Promise.all([ctx.audioWorklet.addModule(dynamicsUrl), ctx.audioWorklet.addModule(limiterUrl)])
-    return new Mixer(ctx, destination)
+    return new Mixer(ctx, bare)
   }
 
-  private constructor(readonly ctx: BaseAudioContext, destination: AudioNode) {
+  private constructor(readonly ctx: BaseAudioContext, bare: boolean) {
     this.bus = ctx.createGain()
     this.reverb = ctx.createConvolver()
     this.reverb.buffer = makeImpulse(ctx)
     this.reverb.connect(this.bus)
+    this.meterNode = this.analyser()
+    if (bare) {
+      this.bus.connect(ctx.destination)
+      this.master = (p) => this.set(this.bus.gain, p.masterGain, false)
+      return
+    }
     // Safety net at the very end: the mix can never clip.
     const limiter = new AudioWorkletNode(ctx, 'melo-limiter', {
       channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: { lookAhead: mixDelay(ctx.sampleRate) },
     })
-    this.meterNode = this.analyser()
-    this.bus.connect(limiter).connect(destination)
+    const lowCut = ctx.createBiquadFilter()
+    lowCut.type = 'highpass'
+    lowCut.frequency.value = LOW_CUT_HZ
+    const glue = this.insert(this.bus, limiter, lowCut)
+    limiter.connect(ctx.destination)
     limiter.connect(this.meterNode)
+    this.master = ({ masterGain, mastering }, smooth) => {
+      this.set(this.bus.gain, mastering?.gain ?? masterGain, smooth)
+      glue.set(mastering !== undefined, GLUE)
+      limiter.parameters.get('ceiling')!.value = mastering ? CEILING : 1
+    }
   }
 
   /** Where the clips of a track must be connected. */
@@ -55,7 +73,7 @@ export class Mixer {
 
   /** Brings the mixer in line with the project. Safe to call on every change, even while playing. */
   update(p: Project, smooth = true) {
-    this.set(this.bus.gain, p.masterGain, smooth)
+    this.master(p, smooth)
     for (const [id, strip] of this.strips) {
       if (p.tracks.some((t) => t.id === id)) continue
       strip.dispose()
@@ -232,9 +250,10 @@ export class Mixer {
   /**
    * Puts the dynamics between two nodes, only while they are needed: even idle, they take a third of
    * the time of a track. The sound passes from one path to the other without a gap: cutting one and
-   * then connecting the other could leave a moment of silence between the two.
+   * then connecting the other could leave a moment of silence between the two. `first` comes before
+   * the dynamics, on the same path.
    */
-  private insert(from: AudioNode, to: AudioNode) {
+  private insert(from: AudioNode, to: AudioNode, first?: AudioNode) {
     const { ctx } = this
     const live = !(ctx instanceof OfflineAudioContext)
     const direct = ctx.createGain()
@@ -251,7 +270,7 @@ export class Mixer {
       if (through === (wanted && ready)) return
       through = !through
       clearTimeout(resting)
-      if (through) from.connect(node!)
+      if (through) from.connect(first ?? node!)
       if (!live) {
         treated.gain.value = +through
         direct.gain.value = +!through
@@ -263,7 +282,7 @@ export class Mixer {
         gain.cancelScheduledValues(at)
         gain.setTargetAtTime(value, at, SWITCH)
       }
-      if (!through) resting = setTimeout(() => from.disconnect(node!), 300)
+      if (!through) resting = setTimeout(() => from.disconnect(first ?? node!), 300)
     }
     return {
       set: (needed: boolean, values: Record<string, number>) => {
@@ -271,6 +290,7 @@ export class Mixer {
         if (needed && !node) {
           node = this.dynamics()
           node.connect(treated)
+          first?.connect(node)
           // Until its code runs, a new node is silent: live, keep the direct path for that moment.
           if (live) {
             node.port.onmessage = () => {
@@ -286,7 +306,7 @@ export class Mixer {
       dispose: () => {
         clearTimeout(resting)
         if (node) node.port.onmessage = null
-        for (const n of [direct, treated, node]) n?.disconnect()
+        for (const n of [direct, treated, first, node]) n?.disconnect()
       },
     }
   }

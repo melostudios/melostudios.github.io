@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import * as edit from '../studio/edit'
-import { arrowSteps, drag, Fader, MuteSoloArm, PanSlider } from './controls'
-import { clamp, dbToGain, dbToTravel, formatDb, formatPan, gainToDb, MAX_DB } from './format'
+import { arrowSteps, drag, Fader, MasteringSwitch, MuteSoloArm, PanSlider } from './controls'
+import { clamp, dbToGain, dbToTravel, formatDb, formatLufs, formatPan, gainToDb, MAX_DB } from './format'
 import { TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import { stepAside, type Offset, type Spot } from './stage'
@@ -37,6 +37,7 @@ function Master() {
   const { studio, state } = useSession()
   const label = useRef<HTMLElement>(null)
   const peak = useRef(0)
+  const { mastering } = state.project
   useFrame(() => {
     if (!state.playing) return
     peak.current = Math.max(studio.level(), peak.current * 0.995)
@@ -48,7 +49,8 @@ function Master() {
       <span className="track-name">{t('Master')}</span>
       <span className="value" title={t('Highest recent level')}>{t('Peak')} <b ref={label}>−∞</b></span>
       <Fader vertical />
-      <span className="value">{formatDb(state.project.masterGain)}</span>
+      <span className="value">{state.mastering ? '…' : mastering ? `${formatLufs(mastering.loudness)} LUFS` : formatDb(state.project.masterGain)}</span>
+      <div className="mastering" title={t('Ready to publish: even, full, and as loud as on music sites')}><span>{t('Mastering')}</span><MasteringSwitch /></div>
     </div>
   )
 }
