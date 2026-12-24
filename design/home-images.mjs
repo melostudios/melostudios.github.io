@@ -112,19 +112,27 @@ try {
     if (theme === 'light') {
       // Where the sound is on that picture, for the wave that turns into it.
       const lanes = await page.evaluate(({ width, height }) => {
-        const STEP = 9
         return [...document.querySelectorAll('.row')].map((row) => {
           const bars = []
           for (const canvas of row.querySelectorAll('.clip canvas')) {
             const box = canvas.getBoundingClientRect()
             const ratio = canvas.width / box.width
             const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
-            for (let x = STEP / 2; x < box.width; x += STEP) {
+            const inked = (x, y) => pixels.data[(y * canvas.width + x) * 4 + 3] > 99
+            // The bars as they are drawn, found on the middle line, where all of them pass. One in two is enough.
+            const middle = Math.floor(canvas.height / 2)
+            let from = -1
+            let found = 0
+            for (let x = 0; x <= canvas.width; x++) {
+              const on = x < canvas.width && inked(x, middle)
+              if (on && from < 0) from = x
+              if (on || from < 0) continue
+              const center = (from + x) / 2
+              from = -1
+              if (found++ % 2) continue
               let count = 0
-              for (let y = 0; y < canvas.height; y++) {
-                for (let dx = -2; dx <= 2; dx++) if (pixels.data[(y * canvas.width + Math.round((x + dx) * ratio)) * 4 + 3] > 99) { count++; break }
-              }
-              bars.push([Math.round(((box.x + x) / width) * 1e4), Math.round((count / ratio / height) * 1e4)])
+              for (let y = 0; y < canvas.height; y++) if (inked(Math.floor(center), y)) count++
+              bars.push([Math.round(((box.x + center / ratio) / width) * 1e4), Math.round((count / ratio / height) * 1e4)])
             }
           }
           const canvas = row.querySelector('.clip canvas').getBoundingClientRect()
