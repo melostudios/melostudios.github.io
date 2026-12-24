@@ -341,6 +341,8 @@ export function addSeparated(p: Project, trackId: string, assets: SeparatedAsset
       solo: song.solo,
       effects: song.effects,
       ...(song.automation && { automation: song.automation }),
+      // A voice taken out does not step back under itself.
+      ...(song.duck && part !== 'voice' && { duck: true }),
       // The key belongs to the song. Only a voice can be corrected.
       tune: { ...song.tune, on: song.tune.on && part === 'voice' },
       clips: song.clips.flatMap((c) => {

@@ -36,3 +36,11 @@ describe('a song that steps back under the voice', () => {
     expect(parseProject(JSON.parse(JSON.stringify(toStored(ducked)))).tracks[0].duck).toBe(true)
   })
 })
+
+describe('a ducked song that is then split', () => {
+  it('keeps stepping back, except for the voice taken out of it', () => {
+    const made = (part: string) => ({ ...asset(part), stem: part as 'voice' })
+    const split = edit.addSeparated(ducked, 'song', new Map([['song', { voice: made('voice'), instruments: made('instruments') }]]))
+    expect(split.tracks.filter((t) => t.id !== 'take' && t.id !== 'song').map((t) => !!t.duck)).toEqual([false, true])
+  })
+})
