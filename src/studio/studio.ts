@@ -18,6 +18,7 @@ import { Mixer, effectsTail, mixDelay } from './mixer'
 import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, contributorsOf, voiceTracks, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
+import { duckCurve } from './duck'
 import { scheduleCurve, scheduleTrack } from './schedule'
 import { MAX_BAND_MINUTES, MAX_MINUTES, refuseTooLong } from './separation/dsp'
 import { separate, type Separation, type Split } from './separation/separator'
@@ -1301,6 +1302,7 @@ export class Studio {
       })
       const rides = mixer.rides(track.id)!
       for (const name of rideNames) scheduleCurve(rides[name], track.automation?.[name] ?? [], RIDES[name].rest, segment)
+      scheduleCurve(mixer.ducking(track.id)!, duckCurve(project, track, (id) => buffers(id, track)), 1, segment)
     }
     const mix = await offline.startRendering()
     return bare ? mix : onTime(mix)

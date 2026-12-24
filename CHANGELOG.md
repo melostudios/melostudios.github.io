@@ -34,6 +34,7 @@ First public version.
 
 - Mix with faders or on the Stage, and master in one click.
 - Draw how volume and reverb change along the song.
+- Lower a song while somebody sings, in one click.
 - Export the mix, an excerpt, every track or the whole project.
 - Add the tracks of somebody else's copy of a song, without replacing yours.
 - Make a song with others: send it, listen to what comes back, keep it or not, with everybody's name.

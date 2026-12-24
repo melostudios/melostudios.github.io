@@ -1,5 +1,6 @@
 import { mixDelay, type Mixer } from './mixer'
-import { projectDuration, rideNames, RIDES, type Project, type Track } from './model'
+import { type Point, projectDuration, rideNames, RIDES, type Project, type Track } from './model'
+import { duckCurve } from './duck'
 import { scheduleCurve, scheduleTrack, valueAt, type Segment, type Voice } from './schedule'
 
 export const MIN_LOOP = 0.25
@@ -32,6 +33,8 @@ export class Transport {
   private options: PlayOptions = { metronome: false, loop: false }
   private clickedUntil = 0
   private loop = { start: 0, end: 0 }
+  /** The curves that lower tracks under the voices, as planned. */
+  private ducked = new Map<string, string>()
   private project!: Project
   /** Position while stopped. */
   private parked = 0
@@ -123,6 +126,12 @@ export class Transport {
       if (before?.clips !== track.clips || before.tune.on !== track.tune.on) this.restartTrack(track.id, now)
       // A new track, or new curves: planned again from here.
       if (before?.automation !== track.automation) for (const s of this.segments) this.ride(track, s, Math.max(now, s.at), true)
+      // The voices may have moved, on any track.
+      const curve = duckCurve(next, track, (id) => this.buffers(id, track))
+      const planned = JSON.stringify(curve)
+      if ((this.ducked.get(track.id) ?? '[]') === planned) continue
+      this.ducked.set(track.id, planned)
+      for (const s of this.segments) this.duck(track, curve, s, Math.max(now, s.at), true)
     }
   }
 
@@ -148,6 +157,9 @@ export class Transport {
     for (const track of this.project.tracks) {
       this.startTrack(track.id, segment, segment.at)
       this.ride(track, segment, segment.at, wrap)
+      const curve = duckCurve(this.project, track, (id) => this.buffers(id, track))
+      this.ducked.set(track.id, JSON.stringify(curve))
+      this.duck(track, curve, segment, segment.at, wrap)
     }
   }
 
@@ -157,14 +169,24 @@ export class Transport {
     if (!params) return
     for (const name of rideNames) {
       const param = params[name]
-      // Replaces what was planned from there on, without a jump.
-      if (glide && notBefore > segment.at && notBefore < segment.at + (segment.to - segment.from)) {
-        // Where holding the current value is unknown, the old curve is at least removed.
-        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(notBefore)
-        else param.cancelScheduledValues(notBefore)
-      }
+      if (glide) this.release(param, segment, notBefore)
       scheduleCurve(param, track.automation?.[name] ?? [], RIDES[name].rest, segment, notBefore, glide)
     }
+  }
+
+  private duck(track: Track, curve: Point[], segment: Segment, notBefore: number, glide: boolean) {
+    const param = this.mixer.ducking(track.id)
+    if (!param) return
+    if (glide) this.release(param, segment, notBefore)
+    scheduleCurve(param, curve, 1, segment, notBefore, glide)
+  }
+
+  /** Replaces what was planned from there on, without a jump. */
+  private release(param: AudioParam, segment: Segment, notBefore: number) {
+    if (notBefore <= segment.at || notBefore >= segment.at + (segment.to - segment.from)) return
+    // Where holding the current value is unknown, the old curve is at least removed.
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(notBefore)
+    else param.cancelScheduledValues(notBefore)
   }
 
   /** While stopped, each setting rests on the value of its curve at the playhead. */
@@ -178,6 +200,9 @@ export class Transport {
         param.cancelScheduledValues(0)
         param.setTargetAtTime(valueAt(track.automation?.[name] ?? [], this.parked, RIDES[name].rest), this.ctx.currentTime, 0.01)
       }
+      const duck = this.mixer.ducking(track.id)
+      duck?.cancelScheduledValues(0)
+      duck?.setTargetAtTime(valueAt(duckCurve(this.project, track, (id) => this.buffers(id, track)), this.parked, 1), this.ctx.currentTime, 0.01)
     }
   }
 
