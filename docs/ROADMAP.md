@@ -11,10 +11,9 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Next
 
-1. Reverb and echo shared between tracks
-2. Guitar and bass amps
-3. Sampler
-4. A larger library of free music and loops
+1. Guitar and bass amps
+2. Sampler
+3. A larger library of free music and loops
 
 ## Later
 

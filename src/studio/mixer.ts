@@ -1,10 +1,9 @@
 import dynamicsUrl from './dynamics.worklet.js?url'
 import limiterUrl from './limiter.worklet.js?url'
 import { CEILING, GLUE, LOW_CUT_HZ } from './mastering'
-import { isAudible, type Project, type Ride, type Track } from './model'
+import { ROOMS, type Room, isAudible, type Project, type Ride, type Track } from './model'
 
 const SMOOTHING = 0.015
-const REVERB_SECONDS = 2.2
 /** Time constant of the passage from one path to another, in seconds. */
 const SWITCH = 0.004
 
@@ -31,6 +30,8 @@ export class Mixer {
   readonly bus: GainNode
   private readonly master: (p: Project, smooth: boolean) => void
   private readonly reverb: ConvolverNode
+  private room?: Room
+  private readonly impulses = new Map<Room, AudioBuffer>()
   private readonly meterNode: AnalyserNode
   private readonly samples = new Float32Array(1024)
 
@@ -43,7 +44,6 @@ export class Mixer {
   private constructor(readonly ctx: BaseAudioContext, bare: boolean) {
     this.bus = ctx.createGain()
     this.reverb = ctx.createConvolver()
-    this.reverb.buffer = makeImpulse(ctx)
     this.reverb.connect(this.bus)
     this.meterNode = this.analyser()
     if (bare) {
@@ -85,6 +85,13 @@ export class Mixer {
 
   /** Brings the mixer in line with the project. Safe to call on every change, even while playing. */
   update(p: Project, smooth = true) {
+    const room = p.room ?? 'studio'
+    if (room !== this.room) {
+      this.room = room
+      let impulse = this.impulses.get(room)
+      if (!impulse) this.impulses.set(room, (impulse = makeImpulse(this.ctx, ROOMS[room])))
+      this.reverb.buffer = impulse
+    }
     this.master(p, smooth)
     for (const [id, strip] of this.strips) {
       if (p.tracks.some((t) => t.id === id)) continue
@@ -360,27 +367,27 @@ export class Mixer {
 export function effectsTail(p: Project): number {
   const tails = p.tracks.map(({ effects: { delay, reverb }, automation }) => {
     const repeats = delay.feedback > 0 ? Math.ceil(Math.log(0.001) / Math.log(delay.feedback)) : 1
-    return (delay.on && delay.mix > 0 ? Math.min(10, delay.seconds * repeats) : 0) + (reverb > 0 || automation?.reverb?.some((q) => q.value > 0) ? REVERB_SECONDS : 0)
+    return (delay.on && delay.mix > 0 ? Math.min(10, delay.seconds * repeats) : 0) + (reverb > 0 || automation?.reverb?.some((q) => q.value > 0) ? ROOMS[p.room ?? 'studio'].seconds : 0)
   })
   return Math.max(0, ...tails)
 }
 
 /** Synthetic room: decaying noise that gets darker with time. Seeded, so exports are repeatable. */
-function makeImpulse(ctx: BaseAudioContext): AudioBuffer {
+function makeImpulse(ctx: BaseAudioContext, room: (typeof ROOMS)[Room]): AudioBuffer {
   const sr = ctx.sampleRate
-  const buffer = ctx.createBuffer(2, Math.round(REVERB_SECONDS * sr), sr)
+  const buffer = ctx.createBuffer(2, Math.round(room.seconds * sr), sr)
   let seed = 1
   const noise = () => {
     seed = (seed * 48271) % 2147483647
     return (seed / 2147483647) * 2 - 1
   }
-  const preDelay = Math.round(0.012 * sr)
+  const preDelay = Math.round(room.preDelay * sr)
   for (let ch = 0; ch < 2; ch++) {
     const data = buffer.getChannelData(ch)
     let smooth = 0
     for (let i = preDelay; i < data.length; i++) {
       const t = (i - preDelay) / data.length
-      smooth += (noise() - smooth) * (0.7 - 0.6 * t)
+      smooth += (noise() - smooth) * (room.bright - 0.6 * t)
       data[i] = smooth * Math.exp(-6.9 * t) * (1 - t)
     }
   }
