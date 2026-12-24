@@ -66,7 +66,7 @@ On an Android phone connected over USB with debugging enabled, run `adb reverse 
 2. Create a branch from `main`.
 3. Read the guide of what you change: the [engine](docs/ENGINE.md) or the [design](docs/DESIGN.md).
 4. Check that `npm test` and `npm run build` pass.
-5. If musicians will notice the change, add one short line to `CHANGELOG.md`, and take the feature off the [roadmap](docs/ROADMAP.md).
+5. If musicians can do something new, add it to the current version in `CHANGELOG.md`, in one short line per feature, and take it off the [roadmap](docs/ROADMAP.md).
 6. Open a short pull request that covers a single topic. Its branch is deleted once it is merged.
 
 Code, comments and commit messages are in English. The interface is translated: see [Languages](docs/DESIGN.md#languages).
