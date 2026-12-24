@@ -202,10 +202,18 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
     studio.edit((p) => edit.lineUp(withTempo(p, bpm), guess.clipId, guess.firstBar))
     input.current!.value = String(bpm)
   }
+  // Listening takes a while: nothing is applied once the window is closed or the song has changed.
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => void (open.current = false)
+  }, [])
   const listen = async () => {
     setListening(true)
+    const song = studio.project.id
     try {
       const guess = await studio.findTempo()
+      if (!open.current || studio.project.id !== song || studio.recording) return
       if (!guess) setFound('none')
       else if (guess.confidence < STEADY) setFound('unsure')
       else {
@@ -235,7 +243,7 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
         <div className="tempo-finder">
           <div className="key-finder">
             <button className="button small" disabled={listening || state.recordingTrackId !== null} onClick={listen}>{listening ? t('Listening…') : t('Find the tempo of the song')}</button>
-          {found && typeof found === 'object' && found.alternatives.map((bpm) => (
+          {found && typeof found === 'object' && [found.bpm, ...found.alternatives].filter((bpm) => bpm !== tempo).map((bpm) => (
             <button key={bpm} className="button small choice" onClick={() => follow(found, bpm)}>{Math.round(bpm * 10) / 10} BPM</button>
           ))}
           </div>

@@ -154,6 +154,7 @@ export function lineUp(p: Project, clipId: string, after: number): Project {
       const still = t.clips.filter((c) => !recorded(c))
       return { ...t, clips: [...moved.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), still), ...moved].sort(byStart) }
     }),
+    loop: { ...p.loop, start: Math.max(0, p.loop.start + delta), end: Math.max(0, p.loop.end + delta) },
     ...(p.lyrics && { lyrics: { ...p.lyrics, lines: p.lyrics.lines.map((l) => (l.at === undefined ? l : { ...l, at: Math.max(0, l.at + delta) })) } }),
   }
 }

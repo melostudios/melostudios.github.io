@@ -72,6 +72,7 @@ describe('lining up the grid', () => {
     const p = edit.lineUp(project(0), 'c', 0.3)
     expect(p.tracks[0].clips[0].start).toBeCloseTo(1.7)
     expect(p.lyrics!.lines[0].at).toBeCloseTo(4.7)
+    expect(p.loop.start).toBeCloseTo(1.7)
     expect(p.lyrics!.lines[1].at).toBeUndefined()
     expect(edit.lineUp(project(4), 'c', 0.3).tracks[0].clips[0].start).toBeCloseTo(3.7)
   })

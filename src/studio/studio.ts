@@ -944,6 +944,10 @@ export class Studio {
     return parts.length ? listenForKey(concat(parts), sr) : null
   }
 
+  get recording() {
+    return this.current.recordingTrackId !== null
+  }
+
   /**
    * Finds the tempo of the longest recording of the song, and its bars. Null when the song has no
    * recording. Changes nothing by itself: `edit.lineUp` lines the grid up with the result.
