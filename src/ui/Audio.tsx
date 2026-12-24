@@ -54,6 +54,7 @@ export function AudioMenu({ onClose }: { onClose: () => void }) {
   )
   const systemOutput = outputs.find((d) => d.id === 'default')
   const delay = studio.monitoringDelayMs
+  const facts = studio.microphoneFacts
   const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
   return (
     <dialog
@@ -66,6 +67,12 @@ export function AudioMenu({ onClose }: { onClose: () => void }) {
           <>
             {devices(t('Input'), inputs, inputs.find((d) => d.name === microphone)?.id, open)}
             <Level />
+            {facts && (
+              <p className="quiet">
+                {t('Received: {mic} kHz, {channels} channel(s). Studio: {app} kHz.', { mic: facts.sampleRate ? facts.sampleRate / 1000 : '?', channels: facts.channels, app: facts.appRate / 1000 })}{' '}
+                {facts.processing.length ? t('The browser still processes this sound: {list}.', { list: facts.processing.join(', ') }) : t('No processing reported by the browser.')}
+              </p>
+            )}
             {inputChannels > 1 && (
               <div className="audio-line">
                 <Segments
