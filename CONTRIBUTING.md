@@ -29,7 +29,7 @@ Melo Studios builds on common multitrack studio conventions, but its content is 
 
 1. Open a project, click the headphones button, then **Allow microphone**.
 2. Hold one earcup against the microphone, or use your speakers.
-3. Click **Measure delay**, then **Check**.
+3. In the same menu, open **Recording delay** and click **Measure delay**, then **Check**. Your first project offers this window by itself.
 4. Click **Download report** and attach the file to a [latency issue](https://github.com/melostudios/melostudios.github.io/issues/new/choose).
 
 The app plays short sounds, finds them again in the microphone signal and moves each take earlier by that delay. The target is an error under 10 ms. The report contains your browser, microphone name and measurements, never any audio.
