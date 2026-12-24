@@ -9,9 +9,9 @@ export interface LyricLine {
   sounds?: Partial<Record<Reader, string>>
 }
 
-/** Korean and Japanese are recognised by their letters. The others must be chosen. */
+/** Korean and Japanese are recognised by their letters, and those of `COMMON` by their short words. */
 export const LANGUAGES = {
-  auto: mark('Korean and Japanese'),
+  auto: mark('Automatic'),
   en: mark('English'),
   es: mark('Spanish'),
   it: mark('Italian'),
@@ -24,6 +24,23 @@ export type Language = keyof typeof LANGUAGES
 /** The language of the person who reads: the same sound is not written the same way for everybody. */
 export const READERS = ['en', 'fr'] as const
 export type Reader = (typeof READERS)[number]
+
+/** Short words that come back in every song, and tell its language. */
+const COMMON = {
+  en: 'the and you i my me your it is in to of on we with for that all be this are was when what don can never oh',
+  es: 'el los las y que de en mi tu un una por con no es yo te me se lo para como si ya más quiero cuando está',
+  it: 'il gli che di e non un una per con mi ti è io tu ma se come più sono della nel questo quando ho sei',
+  de: 'der die das und ich du nicht ist ein eine mit mir dich mich zu es wir auf den wenn wie so nur für auch bin',
+  fr: 'le les des et je tu que qui un une pas dans pour sur ce est mon ma moi toi nous avec du au ne se comme mais j l d c',
+}
+const WORDS = Object.entries(COMMON).map(([language, words]) => [language as keyof typeof COMMON, new Set(words.split(' '))] as const)
+
+/** The language of what is in Latin letters. Undefined when it is not clear. */
+export function guessLanguage(texts: string[]): keyof typeof COMMON | undefined {
+  const words = texts.join(' ').toLowerCase().match(/\p{Script=Latin}+/gu) ?? []
+  const [best, second] = WORDS.map(([language, known]) => ({ language, hits: words.filter((w) => known.has(w)).length })).sort((a, b) => b.hits - a.hits)
+  return best.hits >= 2 && best.hits > second.hits * 1.2 ? best.language : undefined
+}
 
 export interface Lyrics {
   lines: LyricLine[]

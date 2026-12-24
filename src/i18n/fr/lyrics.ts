@@ -18,6 +18,7 @@ export default {
   'Find': 'Chercher',
   'Finding…': 'Recherche…',
   'Find sends these words to this public database:': 'Chercher envoie ces mots à cette base publique :',
+  'No song has all these words. Is it one of these? Check the artist.': 'Aucune chanson n’a tous ces mots. Est-ce l’une de celles-ci ? Vérifie l’artiste.',
   'Not there?': 'Elle n’y est pas ?',
   'Search the web': 'Cherche sur le web',
   ', then paste the words below.': ', puis colle les paroles ci-dessous.',
@@ -34,15 +35,17 @@ export default {
   // How to pronounce
   'Show how to pronounce': 'Afficher la prononciation',
   'Language of the song': 'Langue de la chanson',
-  'Korean and Japanese': 'Coréen et japonais',
   'English': 'Anglais',
   'Spanish': 'Espagnol',
   'Italian': 'Italien',
   'German': 'Allemand',
   'French': 'Français',
   'Another language, I write it myself': 'Autre langue, je l’écris moi-même',
-  'Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable. Korean and Japanese are always recognized.':
-    'C’est écrit automatiquement : écoute la chanson et corrige ce qui sonne autrement. Un tiret, une syllabe. Le coréen et le japonais sont toujours reconnus.',
+  'Written automatically, so listen to the song and correct what sounds different. One hyphen, one syllable.':
+    'C’est écrit automatiquement : écoute la chanson et corrige ce qui sonne autrement. Un tiret, une syllabe.',
+  'This song is in your language, so there is nothing to add. The sounds are written for people who read the other language of the studio.':
+    'Cette chanson est dans ta langue : il n’y a rien à ajouter. Les sons sont écrits pour ceux qui lisent l’autre langue du studio.',
+  'The language was not recognized. Choose it here, or write the sounds yourself.': 'Langue non reconnue. Choisis-la ici, ou écris les sons toi-même.',
   'Write how it sounds': 'Écris comment ça se prononce',
   'How to pronounce: {words}': 'Prononciation : {words}',
   'Automatic': 'Automatique',

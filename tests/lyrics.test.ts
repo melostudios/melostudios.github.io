@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error The app does not use the types of Node.
 import { readFileSync } from 'node:fs'
 import { openJapanese } from '../src/lyrics/dictionaries'
 import { spellJapanese } from '../src/lyrics/japanese'
 import { spellByRules } from '../src/lyrics/european'
 import { spellEnglish } from '../src/lyrics/english'
-import { rank, readAnswer, songWords, type FoundLyrics } from '../src/lyrics/find'
+import { findLyrics, rank, readAnswer, songWords, type FoundLyrics } from '../src/lyrics/find'
 import { spellFrench } from '../src/lyrics/french'
-import { lineAt, parseLyrics, readText, setSound, setTime, shiftTimes, withText, type LyricLine } from '../src/lyrics/lyrics'
+import { guessLanguage, lineAt, parseLyrics, readText, setSound, setTime, shiftTimes, withText, type LyricLine } from '../src/lyrics/lyrics'
 import { pronounceLines } from '../src/lyrics/phonetics'
 import { newProject, parseProject, toStored } from '../src/studio/model'
 import { koreanSounds, spellKorean } from '../src/lyrics/korean'
@@ -162,6 +162,15 @@ describe('pronunciation of a song', () => {
     expect(Object.fromEntries(await pronounceLines(lines, 'en', 'fr', dictionaries))).toEqual({ '사랑 love': 'sa-rang lave', dreams: 'drimmze' })
     expect(Object.fromEntries(await pronounceLines(lines, 'auto', 'fr', dictionaries))).toEqual({ '사랑 love': 'sa-rang love' })
   })
+  it('recognizes the language of a song', async () => {
+    expect(guessLanguage(['I walk along the river', 'and you wait for me'])).toBe('en')
+    expect(guessLanguage(['Je marche dans la nuit', 'et tu es avec moi'])).toBe('fr')
+    expect(guessLanguage(['Camino por la noche', 'y tú estás con el mar'])).toBe('es')
+    expect(guessLanguage(['Cammino nella notte', 'e tu sei con me'])).toBe('it')
+    expect(guessLanguage(['Ich gehe durch die Nacht', 'und du bist bei mir'])).toBe('de')
+    expect(guessLanguage(['La la la', '바다가 불러요'])).toBeUndefined()
+    expect([...(await pronounceLines(['I dreams and you love', 'dreams'], 'auto', 'fr', dictionaries)).keys()]).toContain('dreams')
+  })
   it('does not explain a language to its own readers', async () => {
     expect((await pronounceLines(['dreams'], 'en', 'en', dictionaries)).size).toBe(0)
   })
@@ -229,6 +238,30 @@ describe('lyrics', () => {
       .toEqual(['Tést Tide, Nobody, 200', 'Test tide (Winter remix), Nobody, 200'])
     expect(titles('nobdy test tide', [song('Rain', 'Nobody'), tide])[0]).toBe('Tést Tide, Nobody, 200')
     expect(titles('test tide', [tide, song('Test tide', 'Nobody', 250)], 251)[0]).toBe('Test tide, Nobody, 250')
+  })
+  it('shows the songs that have the title before the name of an artist', () => {
+    const song = (title: string, artist: string): FoundLyrics => ({ title, artist, album: '', duration: 200, text: 'la', timed: true })
+    const all = [...['Rain', 'Snow', 'Wind'].map((name) => song(`Tide Makers - ${name}`, 'Tide Makers')), song('Tide', 'Somebody')]
+    expect(rank(all, 'tide', 0)[0]).toBe(all[3])
+    expect(rank(all, 'tide', 0)).toHaveLength(4)
+  })
+  describe('with a search service', () => {
+    afterEach(() => void vi.unstubAllGlobals())
+    it('offers the title when the artist is wrong, with few questions', async () => {
+      const asked: string[] = []
+      vi.stubGlobal('fetch', async (url: string) => {
+        const query = [...new URL(url).searchParams][0].join('=')
+        asked.push(query)
+        return new Response(JSON.stringify(query === 'track_name=Tide' ? [{ trackName: 'Tide', artistName: 'Somebody', duration: 200, plainLyrics: 'la' }] : []))
+      })
+      const { songs, close } = await findLyrics('Tide by Nobody Else', 0)
+      expect(songs.map((s) => s.artist)).toEqual(['Somebody'])
+      expect(close).toBe(true)
+      expect(asked.length).toBeLessThanOrEqual(12)
+      asked.length = 0
+      expect((await findLyrics('Tide', 0)).close).toBe(false)
+      expect(asked).toEqual(['q=Tide', 'track_name=Tide'])
+    })
   })
   it('checks what the search service answers', () => {
     expect(readAnswer({ error: 1 })).toEqual([])

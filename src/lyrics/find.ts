@@ -37,17 +37,41 @@ export function songWords(text: string): string {
   return words || tidy(text)
 }
 
+export interface Search {
+  songs: FoundLyrics[]
+  /** Nothing has all the words: these songs only come close. */
+  close: boolean
+}
+
 /** Looks for a song by its title, its artist or both, in any order. `length` is that of the music, in seconds, or 0. */
-export async function findLyrics(text: string, length: number): Promise<FoundLyrics[]> {
-  const words = songWords(text)
+export async function findLyrics(text: string, length: number): Promise<Search> {
+  let words = songWords(text)
+  const found: FoundLyrics[] = []
+  const add = async (queries: Record<string, string>[]) => {
+    found.push(...(await Promise.all(queries.map(ask))).flat())
+    return found.some((song) => fit(song, split(words)).sure)
+  }
+  const answer = (): Search => {
+    const songs = rank(found, words, length)
+    return { songs, close: songs.length > 0 && fit(songs[0], split(words)).matched < SAME }
+  }
   // The first question finds words anywhere, the second one puts a short title before longer ones.
-  const found = (await Promise.all([ask({ q: words }), ask({ track_name: words })])).flat()
-  if (found.length) return rank(found, words, length)
+  if (await add([{ q: words }, { track_name: words }])) return answer()
+  // "Test tide by Nobody"
+  const plain = words.replace(/^(.+) (?:by|de|d['’]|par|von|di)\s+(?=\S+(?: \S+){0,3}$)/iu, '$1 ')
+  if (plain !== words) {
+    words = plain
+    if (await add([{ q: words }])) return answer()
+  }
   // The service wants every word. One that is misspelled, or not in its database, must not hide the song.
   const parts = words.split(' ')
-  if (parts.length < 2 || parts.length > 6) return []
-  const others = await Promise.all(parts.map((_, i) => ask({ q: parts.filter((__, k) => k !== i).join(' ') })))
-  return rank(others.flat(), words, length)
+  const { length: n } = parts
+  if (n < 2 || n > 6) return answer()
+  if (await add(parts.map((_, i) => ({ q: parts.filter((__, k) => k !== i).join(' ') })))) return answer()
+  // Perhaps the right title with the wrong artist: the title is at the start, or at the end.
+  const titles = [...parts.slice(1).map((_, i) => parts.slice(0, i + 1)), ...parts.slice(1).map((_, i) => parts.slice(i + 1))]
+  await add(titles.slice(0, 8).map((title) => ({ track_name: title.join(' ') })))
+  return answer()
 }
 
 async function ask(query: Record<string, string>): Promise<FoundLyrics[]> {
@@ -85,31 +109,52 @@ function alike(a: string, b: string): number {
   return score >= 0.5 ? score : 0
 }
 
+/** From here on, words are the same but for a spelling mistake. */
+const SAME = 0.8
+
+/** How well a song answers the words that were asked. */
+function fit(song: FoundLyrics, wanted: string[]) {
+  const artist = split(song.artist)
+  const title = split(song.title)
+  const known = [...title, ...artist]
+  const others = title.filter((w) => !artist.includes(w))
+  /** The title, without the name of the artist that is often repeated in it. */
+  const own = others.length ? others : title
+  const matched = wanted.reduce((sum, w) => sum + Math.max(0, ...known.map((k) => alike(w, k))), 0) / (wanted.length || 1)
+  /** The part of the title that nobody asked for. */
+  const unasked = own.filter((w) => !wanted.some((x) => alike(x, w))).length / (own.length || 1)
+  const first = own.length > 0 && own.every((w, i) => alike(wanted[i] ?? '', w))
+  return { artist, own, matched, unasked, first, sure: matched >= SAME && unasked === 0 }
+}
+
 /** The best answers first, and one line for the many copies of the same recording. */
 export function rank(songs: FoundLyrics[], words: string, length: number): FoundLyrics[] {
   const wanted = split(words)
-  const groups: { song: FoundLyrics; key: string; score: number; copies: number }[] = []
+  const count = (names: string[]) => names.reduce((all, name) => all.set(name, (all.get(name) ?? 0) + 1), new Map<string, number>())
+  const artists = count(songs.map((song) => split(song.artist).join(' ')))
+  const titles = count(songs.map((song) => split(song.title).join(' ')))
+  /** Some copies have the artist in place of the title: they must not hide the songs that have this title. */
+  const isArtist = (name: string) => (artists.get(name) ?? 0) > (titles.get(name) ?? 0)
+
+  const groups: { song: FoundLyrics; key: string; score: number }[] = []
+  const copies = new Map<string, number>()
   for (const song of songs) {
-    const artist = split(song.artist)
-    const title = split(song.title)
-    const known = [...title, ...artist]
-    const own = title.filter((w) => !artist.includes(w))
-    const matched = wanted.reduce((sum, w) => sum + Math.max(0, ...known.map((k) => alike(w, k))), 0) / (wanted.length || 1)
-    if (matched < 0.5) continue
-    const unasked = own.filter((w) => !wanted.some((x) => alike(x, w))).length / (own.length || 1)
+    const { artist, own, matched, unasked, first } = fit(song, wanted)
+    const whole = own.length > 0 && unasked === 0 && !isArtist(own.join(' '))
+    if (matched < 0.5 && !(whole && first)) continue
     const gap = Math.abs(song.duration - length)
-    const score = matched - 0.4 * unasked + (song.timed ? 0.15 : 0) + (length > 30 && gap < 10 ? 0.3 * (1 - gap / 10) : 0)
-    const key = `${(own.length ? own : title).join(' ')}|${[...new Set(artist)].sort().join(' ')}`
+    const score = matched - 0.4 * unasked + (whole ? 0.2 : 0) + (whole && first ? 0.1 : 0) + (song.timed ? 0.15 : 0) + (length > 30 && gap < 10 ? 0.3 * (1 - gap / 10) : 0)
+    const key = `${[...new Set(own)].join(' ')}|${[...new Set(artist)].sort().join(' ')}`
+    copies.set(key, (copies.get(key) ?? 0) + 1)
     // The same song in another length is another recording, with other times.
     const same = groups.find((g) => g.key === key && Math.abs(g.song.duration - song.duration) <= 3)
-    if (!same) groups.push({ song, key, score, copies: 1 })
-    else {
-      same.copies++
-      if (score > same.score) Object.assign(same, { song, score })
-    }
+    if (!same) groups.push({ song, key, score })
+    else if (score > same.score) Object.assign(same, { song, score })
   }
-  const total = (g: (typeof groups)[number]) => g.score + 0.05 * Math.min(4, g.copies)
-  return groups.sort((a, b) => total(b) - total(a)).slice(0, 12).map((g) => g.song)
+  // A well-known song has many copies. Its other recordings leave room for the other songs.
+  groups.sort((a, b) => b.score - a.score)
+  const total = new Map(groups.map((g, i) => [g, g.score + 0.06 * Math.min(6, copies.get(g.key)!) - (groups.findIndex((x) => x.key === g.key) < i ? 0.4 : 0)]))
+  return groups.sort((a, b) => total.get(b)! - total.get(a)!).map((g) => g.song)
 }
 
 /** Checks what the service sent, which may be anything. The same text on several albums is kept once. */
