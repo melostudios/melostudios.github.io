@@ -21,6 +21,8 @@ First public version.
 
 - Beat machine, seven instruments, note editor and MIDI.
 - Hum a melody and an instrument plays it.
+- Sampler: play any sound of yours on the keys.
+- Guitar and bass amps: clean, crunch, lead or bass.
 
 ### Songs
 
@@ -36,8 +38,6 @@ First public version.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
 - Choose one room for the whole song, and give every echo the same time.
-- Plug a guitar or a bass into an amp: clean, crunch, lead or bass.
-- Sampler: play any sound of yours on the keys.
 
 ### Collaborate
 

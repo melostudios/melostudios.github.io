@@ -258,6 +258,8 @@ Times are in seconds, gains are linear (1 is unchanged), pan goes from -1 to 1.
 | `storage.ts` | Projects, audio and takes in progress, in IndexedDB |
 | `tune.ts`, `tuner.ts`, `tune.worker.ts` | Pitch correction, and its preparation in the background |
 | `separation/` | Separation of the voice: signal processing (`dsp.ts`), network (`separate.worker.ts`), files and progress (`separator.ts`) |
+| `amp.ts` | Guitar and bass amps |
+| `sample.ts` | Plays a recording at other speeds, for the sampler |
 | `beat.ts`, `notes.ts` | Beat machine and instruments: patterns, and the sounds computed from them |
 | `midi.ts` | MIDI file reader |
 | `stretch.ts` | Changes the key and the speed of a song, one without the other |
