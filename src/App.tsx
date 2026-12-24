@@ -30,7 +30,7 @@ import { LyricsPanel } from './ui/Lyrics'
 import { Menu } from './ui/Menu'
 import { Mix, Stage } from './ui/Mix'
 import { ModeSwitch } from './ui/ModeSwitch'
-import { drumBeat, GROOVES, keyName, withGroove, withStyle } from './ui/presets'
+import { drumBeat, GROOVES, keyName, withDefaultVoice, withGroove, withStyle } from './ui/presets'
 import { interfaceSettings, shareLanguage } from './ui/preferences'
 import { Start } from './ui/Start'
 import { UpdateNotice } from './ui/UpdateNotice'
@@ -235,7 +235,8 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           if (!studio.state.microphone) await studio.openMicrophone()
           // The singer hears the track being recorded, whichever was open when they turned this on.
           if (studio.state.monitoringTrackId) studio.setMonitoring(target)
-          await studio.record(target, { countInBars: 1 })
+          // A voice sounds good from its first take, and one Undo takes back both.
+          await studio.record(target, { countInBars: 1, finish: withDefaultVoice })
           if (!studio.state.calibration) notify(t('Recording. For exact timing, open Audio input and output, then Recording delay.'))
         } finally {
           starting.current = false

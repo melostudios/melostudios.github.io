@@ -797,7 +797,7 @@ export class Studio {
    * With the loop on, each pass becomes a separate take. Resolves once the recording has started;
    * `stop()` ends it, keeps every take and plays the last complete one.
    */
-  async record(trackId: string, options: { countInBars?: number } = {}) {
+  async record(trackId: string, options: { countInBars?: number; finish?: (p: Project, trackId: string) => Project } = {}) {
     this.refuseWhileRecording()
     this.refuseWhileMeasuring()
     if (this.changing) throw new Error('Wait until the project is open.')
@@ -885,7 +885,7 @@ export class Studio {
         if (missing > sr / 100) this.set({ problem: 'The microphone signal dropped out during this take.' })
         // The delay may have grown during the count-in.
         mic.onSlip = () => {}
-        await this.keepTake({ ...session, latency: latency + (slippedBefore - slipped) / sr }, samples)
+        await this.keepTake({ ...session, latency: latency + (slippedBefore - slipped) / sr }, samples, options.finish)
       } catch (e) {
         this.fail(e)
       } finally {
@@ -902,7 +902,7 @@ export class Studio {
    * Places a take on its track. The start of the recording, before the music came back through
    * the microphone, is hidden by the clip offset rather than deleted: timing stays adjustable.
    */
-  private async keepTake(session: RecordingSession, samples: Float32Array) {
+  private async keepTake(session: RecordingSession, samples: Float32Array, finish: (p: Project, trackId: string) => Project = (p) => p) {
     const duration = samples.length / session.sampleRate
     const passes = splitPasses(session, duration)
     if (passes.length) {
@@ -918,7 +918,8 @@ export class Studio {
       this.edit((p) => {
         const exists = p.tracks.some((t) => t.id === session.trackId)
         const track = exists ? null : newTrack('Recovered take', p.tracks.length)
-        const next = edits.addAsset(track ? edits.addTrack(p, track) : p, asset)
+        // Before the take is added: what the caller decides can depend on the track still being empty.
+        const next = edits.addAsset(track ? edits.addTrack(p, track) : finish(p, session.trackId), asset)
         const takes = passes.map((pass) => ({ ...pass, assetId: asset.id }))
         // An unfinished last pass is kept as a take, but it should not replace a complete one.
         const last = passes[passes.length - 1]

@@ -117,6 +117,17 @@ export const STYLES: Style[] = [
   { name: mark('Stadium'), hint: mark('Huge'), effects: sound({ eq: [130, -3, 2500, 2, 2], soften: 50, squeeze: 60, echo: 55, reverb: 0.7 }) },
 ]
 
+/** What a voice gets for its first take, so that it sounds good with nothing to set. "Natural" takes it off. */
+export const DEFAULT_VOICE = STYLES[1]
+/**
+ * Gives that sound to a track nobody has recorded on or set yet. One with an amp, an instrument's,
+ * is left alone. The recording itself is never altered.
+ */
+export function withDefaultVoice(p: Project, trackId: string): Project {
+  const t = p.tracks.find((t) => t.id === trackId)
+  return t && !t.clips.length && !t.takes.length && same(t.effects, defaultEffects()) ? withStyle(p, trackId, DEFAULT_VOICE) : p
+}
+
 /** The effects of a style, with its echo on the beat of the song. */
 export const styleEffects = ({ effects }: { effects: Effects }, tempo: number): Effects => ({
   ...effects, delay: { ...effects.delay, seconds: Math.min(2, 0.75 * (60 / tempo)) },
