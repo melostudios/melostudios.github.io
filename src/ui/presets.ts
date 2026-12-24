@@ -154,7 +154,7 @@ export const styleEffects = ({ effects }: { effects: Effects }, tempo: number): 
 })
 
 /** Gives a style to a track. Leaving a tuned style also stops the correction it had turned on. */
-export function withStyle(p: Project, trackId: string, style: Style): Project {
+export function withStyle(p: Project, trackId: string, style: Pick<Style, 'effects' | 'tuned'>): Project {
   return {
     ...p,
     tracks: p.tracks.map((t) => {
