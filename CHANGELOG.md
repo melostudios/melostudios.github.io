@@ -9,6 +9,7 @@ What musicians will notice, the newest first. The studio online is always the la
 - **Recording delay:** measured at your first visit, then remembered in your music folder.
 - **Backing voices:** added in one click.
 - **Mix:** shows how far left or right each track is.
+- **Music sites:** your list is saved in your music folder, with the other settings.
 - **Lyrics:** exact titles come first, and the language of a song is recognized.
 
 ## December 23, 2026
