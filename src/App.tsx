@@ -127,6 +127,9 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [dialog, setDialog] = useState<DialogName | null>(() => (studio.delayIsUnknown ? 'latency' : null))
   const [selection, setSelection] = useState<{ trackId?: string; clipIds: string[] }>({ clipIds: [] })
   const [armed, setArmed] = useState<string>()
+  // Kept here, not in the clipboard of the system: sounds only exist inside their project.
+  const [clipboard, setClipboard] = useState<{ projectId: string; clips: edit.Copied[] }>()
+  const [selectingMore, setSelectingMore] = useState(false)
   const [takesId, showTakes] = useState<string | null>(null)
   const [automationId, showAutomation] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
@@ -326,11 +329,51 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       }),
       duplicateClips: unlessRecording(() => attempt(() => studio.edit((p) => edit.duplicateClips(p, clipIds)))),
       removeClips: unlessRecording(() => studio.edit((p) => (clipIds.length ? edit.removeClips(p, clipIds) : p))),
+      canPaste: clipboard?.projectId === project.id,
+      copyClips: () => {
+        if (!clipIds.length) return
+        setClipboard({ projectId: project.id, clips: edit.copyClips(studio.project, clipIds) })
+        notify(clipIds.length === 1 ? t('1 clip copied.') : t('{n} clips copied.', { n: clipIds.length }))
+      },
+      cutClips: unlessRecording(() => {
+        if (!clipIds.length) return
+        setClipboard({ projectId: project.id, clips: edit.copyClips(studio.project, clipIds) })
+        studio.edit((p) => edit.removeClips(p, clipIds))
+      }),
+      pasteClips: unlessRecording(() => attempt(() => {
+        if (clipboard?.projectId !== project.id || !track) return
+        let pasted: string[] = []
+        studio.edit((p) => {
+          const made = edit.pasteClips(p, clipboard.clips, studio.position, track.id)
+          pasted = made.clipIds
+          return made.project
+        })
+        select(track.id, pasted)
+      })),
+      duplicateTrack: unlessRecording((id) => attempt(() => {
+        const source = studio.project.tracks.find((t) => t.id === id)
+        if (!source) return
+        let added = ''
+        studio.edit((p) => {
+          const made = edit.duplicateTrack(p, id, numbered(source.name))
+          added = made.trackId
+          return made.project
+        })
+        select(added)
+      })),
+      selectingMore,
+      setSelectingMore,
       toggleLoop: unlessRecording(() => studio.edit((p) => ({ ...p, loop: { ...p.loop, on: !p.loop.on } }))),
       undo: unlessRecording(() => studio.undo()),
       redo: unlessRecording(() => studio.redo()),
     }
-  }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, setAppearance, notify, goHome, language])
+  }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, clipboard, selectingMore, setAppearance, notify, goHome, language])
+
+  // Selecting several ends with the selection: the next tap on a clip picks that one alone.
+  const nothingSelected = !session.clipIds.length
+  useEffect(() => {
+    if (nothingSelected) setSelectingMore(false)
+  }, [nothingSelected])
 
   useEffect(() => {
     if (state.recovered) notify(t('A take from an interrupted session was recovered.'))
@@ -375,7 +418,9 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     const toggle = (field: 'muted' | 'solo') => () =>
       track && studio.edit((p) => edit.updateTrack(p, track.id, { [field]: !track[field] }))
     const action = e.metaKey || e.ctrlKey
-      ? ({ z: () => (e.shiftKey ? session.redo() : session.undo()), y: session.redo, d: session.duplicateClips, e: () => session.setDialog('export'), k: () => setDialog('commands') } as Record<string, () => void>)[key]
+      ? ({ z: () => (e.shiftKey ? session.redo() : session.undo()), y: session.redo, d: session.duplicateClips,
+        // Text that is selected on the page keeps the usual copy and paste.
+        ...(!getSelection()?.toString() && { c: session.copyClips, x: session.cutClips, v: session.pasteClips }), e: () => session.setDialog('export'), k: () => setDialog('commands') } as Record<string, () => void>)[key]
       : e.altKey ? undefined : ({
           ' ': session.togglePlay, r: session.record, l: session.toggleLoop, t: session.splitClips,
           k: () => studio.setMetronome(!state.metronome), m: toggle('muted'), s: toggle('solo'),

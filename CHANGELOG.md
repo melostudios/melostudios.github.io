@@ -20,6 +20,7 @@ First public version.
 
 - Beat machine, instruments, note editor and MIDI.
 - Hum a melody and an instrument plays it.
+- Copy, cut and paste clips, and duplicate a track, by touch or keyboard.
 
 ### Songs
 

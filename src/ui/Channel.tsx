@@ -29,7 +29,7 @@ type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Ef
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips } = useSession()
+  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips, copyClips, cutClips, pasteClips, canPaste, selectingMore, setSelectingMore } = useSession()
   const [page, setPage] = useState<Page>('tone')
   const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
@@ -76,6 +76,10 @@ export function Channel() {
         </h2>
         {clipIds.length ? (
           <div className="buttons">
+            <button className="button small" onClick={copyClips} title={`${t('Copy')} (${shortcut('⌘C')})`}>{t('Copy')}</button>
+            <button className="button small" onClick={cutClips} title={`${t('Cut')} (${shortcut('⌘X')})`}>{t('Cut')}</button>
+            {canPaste && <button className="button small" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>}
+            <button className="button small" aria-pressed={selectingMore} onClick={() => setSelectingMore(!selectingMore)} title={t('Then tap other clips to add them')}>{t('Select more')}</button>
             <button className="button small" onClick={splitClips} title={t('Split at the playhead (T)')}>{t('Split')}</button>
             <button className="button small" onClick={duplicateClips} title={`${t('Duplicate')} (${shortcut('⌘D')})`}>{t('Duplicate')}</button>
             <button className="button small" onClick={removeClips} title={`${t('Delete')} (${shortcut('⌫')})`}>{t('Delete')}</button>
@@ -90,6 +94,9 @@ export function Channel() {
               <button key={s.name} title={t(s.hint)} aria-pressed={style === s.name} onClick={() => setStyle(track.id, s)}>{t(s.name)}</button>
             ))}
           </div>
+        )}
+        {!clipIds.length && canPaste && (
+          <button className="button small takes-button" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>
         )}
         {track.takes.length > 1 && (
           <button className="button small takes-button" aria-expanded={takesId === track.id} onClick={() => showTakes(takesId === track.id ? null : track.id)}>

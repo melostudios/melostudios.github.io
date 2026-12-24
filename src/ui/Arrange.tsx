@@ -298,7 +298,7 @@ interface ClipProps {
 }
 
 function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }: ClipProps) {
-  const { studio, state, select, clipIds } = useSession()
+  const { studio, state, select, clipIds, selectingMore } = useSession()
   const canvas = useRef<HTMLCanvasElement>(null)
   const left = clip.start * scale
   const width = Math.max(3, clip.duration * scale - 1)
@@ -318,6 +318,10 @@ function ClipView({ clip, trackId, name, color, scale, visible, selected, snap }
     if (e.button) return
     e.stopPropagation()
     const edge = (e.target as HTMLElement).dataset.edge
+    if (selectingMore) {
+      const toggle = () => select(trackId, selected ? clipIds.filter((id) => id !== clip.id) : [...clipIds, clip.id])
+      return e.pointerType === 'touch' ? tap(e, toggle) : toggle()
+    }
     // A finger on a clip that is not selected scrolls the timeline. A tap selects it, then it can be dragged.
     if (e.pointerType === 'touch' && !selected) return tap(e, () => select(trackId, [clip.id]))
     const adding = e.shiftKey
