@@ -165,6 +165,7 @@ const SCREENS = {
   arrange: () => click('Arrange'),
   mix: () => click('Mix'),
   stage: () => click('Stage'),
+  automation: async () => { await click('Arrange'); if (!(await page.$('.row.automation'))) await click('Automation') },
   export: async () => { await click('Arrange'); await click('Export') },
   audio: async () => {
     if (page.viewport().width < 721) await click('Menu')

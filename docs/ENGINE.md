@@ -73,6 +73,18 @@ studio.edit((p) => edit.lineUp(withTempo(p, found.bpm), found.clipId, found.firs
 - It may hear half or double the tempo: offer `alternatives`.
 - `lineUp` moves the recordings and the words by less than a bar, so that the first beat of a bar falls on a bar line. Beats and notes follow the tempo by themselves.
 
+## Automation
+
+```ts
+studio.edit((p) => edit.setPoints(p, trackId, 'volume', [{ time: 0, value: 1 }, { time: 4, value: 0 }]))
+```
+
+- Two curves per track, `RIDES` in `model.ts`: `volume` multiplies the fader (1 is unchanged, 2 is twice as loud), `reverb` adds reverb on top of the track's own.
+- Between two points the value moves in a straight line. Before the first and after the last, it holds.
+- They act after the fader, so the reverb and the meter follow them, live and in exports alike. A change while playing glides over 5 ms.
+- While stopped, the setting rests on the value at the playhead, so a monitored voice matches the song there.
+- They follow the music when the tempo or the grid is changed, and are stored as format 8.
+
 ## A melody turned into notes
 
 ```ts

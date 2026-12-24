@@ -31,6 +31,7 @@ First public version.
 ### Finish
 
 - Mix with faders or on the Stage, and master in one click.
+- Draw how volume and reverb change along the song.
 - Export the mix, an excerpt, every track or the whole project.
 
 ### Your music stays yours
