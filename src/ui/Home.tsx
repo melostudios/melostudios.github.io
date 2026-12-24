@@ -5,6 +5,7 @@ import type { ProjectSummary } from '../studio/storage'
 import { AiDialog } from './Ai'
 import { appleTouch, installed } from './device'
 import { LicensesDialog } from './Licenses'
+import { PrivacyDialog } from './Privacy'
 import { Beta } from './Beta'
 import { formatDate } from './format'
 import { Icon } from './icons'
@@ -48,7 +49,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
-  const [about, setAbout] = useState<'ai' | 'licenses' | null>(null)
+  const [about, setAbout] = useState<'ai' | 'licenses' | 'privacy' | null>(null)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -216,10 +217,12 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
       </main>
       {about === 'ai' && <AiDialog onClose={() => setAbout(null)} />}
       {about === 'licenses' && <LicensesDialog onClose={() => setAbout(null)} />}
+      {about === 'privacy' && <PrivacyDialog onClose={() => setAbout(null)} />}
       <footer>
         <nav aria-label={t('About')}>
           <a href={REPO}>{t('Source code')}</a>
           <button onClick={() => setAbout('licenses')}>{t('Licenses')}</button>
+          <button onClick={() => setAbout('privacy')}>{t('Privacy')}</button>
         </nav>
         <p>© 2026 {t('Melo Studios contributors')} · {before}<span role="img" aria-label={t('love')}>❤️</span>{after}</p>
       </footer>
