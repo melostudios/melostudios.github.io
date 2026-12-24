@@ -38,7 +38,7 @@ export interface Session {
   /** Adds an instrument that plays what is sung on a track, or in its selected clips. */
   writeNotes: (trackId: string) => Promise<void>
   /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
-  setStyle: (trackId: string, style: Style) => void
+  setStyle: (trackId: string, style: Pick<Style, 'effects' | 'tuned'>) => void
   /** Adds a voice that sings along, `steps` notes of the scale away, after finding the key if nobody chose it yet. */
   addBackingVoice: (trackId: string, steps: number, name: string) => Promise<void>
   /** Like `studio.edit`, for what must not change under a take in progress. */

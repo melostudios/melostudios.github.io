@@ -1,3 +1,4 @@
+import { repairSound } from './archive'
 import { contributorsOf, toStored, type Asset, type Project } from './model'
 
 /** Everything stays on the device, in the browser's own database. */
@@ -162,22 +163,27 @@ export class Storage implements ProjectStore {
     })
   }
 
+  /**
+   * The bytes are stored, never the Blob itself. Safari keeps a Blob that comes from a chosen file, such
+   * as the parts of an imported .melo, as a mere reference: after a reload, the sound cannot be read.
+   */
   async saveAudio(project: Project, asset: Asset, file: Blob): Promise<void> {
-    const put = (value: StoredAudio) =>
-      this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(value, [project.id, asset.id]))
-    try {
-      await put(file)
-    } catch (e) {
-      // Safari cannot keep a file as it is in some cases, such as a private window: keep its bytes.
-      await put({ type: file.type, bytes: await file.arrayBuffer() }).catch(() => Promise.reject(e))
-    }
+    const value: StoredAudio = { type: file.type, bytes: await file.arrayBuffer() }
+    await this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(value, [project.id, asset.id]))
   }
 
   async loadAudio(projectId: string, assetId: string): Promise<Blob | undefined> {
-    const stored = await this.run(['audio'], 'readonly', (tx) =>
-      wait<StoredAudio | undefined>(tx.objectStore('audio').get([projectId, assetId])),
-    )
-    return stored && 'bytes' in stored && !(stored instanceof Blob) ? new Blob([stored.bytes], { type: stored.type }) : (stored as Blob | undefined)
+    const key = [projectId, assetId]
+    const stored = await this.run(['audio'], 'readonly', (tx) => wait<StoredAudio | undefined>(tx.objectStore('audio').get(key)))
+    if (!stored) return undefined
+    if (!(stored instanceof Blob)) return new Blob([stored.bytes], { type: stored.type })
+    // Kept by an earlier version. Read through a new Blob, as an export does: Safari may give back the
+    // whole imported .melo, from which the sound can be taken again and kept for good.
+    const repaired = await repairSound(new Blob([stored], { type: stored.type }), assetId).catch(() => null)
+    if (!repaired) return stored
+    const value: StoredAudio = { type: repaired.type, bytes: await repaired.arrayBuffer() }
+    await this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(value, key)).catch(() => {})
+    return repaired
   }
 
   /** Audio is only deleted after days without use, so that a mistake of ours can still be undone. */

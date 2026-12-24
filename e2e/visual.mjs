@@ -228,8 +228,17 @@ try {
           await click('Arrange')
           await pickTrack(n)
           if (await page.$('dialog[open]')) await close()
-          if (!(await page.$('#channel.open'))) await click('Adjust')
-          if (n < 2) await page.$eval('#channel .channel-row .segments button', (b) => b.click())
+          if (!(await page.$('#channel.open'))) await page.click(n === 2 ? '.voice-tools button' : '#channel .adjust')
+          if (n === 2) {
+            // The families of styles, and the sounds the artist keeps.
+            await see('voice-styles')
+            await click('My styles')
+            await see('voice-mine')
+            await click('Save this sound')
+            await see('voice-mine-saved')
+            await page.click('.fx-remove')
+            await click('Voice')
+          } else await page.$eval('#channel .channel-row .segments button', (b) => b.click())
           await see(name)
           await click('Tone')
           await see(name + '-tone')
@@ -242,7 +251,7 @@ try {
           await click('Close')
         }
         await pickTrack(0)
-        await click('Adjust')
+        await page.click('#channel .adjust')
         const trackPage = `[aria-label^=${JSON.stringify(shown('Name, icon and color of {name}').split('{')[0])}]`
         await page.$eval(trackPage, (b) => b.click())
         await see('track')

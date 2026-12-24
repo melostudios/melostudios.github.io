@@ -3,19 +3,19 @@ import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
+import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Project, type Room, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import type { Sample } from '../studio/sample'
 import { SCALES, type Scale } from '../studio/tune'
 import { BeatPanel } from './Beat'
-import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
+import { Art, EffectsPanel, useStyleName } from './Effects'
+import { arrowSteps, drag, Knob, PanSlider, Segments, Switch } from './controls'
 import { clamp, formatPan, shortcut } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
 import { trackColor, withColor } from './look'
 import {
-  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, INSTRUMENT_NAMES, KEYS, matchGroove, matchStyle, STYLES,
-  keyName, TUNE_STYLES, unit, unitAmount, withGroove,
+  compressor, compressorAmount, ECHO_BEATS, echoAmount, echoMix, gate, gateAmount, GROOVES, HARMONIES, INSTRUMENT_NAMES, KEYS, matchGroove, matchStyle, keyName, STYLES, TUNE_GROUPS, TUNE_MODES, TUNE_STYLES, unit, unitAmount, withGroove, withStyle, type TuneMode,
 } from './presets'
 import { NotesPanel } from './Notes'
 import { SeparatedBadge, SeparateButton } from './Separate'
@@ -31,7 +31,7 @@ const AMP_LABELS: Record<AmpModel, string> = { clean: mark('Clean'), crunch: mar
 
 const AMP_KNOBS = [['bass', mark('Lows')], ['mid', mark('Mids')], ['treble', mark('Highs')]] as const
 
-type Page = 'tone' | 'space' | 'tune'
+type Page = 'styles' | 'tone' | 'space' | 'tune'
 type PatternPage = 'pattern' | 'tone' | 'space'
 type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Effects>]
 
@@ -59,8 +59,8 @@ function MoreMenu({ children }: { children: ReactNode }) {
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { addSampler, studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips, copyClips, cutClips, pasteClips, canPaste, selectingMore, setSelectingMore } = useSession()
-  const [page, setPage] = useState<Page>('tone')
+  const { addSampler, studio, state, track, appearance, adjusting, setAdjusting, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips, copyClips, cutClips, pasteClips, canPaste, selectingMore, setSelectingMore } = useSession()
+  const [page, setPage] = useState<Page>('styles')
   const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
   const { effects } = track
@@ -71,8 +71,6 @@ export function Channel() {
   const set = (change: Partial<Effects>, group?: string) =>
     studio.edit((p) => edit.updateTrack(p, track.id, { effects: { ...effects, ...change } }), group)
   const end = () => studio.endGesture()
-  const matched = matchStyle(effects, state.project.tempo)
-  const style = STYLES.find((s) => s.name === matched && (!s.tuned || track.tune.on))?.name
   const { delay } = effects
   const beat = 60 / state.project.tempo
   const echoTime = ECHO_BEATS.find(([, beats]) => Math.abs(beats * beat - delay.seconds) < 0.001)?.[1] ?? ''
@@ -121,15 +119,11 @@ export function Channel() {
           ) : asset?.part ? (
             <Instruments assetId={asset.id} part={asset.part} />
           ) : (
-            <div className="styles" role="group" aria-label={t('Voice style')}>
-              {STYLES.map((s) => (
-                <button key={s.name} title={t(s.hint)} aria-pressed={style === s.name} onClick={() => setStyle(track.id, s)}>{t(s.name)}</button>
-              ))}
-            </div>
+            !adjusting && <VoiceTools track={track} open={(next) => { setPage(next); setAdjusting(true) }} />
           )}
           {adjusting && (asset
             ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
-            : <Segments<Page> label={t('Settings')} value={page} onChange={setPage} options={[['tone', t('Tone')], ['space', t('Space')], ['tune', t('Tune')]]} />)}
+            : <Segments<Page> label={t('Settings')} value={page} onChange={setPage} options={[['styles', t('Effects')], ['tone', t('Tone')], ['space', t('Space')], ['tune', t('Tune')]]} />)}
         </div>
         {!clipIds.length && canPaste && (
           <button className="button small takes-button" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>
@@ -167,15 +161,18 @@ export function Channel() {
             <button className="button small" title={t('An instrument that plays this sound on every note')} onClick={() => addSampler({ trackId: track.id, clipId: clipIds[0] })}>{t('Play it on the keys')}</button>
           )}
         </MoreMenu>
-        <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
-          {adjusting ? t('Close') : t('Adjust')}
-        </button>
+        {(adjusting || asset || clipIds.length > 0) && (
+          <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
+            {adjusting ? t('Close') : t('Adjust')}
+          </button>
+        )}
       </div>
 
       {adjusting && (
-        <div className={shown === 'pattern' ? 'panels tall' : 'panels'}>
+        <div className={shown === 'pattern' || shown === 'styles' || shown === 'tune' ? 'panels tall' : 'panels'}>
           {shown === 'pattern' && asset?.beat && <BeatPanel track={track} asset={asset} beat={asset.beat} />}
           {shown === 'pattern' && asset?.part && <NotesPanel key={asset.id} track={track} asset={asset} part={asset.part} />}
+          {shown === 'styles' && <EffectsPanel key={track.id} track={track} />}
           {shown === 'tone' && (
             <>
               <div className="panel equalizer">
@@ -250,6 +247,21 @@ export function Channel() {
         </div>
       )}
     </section>
+  )
+}
+
+/** The two things a voice is shaped with, always in sight: what they are set to is written on them. */
+function VoiceTools({ track, open }: { track: Track; open: (page: Page) => void }) {
+  const { studio: style, mine } = useStyleName(track)
+  return (
+    <div className="buttons voice-tools">
+      <button className="button small" title={t('Voice styles')} onClick={() => open('styles')}>
+        <Icon name="effects" />{t('Effects')}<span className="quiet">{mine?.name ?? (style ? t(style.name) : t('Custom'))}</span>
+      </button>
+      <button className="button small" title={t('Stay in tune')} onClick={() => open('tune')}>
+        <Icon name="pitch" />{t('Tune')}<span className="quiet">{t(strengthName(track.tune))}</span>
+      </button>
+    </div>
   )
 }
 
@@ -346,48 +358,101 @@ function KeyFinder({ track }: { track: Track }) {
   )
 }
 
+/** The note alone, as it is written on a key: "C♯", "Do♯". */
+const shortKey = (name: string) => name.split(' ')[0]
+
+/**
+ * One dial for how firmly the voice is pulled to the notes: off, then through the four strengths.
+ * Each point is [dial, amount, speed in ms].
+ */
+const DIAL = [[0, 0, 100], [25, 0.6, 100], [50, 1, 60], [75, 1, 20], [100, 1, 0]] as const
+
+function fromDial(value: number): Pick<Tune, 'amount' | 'speedMs'> {
+  const i = DIAL.findIndex(([at]) => value <= at) || 1
+  const [from, amount, speed] = DIAL[i - 1]
+  const [to, nextAmount, nextSpeed] = DIAL[i]
+  const part = (value - from) / (to - from)
+  return { amount: Math.round((amount + (nextAmount - amount) * part) * 100) / 100, speedMs: Math.round(speed + (nextSpeed - speed) * part) }
+}
+
+function toDial({ on, amount, speedMs }: Tune): number {
+  if (!on) return 0
+  if (speedMs >= 100) return Math.round(Math.min(25, (amount / 0.6) * 25))
+  const i = DIAL.findIndex(([at, , speed]) => at >= 50 && speed <= speedMs)
+  const [from, , speed] = DIAL[i - 1]
+  return Math.round(from + ((speed - speedMs) / (speed - DIAL[i][2])) * 25)
+}
+
+/** The dial in words: the nearest of the four strengths. */
+export const strengthName = (tune: Tune) => {
+  const value = toDial(tune)
+  return value === 0 ? mark('Off') : TUNE_STYLES[Math.min(3, Math.max(0, Math.round(value / 25) - 1))].name
+}
+
+/**
+ * The song apart from how one track is tuned. A key found by listening arrives late: it is only
+ * written if nothing else has changed, so that "undo" still takes back what the artist did last.
+ */
+const apartFromTune = (p: Project, trackId: string) => JSON.stringify({ ...p, tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, tune: null } : t)) })
+
 function TunePanel({ track }: { track: Track }) {
-  const { studio, state } = useSession()
+  const { studio, findKey } = useSession()
+  const voices = useBackingVoices(track)
   const { tune } = track
-  const set = (change: Partial<Tune>) => studio.edit((p) => edit.updateTrack(p, track.id, { tune: { ...tune, ...change } }))
-  const style = TUNE_STYLES.findIndex((s) => s.amount === tune.amount && s.speedMs === tune.speedMs)
-  const toggle = (on: boolean) => {
-    // The song has one key: start from the one already chosen for another voice.
-    const other = state.project.tracks.find((t) => t.id !== track.id && t.tune.on)?.tune
-    set(on ? { on, ...(other && { key: other.key, scale: other.scale }), ...(style < 0 && { amount: 1, speedMs: 60 }) } : { on })
+  // Switched on by hand with no key chosen anywhere: listen for it, and keep what the artist picks meanwhile.
+  const listen = () => {
+    if (tune.on || tune.key !== 0 || tune.scale !== 'major' || studio.project.tracks.some((t) => t.tune.on)) return
+    // Read after the change that switches the correction on.
+    const before = apartFromTune(studio.project, track.id)
+    void findKey(track.id).catch(() => null).then((found) => {
+      if (apartFromTune(studio.project, track.id) !== before) return
+      const now = studio.project.tracks.find((t) => t.id === track.id)?.tune
+      if (found && now?.on && now.key === 0 && now.scale === 'major') studio.edit((p) => edit.setKey(p, found), 'style')
+    })
+  }
+  // Choosing anything switches the correction on. The song has one key: start from the one already chosen for another voice.
+  const set = (change: Partial<Tune>, group?: string) => studio.edit((p) => {
+    const other = p.tracks.find((t) => t.id !== track.id && t.tune.on)?.tune
+    const current = p.tracks.find((t) => t.id === track.id)!.tune
+    const start = !current.on && { on: true, amount: 1, speedMs: 20, ...(other && { key: other.key, scale: other.scale }) }
+    return edit.updateTrack(p, track.id, { tune: { ...current, ...start, ...change } })
+  }, group)
+  const dial = (value: number, group?: string) => {
+    if (value > 0) {
+      listen()
+      set({ on: true, ...fromDial(value) }, group)
+    }
+    else if (tune.on) studio.edit((p) => edit.updateTrack(p, track.id, { tune: { ...tune, on: false } }), group)
   }
   return (
     <>
+      <div className="panel tune-dial">
+        <h3>{t('Stay in tune')}</h3>
+        <Knob big label={t('Tune')} value={toDial(tune)} text={t(strengthName(tune))} onChange={dial} onEnd={() => studio.endGesture()} />
+      </div>
+      <TuneModes track={track} voices={voices} />
       <div className="panel tune">
-        <h3>{t('Stay in tune')}<Switch label={t('Tune')} on={tune.on} onChange={toggle} /></h3>
-        <div className="tune-fields">
-          <Field label={t('Key')}>
-            <select value={tune.key} disabled={!tune.on} onChange={(e) => set({ key: +e.target.value })}>
-              {KEYS.map((name, i) => <option key={name} value={i}>{t(name)}</option>)}
-            </select>
-          </Field>
-          <Field label={t('Scale')}>
-            <select value={tune.scale} disabled={!tune.on} onChange={(e) => set({ scale: e.target.value as Scale })}>
-              {Object.keys(SCALES).map((name) => <option key={name} value={name}>{t(name[0].toUpperCase() + name.slice(1))}</option>)}
-            </select>
-          </Field>
-          <Field label={t('Strength')}>
-            <select value={style < 0 && !tune.on ? 1 : style} disabled={!tune.on} onChange={(e) => { const { amount, speedMs } = TUNE_STYLES[+e.target.value]; set({ amount, speedMs }) }}>
-              {style < 0 && <option value={-1}>{t('Custom')}</option>}
-              {TUNE_STYLES.map((s, i) => <option key={s.name} value={i}>{t(s.name)}</option>)}
-            </select>
-          </Field>
+        <h3>{t('Key')}</h3>
+        <div className="tune-row keys" role="group" aria-label={t('Key')}>
+          {KEYS.map((name, i) => (
+            <button key={name} aria-label={t(name)} title={t(name)} aria-pressed={tune.on && tune.key === i} onClick={() => set({ key: i })}>{shortKey(t(name))}</button>
+          ))}
+        </div>
+        <div className="tune-row" role="group" aria-label={t('Scale')}>
+          {(Object.keys(SCALES) as Scale[]).map((name) => (
+            <button key={name} aria-pressed={tune.on && tune.scale === name} onClick={() => { listen(); set({ scale: name }) }}>{t(name[0].toUpperCase() + name.slice(1))}</button>
+          ))}
         </div>
         <KeyFinder key={track.id} track={track} />
       </div>
-      <BackingVoices track={track} />
+      <BackingVoices track={track} voices={voices} />
       <NoteWriter key={track.id} track={track} />
     </>
   )
 }
 
-/** Each button shows whether its voice is there: a second click takes it away. */
-function BackingVoices({ track }: { track: Track }) {
+/** The backing voices of a lead: which are there, and adding or removing them. */
+function useBackingVoices(track: Track) {
   const { state, attempt, addBackingVoice, removeTrack } = useSession()
   const [preparing, setPreparing] = useState<number | null>(null)
   const { tracks, assets } = state.project
@@ -398,6 +463,31 @@ function BackingVoices({ track }: { track: Track }) {
     setPreparing(steps)
     await addBackingVoice(track.id, steps, `${track.name.slice(0, 180)} ${name.toLowerCase()}`).finally(() => setPreparing(null))
   })
+  const present = HARMONIES.filter(({ steps }) => voiceOf(steps)).map(({ steps }) => steps)
+  // One after the other: each voice is made from what the song is by then. Those of before are
+  // replaced, never piled up: they carry the sound the lead had then.
+  const replace = async (wanted: number[]) => {
+    for (const { steps } of HARMONIES) {
+      const voice = voiceOf(steps)
+      if (voice) removeTrack(voice.id)
+    }
+    try {
+      for (const { steps, name } of HARMONIES) {
+        if (!wanted.includes(steps)) continue
+        setPreparing(steps)
+        await addBackingVoice(track.id, steps, `${track.name.slice(0, 180)} ${t(name).toLowerCase()}`)
+      }
+    } finally {
+      setPreparing(null)
+    }
+  }
+  const busy = !recordings.size || preparing !== null || state.recordingTrackId !== null
+  return { recordings, voiceOf, add, present, preparing, busy, replace, removeTrack }
+}
+
+/** Each button shows whether its voice is there: a second click takes it away. */
+function BackingVoices({ track, voices }: { track: Track; voices: ReturnType<typeof useBackingVoices> }) {
+  const { recordings, voiceOf, add, preparing, busy, removeTrack } = voices
   return (
     <div className="panel harmonies">
       <h3>{t('Add a backing voice')}</h3>
@@ -409,7 +499,7 @@ function BackingVoices({ track }: { track: Track }) {
               return (
                 <button
                   key={name} className="button small" aria-pressed={voice !== undefined && preparing !== steps}
-                  disabled={!recordings.size || preparing !== null || state.recordingTrackId !== null}
+                  disabled={busy}
                   onClick={() => (voice ? removeTrack(voice.id) : add(steps, t(name)))}
                 >
                   {preparing === steps ? t('Preparing…') : t(name)}
@@ -420,6 +510,55 @@ function BackingVoices({ track }: { track: Track }) {
           <p className="quiet">{recordings.size ? t('It sings along in the key of the song, on its own track. Melo finds the key if you have not chosen one.') : t('Record a voice first.')}</p>
         </>
       )}
+    </div>
+  )
+}
+
+/** One tap for a way of tuning: how firm, which voices around, and a sound to go with it. */
+function TuneModes({ track, voices }: { track: Track; voices: ReturnType<typeof useBackingVoices> }) {
+  const { studio, state, attempt, findKey, notify } = useSession()
+  const { tempo } = state.project
+  const lead = !(track.tune.on && track.tune.harmony !== 0)
+  const { amp: _, ...effects } = track.effects
+  const sound = matchStyle(effects, tempo)
+  const sounds = (mode: TuneMode) => STYLES.some((s) => s.name === sound && s.effects === mode.effects)
+  const fits = TUNE_MODES.filter((mode) =>
+    track.tune.on && track.tune.amount === mode.tune.amount && track.tune.speedMs === mode.tune.speedMs && (!mode.effects || sounds(mode)) &&
+    (!lead || (mode.harmony.length === voices.present.length && mode.harmony.every((s) => voices.present.includes(s)))))
+  const current = fits.find((mode) => mode.effects) ?? fits[0]
+  const [group, setGroup] = useState<(typeof TUNE_GROUPS)[number]>(() => current?.group ?? TUNE_GROUPS[0])
+  const choose = (mode: TuneMode) => attempt(async () => {
+    // The key of another voice is the key of the song.
+    const known = studio.project.tracks.find((t) => t.tune.on)?.tune
+    studio.edit((p) => {
+      const q = known ? edit.setKey(p, known) : p
+      if (mode.effects) return withStyle(q, track.id, { effects: mode.effects, tuned: mode.tune })
+      const { tune } = q.tracks.find((t) => t.id === track.id)!
+      return edit.updateTrack(q, track.id, { tune: { ...tune, on: true, ...mode.tune } })
+    }, 'style')
+    const before = apartFromTune(studio.project, track.id)
+    const found = known ? null : await findKey(track.id).catch(() => null)
+    if (found && apartFromTune(studio.project, track.id) === before) studio.edit((p) => edit.setKey(p, found), 'style')
+    studio.endGesture()
+    if (!lead) return
+    if (voices.recordings.size) await voices.replace(mode.harmony)
+    else if (mode.harmony.length) notify(t('Record a voice, then choose this again for its harmonies.'))
+  })
+  return (
+    <div className="panel effects modes">
+      <Segments<(typeof TUNE_GROUPS)[number]> label={t('Kinds of tuning')} value={group} onChange={setGroup} options={TUNE_GROUPS.map((g) => [g, t(g)])} />
+      <div className="fx-grid" role="group" aria-label={t('Tuning mode')}>
+        {TUNE_MODES.filter((mode) => mode.group === group).map((mode) => (
+          <button
+            key={mode.name} className="fx" aria-pressed={current === mode}
+            disabled={voices.preparing !== null || state.recordingTrackId !== null} onClick={() => choose(mode)}
+          >
+            <Art seed={mode.name} family={mode.group} />
+            <b>{t(mode.name)}</b>
+            <span className="quiet">{t(mode.hint)}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

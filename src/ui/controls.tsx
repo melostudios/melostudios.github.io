@@ -202,19 +202,23 @@ export function Knob(props: {
   value: number
   onChange: (value: number, group?: string) => void
   onEnd: () => void
+  /** Large, for the one setting that matters most. `text` then says in words where it stands. */
+  big?: boolean
+  text?: string
 }) {
-  const { label, value, onChange, onEnd } = props
+  const { label, value, onChange, onEnd, big, text } = props
   const set = (v: number, group?: string) => onChange(Math.round(clamp(v, 0, 100)), group)
   const angle = ((135 + 2.7 * value) * Math.PI) / 180
   return (
     <div
-      className="knob"
+      className={big ? 'knob big' : 'knob'}
       role="slider"
       tabIndex={0}
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
+      aria-valuetext={text}
       title={t('Drag up or down')}
       onPointerDown={(e) => {
         if (e.button) return
@@ -236,7 +240,7 @@ export function Knob(props: {
           x2={50 + 21 * Math.cos(angle)} y2={50 + 21 * Math.sin(angle)}
         />
       </svg>
-      <output>{value} %</output>
+      <output>{text ?? `${value} %`}</output>
     </div>
   )
 }
