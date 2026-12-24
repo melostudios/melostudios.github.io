@@ -2,7 +2,7 @@ import type { Beat } from './beat'
 import type { Credit } from './credit'
 import type { Scale } from './tune'
 import {
-  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, cleanPoints, rideNames, type Point, type Ride,
+  clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, SONG_PARTS, cleanPoints, rideNames, type Point, type Ride,
   patternSeconds, projectDuration, usedAssets,
   type Asset, type Clip, type Project, type SongPart, type Take, type Track,
 } from './model'
@@ -313,42 +313,45 @@ export function removeTake(p: Project, trackId: string, takeId: string): Project
   return mapTrack(p, trackId, (t) => ({ ...t, takes: t.takes.filter((k) => k.id !== takeId) }))
 }
 
-/** What a song becomes once its voice is separated: two new assets for each original one. */
-export type SeparatedAssets = Map<string, { voice: Asset; instruments: Asset }>
+/** What a song becomes once it is split: one new asset per part, for each original one. */
+export type SeparatedAssets = Map<string, Partial<Record<SongPart, Asset>>>
 /** Names the parts of a song. The interface does it in the language of the artist. */
 export type NamePart = (song: string, part: SongPart) => string
 export const namePart: NamePart = (song, part) => `${song} (${part})`
 
+const PART_ICONS: Record<SongPart, string> = { voice: 'voice', instruments: 'audio', drums: 'drums', bass: 'bass', other: 'audio' }
+
 /**
- * Adds a track for the voice and one for the instruments under a track, which is muted. Played
- * together, they sound like the original.
+ * Adds a track for each part of a song under its track, which is muted. Played together, they
+ * sound like the original.
  */
-export function addSeparated(p: Project, trackId: string, parts: SeparatedAssets, name = namePart): Project {
+export function addSeparated(p: Project, trackId: string, assets: SeparatedAssets, name = namePart): Project {
   const song = p.tracks.find((t) => t.id === trackId)
   if (!song) throw new Error('The track was deleted before its voice was separated.')
+  const parts = SONG_PARTS.filter((part) => [...assets.values()].some((made) => made[part]))
   let next = p
-  for (const { voice, instruments } of parts.values()) next = addAsset(addAsset(next, voice), instruments)
-  const make = (part: SongPart, color: number): Track => ({
-    ...newTrack(name(song.name.slice(0, 180), part), color),
-    icon: part === 'voice' ? 'voice' : 'audio',
-    gain: song.gain,
-    pan: song.pan,
-    solo: song.solo,
-    effects: song.effects,
-    // The key belongs to the song. Only a voice can be corrected.
-    tune: { ...song.tune, on: song.tune.on && part === 'voice' },
-    clips: song.clips.flatMap((c) => {
-      const found = parts.get(c.assetId)
-      // Audio added meanwhile stays whole, with the instruments.
-      if (!found && part === 'voice') return []
-      return [{ ...c, id: newId(), assetId: found ? found[part].id : c.assetId }]
-    }),
-  })
-  const voice = make('voice', p.tracks.length)
-  const instruments = make('instruments', p.tracks.length + 1)
-  next = addTrack(addTrack(next, voice), instruments)
+  for (const made of assets.values()) for (const part of parts) if (made[part]) next = addAsset(next, made[part])
   const at = p.tracks.indexOf(song) + 1
-  next = reorderTrack(reorderTrack(next, voice.id, at), instruments.id, at + 1)
+  parts.forEach((part, i) => {
+    const track: Track = {
+      ...newTrack(name(song.name.slice(0, 180), part), p.tracks.length + i),
+      icon: PART_ICONS[part],
+      gain: song.gain,
+      pan: song.pan,
+      solo: song.solo,
+      effects: song.effects,
+      ...(song.automation && { automation: song.automation }),
+      // The key belongs to the song. Only a voice can be corrected.
+      tune: { ...song.tune, on: song.tune.on && part === 'voice' },
+      clips: song.clips.flatMap((c) => {
+        const found = assets.get(c.assetId)
+        // Audio added meanwhile stays whole, with the last part: instruments, or the rest.
+        if (!found && i < parts.length - 1) return []
+        return [{ ...c, id: newId(), assetId: found?.[part]?.id ?? c.assetId }]
+      }),
+    }
+    next = reorderTrack(addTrack(next, track), track.id, at + i)
+  })
   return updateTrack(next, trackId, { muted: true, solo: false })
 }
 

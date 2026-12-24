@@ -6,7 +6,7 @@ export type SeparateRequest =
   | { runtime: ArrayBuffer; model: ArrayBuffer }
   | { channels: Float32Array<ArrayBuffer>[]; sampleRate: number }
   | { encode: Float32Array<ArrayBuffer>[]; sampleRate: number }
-export type SeparateReply = { ready: true } | { file: Blob } | { voice: Float32Array<ArrayBuffer>[] } | { error: string }
+export type SeparateReply = { ready: true } | { file: Blob } | { parts: Float32Array<ArrayBuffer>[][] } | { error: string }
 
 let run: (magnitude: Float32Array<ArrayBuffer>) => Promise<Float32Array>
 
@@ -32,8 +32,8 @@ self.onmessage = async ({ data }: MessageEvent<SeparateRequest>) => {
       const loud = data.encode.some((c) => c.some((v) => Math.abs(v) > 1))
       reply({ file: new Blob([encodeWav(data.encode, data.sampleRate, loud ? 32 : 24)], { type: 'audio/wav' }) }, [])
     } else {
-      const voice = await separateBlock(data.channels, data.sampleRate, run)
-      reply({ voice }, voice.map((c) => c.buffer))
+      const parts = await separateBlock(data.channels, data.sampleRate, run)
+      reply({ parts }, parts.flat().map((c) => c.buffer))
     }
   } catch (e) {
     reply({ error: (e as Error).message || String(e) }, [])

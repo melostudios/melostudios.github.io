@@ -2,10 +2,17 @@ import { t } from '../i18n'
 import { aiIn } from '../studio/ai'
 import type { NamePart } from '../studio/edit'
 import { isPattern, type Track } from '../studio/model'
+import type { Split } from '../studio/separation/separator'
 import { AiBadge } from './Ai'
 import { useSession } from './session'
 
-const nameOf: NamePart = (name, part) => (part === 'voice' ? t('{name} (voice)', { name }) : t('{name} (instruments)', { name }))
+const nameOf: NamePart = (name, part) => ({
+  voice: () => t('{name} (voice)', { name }),
+  instruments: () => t('{name} (instruments)', { name }),
+  drums: () => t('{name} (drums)', { name }),
+  bass: () => t('{name} (bass)', { name }),
+  other: () => t('{name} (rest)', { name }),
+})[part]()
 
 /** Labelled as AI, and so are the parts it made. Offered on imported music: a beat, notes, a voice recorded here or a part already separated has nothing to be separated from. */
 export function SeparateButton({ track }: { track: Track }) {
@@ -16,19 +23,31 @@ export function SeparateButton({ track }: { track: Track }) {
     return !asset.stem && !isPattern(asset) && !takes.has(assetId)
   }
   if (!track.clips.some((c) => whole(c.assetId))) return aiIn(state.project, (t) => t.id === track.id).length ? <AiBadge made /> : null
+  const split = (kind: Split, message: string) => () => attempt(async () => {
+    const made = await studio.separateVoice(track.id, nameOf, kind)
+    if (!made) return
+    select(made.voice)
+    notify(message)
+  })
+  const busy = state.separation !== null || state.recordingTrackId !== null
   return (
-    <span className="separate"><button
-      className="button small" disabled={state.separation !== null || state.recordingTrackId !== null}
-      title={t('Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere.')}
-      onClick={() => attempt(async () => {
-        const made = await studio.separateVoice(track.id, nameOf)
-        if (!made) return
-        select(made.voice)
-        notify(t('The voice and the instruments are on two new tracks. The original is muted.'))
-      })}
-    >
-      {t('Separate voice')}
-    </button><AiBadge /></span>
+    <span className="separate">
+      <button
+        className="button small" disabled={busy}
+        title={t('Puts the voice and the instruments of this song on two tracks. Works on this device: your music is not sent anywhere.')}
+        onClick={split('voice', t('The voice and the instruments are on two new tracks. The original is muted.'))}
+      >
+        {t('Separate voice')}
+      </button>
+      <button
+        className="button small" disabled={busy}
+        title={t('Puts the voice, the drums, the bass and the rest of this song on four tracks. Takes longer. Works on this device: your music is not sent anywhere.')}
+        onClick={split('band', t('The voice, the drums, the bass and the rest are on four new tracks. The original is muted.'))}
+      >
+        {t('Voice, drums, bass')}
+      </button>
+      <AiBadge />
+    </span>
   )
 }
 
@@ -41,8 +60,8 @@ export function SeparationStatus() {
   const name = project.tracks.find((k) => k.id === trackId)?.name
   const label = state.recordingTrackId ? t('Paused while you record')
     : step === 'loading' ? t('Getting the separation tool, only the first time')
-    : name === undefined ? t('Separating the voice')
-    : t('Separating the voice of “{name}”', { name })
+    : name === undefined ? t('Splitting the song')
+    : t('Splitting “{name}” into parts', { name })
   return (
     <div className="work" role="status" aria-live="off">
       <span>{label}</span>
