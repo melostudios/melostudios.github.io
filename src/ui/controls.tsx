@@ -13,6 +13,7 @@ export function drag(
   onEnd: (cancelled: boolean) => void = () => {},
 ) {
   const finish = (e: globalThis.PointerEvent) => {
+    if (e.pointerId !== event.pointerId) return // Another finger.
     removeEventListener('pointermove', move)
     removeEventListener('pointerup', finish)
     removeEventListener('pointercancel', finish)
