@@ -7,6 +7,9 @@
     python tools/separation-model.py 2stems 2stems/model src/studio/separation/voice.onnx
     python tools/separation-model.py 4stems 4stems/model src/studio/separation/rhythm.onnx
 
+The second one is then cut in two files, rhythm.1.onnx and rhythm.2.onnx, joined again when loaded:
+no file of the site is over 25 MB.
+
 One network per instrument estimates its spectrum; the result is the share of each one in the whole.
 2stems: voice and accompaniment, and only the share of the voice is kept (20 MB instead of 79).
 4stems: voice, drums, bass and the rest, and the shares of the first three are kept (38 MB).
@@ -112,4 +115,11 @@ graph = helper.make_graph(nodes, "separation", [info("magnitude", SHAPE)], [info
 model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8)
 model.doc_string = f"Converted from Spleeter {sys.argv[1]}, Copyright (c) 2019-present Deezer SA, MIT License."
 onnx.checker.check_model(model, full_check=True)
-onnx.save(model, sys.argv[3])
+if four:
+    data = model.SerializeToString()
+    middle = (len(data) + 1) // 2
+    for number, piece in enumerate((data[:middle], data[middle:]), 1):
+        with open(sys.argv[3].replace(".onnx", f".{number}.onnx"), "wb") as file:
+            file.write(piece)
+else:
+    onnx.save(model, sys.argv[3])

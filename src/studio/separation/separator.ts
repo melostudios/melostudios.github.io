@@ -2,7 +2,9 @@ import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { CANNOT_LOAD } from '../codecs'
 import { addBlock, block, blockCount, STEP } from './dsp'
 import type { SeparateReply, SeparateRequest } from './separate.worker'
-import bandUrl from './rhythm.onnx?url'
+// Cut in two, so that no file of the site is over 25 MB, which some hosts refuse.
+import bandUrl1 from './rhythm.1.onnx?url'
+import bandUrl2 from './rhythm.2.onnx?url'
 import voiceUrl from './voice.onnx?url'
 import type { SongPart } from '../model'
 
@@ -19,8 +21,8 @@ export type Split = 'voice' | 'band'
 export type Separation = Partial<Record<SongPart, Part>>
 /** What each network finds, in the order of its masks, and the name of what is left. */
 const SPLITS = {
-  voice: { url: voiceUrl, size: 19.7e6, found: ['voice'], left: 'instruments' },
-  band: { url: bandUrl, size: 39.4e6, found: ['voice', 'drums', 'bass'], left: 'other' },
+  voice: { urls: [voiceUrl], size: 19.7e6, found: ['voice'], left: 'instruments' },
+  band: { urls: [bandUrl1, bandUrl2], size: 39.4e6, found: ['voice', 'drums', 'bass'], left: 'other' },
 } as const
 
 export interface SeparationOptions {
@@ -105,16 +107,16 @@ interface Files {
   model: ArrayBuffer
 }
 
-async function load({ url: modelUrl, size: MODEL_SIZE }: { url: string; size: number }, onProgress: (progress: number) => void, signal: AbortSignal): Promise<Files> {
-  const parts = [0, 0]
-  const get = (url: string, i: number, size: number) =>
+async function load({ urls, size }: { urls: readonly string[]; size: number }, onProgress: (progress: number) => void, signal: AbortSignal): Promise<Files> {
+  const all = [runtimeUrl, ...urls]
+  const got = all.map(() => 0)
+  const [runtime, ...pieces] = await Promise.all(all.map((url, i) =>
     download(url, signal, (bytes) => {
-      parts[i] = Math.min(size, bytes)
-      onProgress((parts[0] + parts[1]) / (RUNTIME_SIZE + MODEL_SIZE))
-    })
-  const [runtime, model] = await Promise.all([get(runtimeUrl, 0, RUNTIME_SIZE), get(modelUrl, 1, MODEL_SIZE)])
+      got[i] = bytes
+      onProgress(Math.min(1, got.reduce((sum, n) => sum + n, 0) / (RUNTIME_SIZE + size)))
+    })))
   void forgetOthers()
-  return { runtime, model }
+  return { runtime, model: pieces.length === 1 ? pieces[0] : await new Blob(pieces).arrayBuffer() }
 }
 /** Only for the progress bar: servers do not say the size of a compressed file. */
 const RUNTIME_SIZE = 14.9e6
@@ -146,7 +148,7 @@ async function download(url: string, signal: AbortSignal, onProgress: (bytes: nu
 /** Removes the files of an earlier version. */
 async function forgetOthers() {
   const cache = await caches.open(CACHE).catch(() => null)
-  const wanted = [runtimeUrl, voiceUrl, bandUrl].map((url) => new URL(url, location.href).href)
+  const wanted = [runtimeUrl, voiceUrl, bandUrl1, bandUrl2].map((url) => new URL(url, location.href).href)
   for (const { url } of (await cache?.keys()) ?? []) if (!wanted.includes(url)) await cache!.delete(url)
 }
 

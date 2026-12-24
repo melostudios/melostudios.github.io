@@ -293,6 +293,7 @@ export function addSeparated(p: Project, trackId: string, assets: SeparatedAsset
       pan: song.pan,
       solo: song.solo,
       effects: song.effects,
+      ...(song.automation && { automation: song.automation }),
       // The key belongs to the song. Only a voice can be corrected.
       tune: { ...song.tune, on: song.tune.on && part === 'voice' },
       clips: song.clips.flatMap((c) => {

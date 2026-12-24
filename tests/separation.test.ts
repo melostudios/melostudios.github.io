@@ -102,6 +102,12 @@ describe('a separated song in the project', () => {
     expect(instruments.tune).toMatchObject({ key: 9, scale: 'minor', cents: 12, on: false })
   })
 
+  it('keeps the curves of the song on every part', () => {
+    const points = [{ time: 0, value: 1 }, { time: 4, value: 0 }]
+    const [, voice, instruments] = edit.addSeparated(edit.setPoints(project, song.id, 'volume', points), song.id, parts).tracks
+    expect([voice.automation, instruments.automation]).toEqual([{ volume: points }, { volume: points }])
+  })
+
   it('adds four tracks for voice, drums, bass and the rest, and marks the project for newer versions', () => {
     const four: edit.SeparatedAssets = new Map([['a', { voice: { ...asset('v'), stem: 'voice' }, drums: { ...asset('d'), stem: 'drums' }, bass: { ...asset('bs'), stem: 'bass' }, other: { ...asset('o'), stem: 'other' } }]])
     const made = edit.addSeparated(project, song.id, four)
