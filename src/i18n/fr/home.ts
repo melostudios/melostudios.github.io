@@ -77,12 +77,12 @@ export default {
   'Melo Studios generates no music, no voice and no lyrics. One optional tool uses AI, on your device.':
     'Melo Studios ne génère ni musique, ni voix, ni paroles. Un seul outil facultatif utilise l’IA, sur ton appareil.',
   'No account. No ads. No upload.': 'Pas de compte. Pas de pub. Ta musique reste chez toi.',
-  'Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.':
-    'Tout se passe sur ton appareil. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
+  'Your music stays on your device, and you make a song with others by sending them the file. The code is open to everyone, so the studio belongs to the people who use it.':
+    'Tout se passe sur ton appareil, et un morceau se fait à plusieurs en s’envoyant le fichier. Le code est ouvert à tous : le studio appartient à celles et ceux qui l’utilisent.',
   'The studio: a song with eight tracks, from the lead vocal to the shaker, on a timeline.':
     'Le studio : un morceau de huit pistes, de la voix principale au shaker, sur une ligne de temps.',
-  'The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice.':
-    'Les réglages de la voix : six styles, un égaliseur, et des boutons pour nettoyer, adoucir et compresser la voix.',
+  'The voice panel: voice styles, an equalizer, and knobs to clean up, soften and compress the voice.':
+    'Les réglages de la voix : les styles de voix, un égaliseur, et des boutons pour nettoyer, adoucir et compresser la voix.',
   'The stage: eight circles named after their tracks, spread from left to right around the lead vocal.':
     'La scène : huit cercles au nom de leur piste, répartis de gauche à droite autour de la voix principale.',
   'Choose a folder': 'Choisir un dossier',
