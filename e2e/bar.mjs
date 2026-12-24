@@ -53,7 +53,7 @@ function problems() {
     }
   }
   const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-  for (const selector of menu ? ['.more-menu'] : ['.top-bar', '.transport', '#channel', '#channel .more', '#channel .adjust']) {
+  for (const selector of menu ? ['.more-menu'] : ['.top-bar', '.transport', '#channel', '#channel .more', '#channel .adjust, #channel .voice-tools']) {
     const r = box(selector)
     if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) found.push(`${selector} leaves the window`)
   }
@@ -114,7 +114,7 @@ try {
       for (const clip of [true, false]) {
         const where = `${language}, ${width}×${height}, ${clip ? 'a clip chosen' : 'a track chosen'}`
         await choose(clip)
-        const shown = await page.$$eval('#channel .scroller .buttons', (all) => all.length)
+        const shown = await page.$$eval('#channel .scroller .buttons:not(.voice-tools)', (all) => all.length)
         check(shown === (clip ? 1 : 0), `${where}: the right actions are shown`)
         const bar = await page.evaluate(problems)
         check(!bar.length, `${where}: ${bar.join(', ') || 'nothing overlaps'}`)

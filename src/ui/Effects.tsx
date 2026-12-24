@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { t } from '../i18n'
+import { mark, t } from '../i18n'
 import type { Track } from '../studio/model'
 import { Segments } from './controls'
 import { Icon } from './icons'
+import { describeSound } from './describe'
 import { isMyStyle, MY_STYLES, myStyleOf, readMyStyles, withMyStyle, writeMyStyles, type MyStyle } from './myStyles'
 import { matchStyle, STYLE_GROUPS, STYLES, type Style } from './presets'
 import { useSession } from './session'
 import * as edit from '../studio/edit'
 
 const MINE = 'Mine'
+
+/** Two families would read like the pages above them, Tune and Space: they are named apart. */
+const FAMILY: Record<string, string> = { Tune: mark('Pitched'), Space: mark('Places') }
 
 /** The style of a track, and its name: one of the studio, or one of the artist. */
 export function useStyleName(track: Track): { studio?: Style; mine?: MyStyle } {
@@ -43,9 +47,10 @@ export function EffectsPanel({ track }: { track: Track }) {
     <div className="panel effects">
       <Segments<string>
         label={t('Families')} value={family} onChange={setFamily}
-        options={[...STYLE_GROUPS.map((f): [string, string] => [f, t(f)]), [MINE, t('My styles')]]}
+        options={[...STYLE_GROUPS.map((f): [string, string] => [f, t(FAMILY[f] ?? f)]), [MINE, t('My styles')]]}
       />
       <div className="fx-grid" role="group" aria-label={t('Voice style')}>
+        {family !== MINE && <Describe track={track} />}
         {family !== MINE && STYLES.filter((s) => s.group === family).map((s) => (
           <button key={s.name} className="fx" aria-pressed={current.studio?.name === s.name} onClick={() => setStyle(track.id, s)}>
             <Art seed={s.name} family={family} />
@@ -77,6 +82,32 @@ export function EffectsPanel({ track }: { track: Track }) {
   )
 }
 
+/** A few words about the sound wanted, in French or English: matched on this computer, to the settings below. */
+function Describe({ track }: { track: Track }) {
+  const { setStyle } = useSession()
+  const [text, setText] = useState('')
+  const [said, setSaid] = useState<string[] | null | undefined>(undefined)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    const found = describeSound(text)
+    setSaid(found?.understood ?? null)
+    if (found) setStyle(track.id, found)
+  }
+  return (
+    <form className="fx-save" onSubmit={submit}>
+      <input
+        aria-label={t('Describe your sound')} placeholder={t('Describe your sound')} maxLength={80} spellCheck={false}
+        value={text} onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="button small">{t('Apply')}</button>
+      <span className="quiet" role="status">
+        {said === undefined ? t('Warm, a little echo') : said ? said.map((name) => t(name)).join(', ') : t('Try warm, echo, radio or robot.')}
+      </span>
+    </form>
+  )
+}
+
 function SaveStyle({ track, list, save }: { track: Track; list: MyStyle[]; save: (next: MyStyle[]) => boolean }) {
   const { state, notify } = useSession()
   let number = list.length + 1
@@ -101,7 +132,7 @@ function SaveStyle({ track, list, save }: { track: Track; list: MyStyle[]; save:
 }
 
 /** A small picture of its own for each style, drawn in the color of the track. */
-function Art({ seed, family }: { seed: string; family: string }) {
+export function Art({ seed, family }: { seed: string; family: string }) {
   let n = [...seed].reduce((sum, c) => (Math.imul(sum, 31) + c.charCodeAt(0)) >>> 0, 11)
   const next = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const phase = next() * 6
