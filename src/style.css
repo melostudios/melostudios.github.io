@@ -274,6 +274,8 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .key-finder { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .key-finder .choice { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .key-finder .choice[aria-pressed='true'] { background: var(--c); color: var(--on-color); }
+.tempo-finder p:empty { display: none; }
+.tempo-finder p { margin-top: 8px; }
 .tune-fields { display: flex; gap: 12px; }
 .tune-fields select { width: 140px; }
 .harmonies { flex: 1 0 300px; }

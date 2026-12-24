@@ -132,6 +132,32 @@ export function moveClips(p: Project, clipIds: string[], delta: number, trackDel
   return { ...p, tracks }
 }
 
+/**
+ * Moves the recordings and the words of the song together, by less than a bar, so that the moment
+ * `after` seconds into a clip falls on a bar line. Beats and notes already follow the grid.
+ */
+export function lineUp(p: Project, clipId: string, after: number): Project {
+  const clip = p.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId)
+  if (!clip) return p
+  const bar = (60 / p.tempo) * p.beatsPerBar
+  const recorded = (c: Clip) => !isPattern(p.assets[c.assetId])
+  const earliest = Math.min(...p.tracks.flatMap((t) => t.clips.filter(recorded).map((c) => c.start)))
+  let delta = -(((clip.start + after) % bar) + bar) % bar
+  if (delta < -bar / 2) delta += bar
+  if (earliest + delta < 0) delta += bar
+  if (Math.abs(delta) < 0.005) return p
+  return {
+    ...p,
+    tracks: p.tracks.map((t) => {
+      if (!t.clips.some(recorded)) return t
+      const moved = t.clips.filter(recorded).map((c) => ({ ...c, start: c.start + delta }))
+      const still = t.clips.filter((c) => !recorded(c))
+      return { ...t, clips: [...moved.reduce((clips, c) => carve(clips, c.start, clipEnd(c)), still), ...moved].sort(byStart) }
+    }),
+    ...(p.lyrics && { lyrics: { ...p.lyrics, lines: p.lyrics.lines.map((l) => (l.at === undefined ? l : { ...l, at: Math.max(0, l.at + delta) })) } }),
+  }
+}
+
 /** Drags one edge of a clip to `time`, revealing or hiding audio. */
 export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', time: number): Project {
   const { track, clip } = findClip(p, clipId)

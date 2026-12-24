@@ -4,6 +4,7 @@ What musicians will notice, the newest first. The studio online is always the la
 
 ## December 24, 2026
 
+- **Tempo:** found by listening to a song, and the grid lines up with it.
 - **Mastering:** one click makes a song even, full, and as loud as on music sites.
 - **Excerpt:** 15 seconds unless you choose otherwise.
 - **Tuning:** exact on high notes too.

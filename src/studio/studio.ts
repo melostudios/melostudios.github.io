@@ -26,7 +26,8 @@ import { SCALES } from './tune'
 import type { Setting, Settings } from './markdown'
 import liveTuneUrl from './live-tune.worklet.js?url'
 import type { KeyResult } from './key'
-import { listenForKey, listenForMelody, toMono } from './listen'
+import { listenForKey, listenForMelody, listenForTempo, toMono } from './listen'
+import type { TempoGuess } from './tempo'
 import type { Melody } from './melody'
 
 const SAVE_DELAY_MS = 400
@@ -941,6 +942,22 @@ export class Studio {
       return buffer ? toMono(buffer, Math.round(c.offset * sr), Math.round((c.offset + c.duration) * sr)) : []
     })
     return parts.length ? listenForKey(concat(parts), sr) : null
+  }
+
+  /**
+   * Finds the tempo of the longest recording of the song, and its bars. Null when the song has no
+   * recording. Changes nothing by itself: `edit.lineUp` lines the grid up with the result.
+   */
+  async findTempo(): Promise<(TempoGuess & { clipId: string }) | null> {
+    const { project } = this
+    const recorded = project.tracks.flatMap((t) => t.clips).filter((c) => !isPattern(project.assets[c.assetId]))
+    const clip = recorded.sort((a, b) => b.duration - a.duration)[0]
+    const buffer = clip && this.buffers.get(clip.assetId)
+    if (!buffer) return null
+    const sr = buffer.sampleRate
+    const samples = toMono(buffer, Math.round(clip.offset * sr), Math.round((clip.offset + clip.duration) * sr))
+    const guess = await listenForTempo(samples, sr, project.beatsPerBar)
+    return guess && { ...guess, clipId: clip.id }
   }
 
   /** Waits for the pitch correction of a track, and tells whether it found notes to move. */

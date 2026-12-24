@@ -175,8 +175,11 @@ export function AddDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** Below this, a song has no beat steady enough to follow. */
+const STEADY = 0.3
+
 export function TempoDialog({ onClose }: { onClose: () => void }) {
-  const { studio, state } = useSession()
+  const { studio, state, notify } = useSession()
   const { tempo, beatsPerBar } = state.project
   const taps = useRef<number[]>([])
   const input = useRef<HTMLInputElement>(null)
@@ -191,6 +194,31 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
     input.current!.value = String(bpm)
   }
   useEffect(() => () => studio.endGesture(), [studio])
+
+  // The tempo found by listening, and the recording it was found in.
+  const [listening, setListening] = useState(false)
+  const [found, setFound] = useState<Awaited<ReturnType<typeof studio.findTempo>> | 'unsure' | 'none'>(null)
+  const follow = (guess: NonNullable<Exclude<typeof found, string>>, bpm: number) => {
+    studio.edit((p) => edit.lineUp(withTempo(p, bpm), guess.clipId, guess.firstBar))
+    input.current!.value = String(bpm)
+  }
+  const listen = async () => {
+    setListening(true)
+    try {
+      const guess = await studio.findTempo()
+      if (!guess) setFound('none')
+      else if (guess.confidence < STEADY) setFound('unsure')
+      else {
+        setFound(guess)
+        follow(guess, guess.bpm)
+      }
+    } catch (e) {
+      notify(explain(e))
+    } finally {
+      setListening(false)
+    }
+  }
+  const recorded = state.project.tracks.some((track) => hasRecording(state.project, track))
   return (
     <Dialog title={t('Tempo')} onClose={onClose}>
       <h2>{t('Tempo')}</h2>
@@ -203,6 +231,19 @@ export function TempoDialog({ onClose }: { onClose: () => void }) {
           <button className="button" title={t('Click in time with the song, at least four times')} onClick={(e) => { e.preventDefault(); tap(e.timeStamp) }}>{t('Tap')}</button>
         </span>
       </Field>
+      {recorded && (
+        <div className="tempo-finder">
+          <div className="key-finder">
+            <button className="button small" disabled={listening || state.recordingTrackId !== null} onClick={listen}>{listening ? t('Listening…') : t('Find the tempo of the song')}</button>
+          {found && typeof found === 'object' && found.alternatives.map((bpm) => (
+            <button key={bpm} className="button small choice" onClick={() => follow(found, bpm)}>{Math.round(bpm * 10) / 10} BPM</button>
+          ))}
+          </div>
+          <p className="quiet" role="status">
+            {found === 'unsure' || found === 'none' ? t('No steady beat heard. Set the tempo by hand, or tap it.') : found ? t('{bpm} BPM, the bars now start with the song. Too slow or too fast? Choose another.', { bpm: String(found.bpm) }) : ''}
+          </p>
+        </div>
+      )}
       <Field label={t('Beats per bar')}>
         <select value={beatsPerBar} onChange={(e) => { const beats = +e.target.value; studio.edit((p) => ({ ...p, beatsPerBar: beats })) }}>
           {[2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => <option key={n}>{n}</option>)}

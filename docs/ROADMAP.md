@@ -10,13 +10,12 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Next
 
-1. Tempo of an imported song, found by listening
-2. Automation: volume and effects that change during the song
-3. More voice characters
-4. A larger library of free music and loops
-5. Drums and bass separated too, not only the voice
-6. Guitar and bass amps
-7. Sampler
+1. Automation: volume and effects that change during the song
+2. More voice characters
+3. A larger library of free music and loops
+4. Drums and bass separated too, not only the voice
+5. Guitar and bass amps
+6. Sampler
 
 ## Later
 
