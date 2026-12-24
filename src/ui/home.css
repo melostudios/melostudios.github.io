@@ -11,7 +11,8 @@
 .home .link { color: var(--ink); text-underline-offset: 3px; }
 .home .home-actions .button { min-height: 50px; padding: 0 22px; border-radius: 25px; font-size: 16px; }
 
-.home-bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 80%, #0000); backdrop-filter: blur(20px) saturate(1.8); }
+/* Opaque: Safari on iPhone takes the color of the status bar from what touches the top edge. */
+.home-bar { position: sticky; top: 0; z-index: 10; background: var(--bg); }
 .home-bar > div { display: flex; align-items: center; justify-content: space-between; width: min(1060px, 100%); height: 46px; margin: 0 auto; padding: 0 22px; }
 .home-bar .brand { display: flex; align-items: center; gap: 8px; font-weight: 550; font-size: 14px; letter-spacing: -0.015em; }
 .home-bar .mark { width: 19px; height: 19px; background: none; }

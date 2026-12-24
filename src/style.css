@@ -9,7 +9,7 @@
   --radius: 12px; --on-color: #17151c;
 }
 :root[data-theme='light'] {
-  color-scheme: light;
+  color-scheme: only light;
   --bg: #fff; --lane: #fff; --panel: #fff; --raised: #eeeeee; --well: #f6f6f6;
   --ink: #1c1c1c; --quiet: #606060; --line: #0000000f; --line-strong: #0000001f;
   --record: #d9470f; --danger: #b3372b; --glass: #ffffffe6; --tint: 9%; --card: #fff;
