@@ -184,6 +184,26 @@ try {
   await shot('tempo')
   await click('Done')
   check(found === '100', `the tempo of a recording is found by listening (${found} BPM)`)
+
+  // A curve drawn under the track: two points, moved and removed like a person would.
+  await click('Automation')
+  const curve = await (await page.waitForSelector('.row.automation .lane')).boundingBox()
+  await page.mouse.click(curve.x + 60, curve.y + 20)
+  await page.mouse.click(curve.x + 200, curve.y + 80)
+  await page.waitForFunction(() => document.querySelectorAll('.row.automation .point').length === 2)
+  await shot('automation')
+  const label = () => page.$$eval('.row.automation .point', (all) => all.map((b) => b.getAttribute('aria-label')))
+  const before = await label()
+  await page.focus('.row.automation .point')
+  await page.keyboard.press('ArrowDown')
+  const lower = await label()
+  await page.keyboard.press('Delete')
+  await page.waitForFunction(() => document.querySelectorAll('.row.automation .point').length === 1)
+  await click('Undo')
+  await page.waitForFunction(() => document.querySelectorAll('.row.automation .point').length === 2)
+  await click('Clear')
+  await page.waitForFunction(() => !document.querySelector('.row.automation .point'))
+  check(before.length === 2 && lower[0] !== before[0], `points are drawn, moved and removed on a track (${before[0]} / ${lower[0]})`)
 } catch (e) {
   check(false, e.message)
 } finally {

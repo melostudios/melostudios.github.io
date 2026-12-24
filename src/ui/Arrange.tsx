@@ -2,6 +2,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type CSSP
 import { t, translateMessage } from '../i18n'
 import * as edit from '../studio/edit'
 import { clipEnd, projectDuration, snapTime, type Clip, type Take, type Track } from '../studio/model'
+import { AutomationRow } from './Automation'
 import { arrowSteps, drag, Fader, MuteSoloArm, tap } from './controls'
 import { clamp } from './format'
 import { Icon, TrackIcon, trackIcon } from './icons'
@@ -211,6 +212,9 @@ export function Arrange() {
               color={trackColor(appearance, track.color)} grid={grid}
             />
           ))}
+          {session.automationId === track.id && (
+            <AutomationRow track={track} scale={scale} width={width} snap={snap} color={withColor(trackColor(appearance, track.color))} grid={grid} />
+          )}
           </Fragment>
         ))}
         <div className="playhead" ref={playhead}><i /></div>

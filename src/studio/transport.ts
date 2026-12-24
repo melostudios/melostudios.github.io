@@ -1,6 +1,6 @@
 import { mixDelay, type Mixer } from './mixer'
-import { projectDuration, type Project, type Track } from './model'
-import { scheduleTrack, type Segment, type Voice } from './schedule'
+import { projectDuration, rideNames, RIDES, type Project, type Track } from './model'
+import { scheduleCurve, scheduleTrack, valueAt, type Segment, type Voice } from './schedule'
 
 export const MIN_LOOP = 0.25
 /** Background tabs only get about one timer per second, so plan well ahead of it. */
@@ -89,22 +89,22 @@ export class Transport {
     for (const id of [...this.voices.keys()]) this.silence(id, this.soon(), true)
     for (const osc of this.clicks) osc.stop()
     this.clicks.clear()
+    this.park()
     return this.parked
   }
 
   seek(position: number) {
     this.parked = Math.max(0, position)
-    if (this.playing) {
-      const { countIn: _, ...options } = this.options
-      this.play(this.project, this.parked, options)
-    }
+    if (!this.playing) return this.park()
+    const { countIn: _, ...options } = this.options
+    this.play(this.project, this.parked, options)
   }
 
   /** Applies an edited project without interrupting tracks whose clips did not change. */
   update(next: Project) {
     const previous = this.project
     this.project = next
-    if (!this.playing) return
+    if (!this.playing) return this.park()
     const { loop: a } = previous
     const { loop: b } = next
     if (a.on !== b.on || (this.options.loop && (a.start !== b.start || a.end !== b.end))) {
@@ -121,6 +121,8 @@ export class Transport {
     for (const track of next.tracks) {
       const before = previous.tracks.find((t) => t.id === track.id)
       if (before?.clips !== track.clips || before.tune.on !== track.tune.on) this.restartTrack(track.id, now)
+      // A new track, or new curves: planned again from here.
+      if (before?.automation !== track.automation) for (const s of this.segments) this.ride(track, s, Math.max(now, s.at), true)
     }
   }
 
@@ -141,8 +143,42 @@ export class Transport {
   }
 
   private addSegment(segment: Segment) {
+    const wrap = this.segments.length > 0
     this.segments.push(segment)
-    for (const track of this.project.tracks) this.startTrack(track.id, segment, segment.at)
+    for (const track of this.project.tracks) {
+      this.startTrack(track.id, segment, segment.at)
+      this.ride(track, segment, segment.at, wrap)
+    }
+  }
+
+  /** Makes the settings of a track follow its curves over a segment. */
+  private ride(track: Track, segment: Segment, notBefore: number, glide: boolean) {
+    const params = this.mixer.rides(track.id)
+    if (!params) return
+    for (const name of rideNames) {
+      const param = params[name]
+      // Replaces what was planned from there on, without a jump.
+      if (glide && notBefore > segment.at && notBefore < segment.at + (segment.to - segment.from)) {
+        // Where holding the current value is unknown, the old curve is at least removed.
+        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(notBefore)
+        else param.cancelScheduledValues(notBefore)
+      }
+      scheduleCurve(param, track.automation?.[name] ?? [], RIDES[name].rest, segment, notBefore, glide)
+    }
+  }
+
+  /** While stopped, each setting rests on the value of its curve at the playhead. */
+  private park() {
+    if (!this.project) return
+    for (const track of this.project.tracks) {
+      const params = this.mixer.rides(track.id)
+      if (!params) continue
+      for (const name of rideNames) {
+        const param = params[name]
+        param.cancelScheduledValues(0)
+        param.setTargetAtTime(valueAt(track.automation?.[name] ?? [], this.parked, RIDES[name].rest), this.ctx.currentTime, 0.01)
+      }
+    }
   }
 
   private startTrack(trackId: string, segment: Segment, notBefore: number) {

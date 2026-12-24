@@ -128,6 +128,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const [selection, setSelection] = useState<{ trackId?: string; clipIds: string[] }>({ clipIds: [] })
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
+  const [automationId, showAutomation] = useState<string | null>(null)
   const [importing, setImporting] = useState(0)
   const [lyrics, showLyrics] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
@@ -197,7 +198,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
     }
 
     return {
-      studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
+      studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, automationId, showAutomation, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
       setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' ? unlessRecording(setDialog)(next) : setDialog(next)),
@@ -329,7 +330,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       undo: unlessRecording(() => studio.undo()),
       redo: unlessRecording(() => studio.redo()),
     }
-  }, [studio, state, project, appearance, view, selection, armed, takesId, adjusting, importing, setAppearance, notify, goHome, language])
+  }, [studio, state, project, appearance, view, selection, armed, takesId, automationId, adjusting, importing, setAppearance, notify, goHome, language])
 
   useEffect(() => {
     if (state.recovered) notify(t('A take from an interrupted session was recovered.'))

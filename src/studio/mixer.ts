@@ -1,7 +1,7 @@
 import dynamicsUrl from './dynamics.worklet.js?url'
 import limiterUrl from './limiter.worklet.js?url'
 import { CEILING, GLUE, LOW_CUT_HZ } from './mastering'
-import { isAudible, type Project, type Track } from './model'
+import { isAudible, type Project, type Ride, type Track } from './model'
 
 const SMOOTHING = 0.015
 const REVERB_SECONDS = 2.2
@@ -16,6 +16,7 @@ const DOUBLE = [{ side: -1, late: 0.017, hz: 0.31, depth: 0.0015 }, { side: 1, l
 const CHORUS = [{ side: -1, late: 0.01, hz: 0.7, depth: 0.003 }, { side: 1, late: 0.013, hz: 0.83, depth: 0.003 }]
 
 interface Strip {
+  rides: Record<Ride, AudioParam>
   input: GainNode
   apply: (p: Project, t: Track, smooth: boolean) => void
   meter: AnalyserNode
@@ -71,6 +72,11 @@ export class Mixer {
     return this.strips.get(trackId)!.input
   }
 
+  /** What the automation of a track moves: its volume on top of the fader, and more reverb. */
+  rides(trackId: string): Record<Ride, AudioParam> | undefined {
+    return this.strips.get(trackId)?.rides
+  }
+
   /** Brings the mixer in line with the project. Safe to call on every change, even while playing. */
   update(p: Project, smooth = true) {
     this.master(p, smooth)
@@ -120,19 +126,24 @@ export class Mixer {
     const fader = ctx.createGain()
     const send = ctx.createGain()
     const meter = this.analyser()
+    // Where the automation acts, after the fader: the reverb and the meter follow it.
+    const ride = ctx.createGain()
+    const wet = ctx.createGain()
+    wet.gain.value = 0
 
     input.connect(lowCut).connect(low).connect(mid).connect(high)
     split.connect(left, 0).connect(merge, 0, 0)
     split.connect(right, 1).connect(merge, 0, 1)
-    merge.connect(fader).connect(this.bus)
-    fader.connect(send).connect(this.reverb)
-    fader.connect(meter)
+    merge.connect(fader).connect(ride).connect(this.bus)
+    ride.connect(send).connect(this.reverb)
+    ride.connect(wet).connect(this.reverb)
+    ride.connect(meter)
 
     const dynamics = this.insert(high, split)
     const double = this.copies(merge, fader, DOUBLE)
     const chorus = this.copies(merge, fader, CHORUS)
     const echo = this.echo(merge, fader)
-    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, send]
+    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, ride, wet, send]
 
     const apply = (p: Project, t: Track, smooth: boolean) => {
       const { eq, compressor: c, reverb, gate, deEsser, delay, saturation } = t.effects
@@ -164,6 +175,7 @@ export class Mixer {
     }
     return {
       input, apply, meter,
+      rides: { volume: ride.gain, reverb: wet.gain },
       dispose: () => {
         nodes.forEach((n) => n.disconnect())
         dynamics.dispose()
@@ -337,9 +349,9 @@ export class Mixer {
 
 /** Time for echoes and reverb to die away after the last clip. */
 export function effectsTail(p: Project): number {
-  const tails = p.tracks.map(({ effects: { delay, reverb } }) => {
+  const tails = p.tracks.map(({ effects: { delay, reverb }, automation }) => {
     const repeats = delay.feedback > 0 ? Math.ceil(Math.log(0.001) / Math.log(delay.feedback)) : 1
-    return (delay.on && delay.mix > 0 ? Math.min(10, delay.seconds * repeats) : 0) + (reverb > 0 ? REVERB_SECONDS : 0)
+    return (delay.on && delay.mix > 0 ? Math.min(10, delay.seconds * repeats) : 0) + (reverb > 0 || automation?.reverb?.some((q) => q.value > 0) ? REVERB_SECONDS : 0)
   })
   return Math.max(0, ...tails)
 }
