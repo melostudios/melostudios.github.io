@@ -3,7 +3,7 @@ import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
+import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Project, type Room, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import type { Sample } from '../studio/sample'
@@ -389,6 +389,12 @@ export const strengthName = (tune: Tune) => {
   return value === 0 ? mark('Off') : TUNE_STYLES[Math.min(3, Math.max(0, Math.round(value / 25) - 1))].name
 }
 
+/**
+ * The song apart from how one track is tuned. A key found by listening arrives late: it is only
+ * written if nothing else has changed, so that "undo" still takes back what the artist did last.
+ */
+const apartFromTune = (p: Project, trackId: string) => JSON.stringify({ ...p, tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, tune: null } : t)) })
+
 function TunePanel({ track }: { track: Track }) {
   const { studio, findKey } = useSession()
   const voices = useBackingVoices(track)
@@ -396,7 +402,10 @@ function TunePanel({ track }: { track: Track }) {
   // Switched on by hand with no key chosen anywhere: listen for it, and keep what the artist picks meanwhile.
   const listen = () => {
     if (tune.on || tune.key !== 0 || tune.scale !== 'major' || studio.project.tracks.some((t) => t.tune.on)) return
+    // Read after the change that switches the correction on.
+    const before = apartFromTune(studio.project, track.id)
     void findKey(track.id).catch(() => null).then((found) => {
+      if (apartFromTune(studio.project, track.id) !== before) return
       const now = studio.project.tracks.find((t) => t.id === track.id)?.tune
       if (found && now?.on && now.key === 0 && now.scale === 'major') studio.edit((p) => edit.setKey(p, found), 'style')
     })
@@ -527,8 +536,9 @@ function TuneModes({ track, voices }: { track: Track; voices: ReturnType<typeof 
       const { tune } = q.tracks.find((t) => t.id === track.id)!
       return edit.updateTrack(q, track.id, { tune: { ...tune, on: true, ...mode.tune } })
     }, 'style')
+    const before = apartFromTune(studio.project, track.id)
     const found = known ? null : await findKey(track.id).catch(() => null)
-    if (found && studio.project.tracks.some((t) => t.id === track.id && t.tune.on)) studio.edit((p) => edit.setKey(p, found), 'style')
+    if (found && apartFromTune(studio.project, track.id) === before) studio.edit((p) => edit.setKey(p, found), 'style')
     studio.endGesture()
     if (!lead) return
     if (voices.recordings.size) await voices.replace(mode.harmony)
