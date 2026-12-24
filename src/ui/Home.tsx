@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
+import { AiDialog } from './Ai'
 import { Beta } from './Beta'
 import { formatDate } from './format'
 import { Icon } from './icons'
@@ -36,6 +37,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
+  const [ai, setAi] = useState(false)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -194,8 +196,9 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             {note}
           </section>
         )}
-        {ready && <Tour theme={theme} />}
+        {ready && <Tour theme={theme} onAi={() => setAi(true)} />}
       </main>
+      {ai && <AiDialog onClose={() => setAi(false)} />}
       <footer>
         <nav aria-label={t('About')}>
           <a href={REPO}>{t('Source code')}</a>
@@ -225,7 +228,7 @@ function Cover({ id, theme }: { id: string; theme: Theme }) {
 }
 
 /** What the studio does, with real pictures of it (design/home-images.mjs). Only features that are online. */
-function Tour({ theme }: { theme: Theme }) {
+function Tour({ theme, onAi }: { theme: Theme; onAi: () => void }) {
   return (
     <div className="tour">
       <Wave theme={theme} />
@@ -248,6 +251,10 @@ function Tour({ theme }: { theme: Theme }) {
       <section className="promise">
         <h2>{t('No account. No ads. No upload.')}</h2>
         <p className="lead">{t('Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.')}</p>
+        <p className="quiet ai-note">
+          {t('Melo Studios generates no music, no voice and no lyrics. One optional tool uses AI, on your device.')}{' '}
+          <button className="link" onClick={onAi}>{t('What uses AI?')}</button>
+        </p>
       </section>
     </div>
   )
