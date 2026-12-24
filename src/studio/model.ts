@@ -6,10 +6,23 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 12
+export const FORMAT_VERSION = 13
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
+/**
+ * The rooms of the shared reverb: how long the sound stays, when the first echo of the walls comes,
+ * and how bright the tail is. `studio` is the one songs have always had.
+ */
+export const ROOMS = {
+  studio: { seconds: 2.2, preDelay: 0.012, bright: 0.7 },
+  room: { seconds: 0.8, preDelay: 0.005, bright: 0.65 },
+  hall: { seconds: 3.8, preDelay: 0.03, bright: 0.6 },
+  plate: { seconds: 1.6, preDelay: 0, bright: 0.95 },
+} as const
+export type Room = keyof typeof ROOMS
+export const roomNames = Object.keys(ROOMS) as Room[]
+
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
 /** Only there to reject absurd files: a project may last a whole day. */
@@ -157,6 +170,8 @@ export function contributorsOf(raw: unknown): string[] {
 }
 
 export interface Project {
+  /** The room every reverb sends to. None is the studio. */
+  room?: Room
   /** What others brought, the latest last. */
   history?: Contribution[]
   version: number
@@ -212,11 +227,11 @@ export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOrigina
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11) or lowering under the voice (12) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11), lowering under the voice (12) or a choice of room (13) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: p.room ? 13 : p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -366,6 +381,7 @@ export function parseProject(data: unknown): Project {
     beatsPerBar: Math.round(number(p.beatsPerBar, 1, 16, 4)),
     masterGain: number(p.masterGain, 0, 4, 1),
     ...(p.history !== undefined && { history: parseHistory(p.history) }),
+    ...(roomNames.includes(p.room as Room) && p.room !== 'studio' && { room: p.room as Room }),
     ...(mastering && { mastering: { gain: number(mastering.gain, 0, 1000, 1), loudness: number(mastering.loudness, -70, 0, TARGET_LUFS) } }),
     loop: { on: loop.on === true, start: loopStart, end: number(loop.end, loopStart, MAX_DURATION, loopStart + 8) },
     assets: { ...assets },

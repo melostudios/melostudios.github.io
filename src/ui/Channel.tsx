@@ -3,7 +3,7 @@ import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { hasRecording, isPattern, patternOf, voiceTracks, type Effects, type Track, type Tune } from '../studio/model'
+import { hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
@@ -23,6 +23,8 @@ import { prepare } from './waveform'
 
 /** Below this confidence, the artist chooses the key. */
 const SURE = 0.5
+
+const ROOM_LABELS: Record<Room, string> = { studio: mark('Studio'), room: mark('Small room'), hall: mark('Hall'), plate: mark('Plate') }
 
 type Page = 'tone' | 'space' | 'tune'
 type PatternPage = 'pattern' | 'tone' | 'space'
@@ -179,6 +181,12 @@ export function Channel() {
             <>
               {knobs(space)}
               <div className="panel effect">
+                <h3>{t('Room')}</h3>
+                <select aria-label={t('Room')} title={t('One room for the whole song')} value={state.project.room ?? 'studio'} onChange={(e) => studio.edit((p) => edit.setRoom(p, e.target.value as Room))}>
+                  {roomNames.map((name) => <option key={name} value={name}>{t(ROOM_LABELS[name])}</option>)}
+                </select>
+              </div>
+              <div className="panel effect">
                 <h3>{t('Echo')}</h3>
                 <Knob
                   label={t('Echo amount')} value={echoAmount(delay)} onEnd={end}
@@ -191,6 +199,9 @@ export function Channel() {
                   {echoTime === '' && <option value="">{t('Free')}</option>}
                   {ECHO_BEATS.map(([label, beats]) => <option key={beats} value={beats}>{t(label)}</option>)}
                 </select>
+                {delay.on && state.project.tracks.some(({ effects: { delay: other } }) => other.on && (other.seconds !== delay.seconds || other.feedback !== delay.feedback)) && (
+                  <button className="button small" onClick={() => studio.edit((p) => edit.shareEcho(p, track.id))}>{t('Same echo everywhere')}</button>
+                )}
               </div>
             </>
           )}

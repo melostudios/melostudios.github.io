@@ -35,6 +35,7 @@ First public version.
 - Mix with faders or on the Stage, and master in one click.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
+- Choose one room for the whole song, and give every echo the same time.
 
 ### Collaborate
 

@@ -4,7 +4,7 @@ import type { Scale } from './tune'
 import {
   clipEnd, fitFades, isPattern, limitPatterns, MAX_PATTERN_DURATION, MAX_PATTERNS_DURATION, MAX_TRACKS, MIN_CLIP, newId, newTrack, SONG_PARTS, MAX_NAME, cleanPoints, rideNames, type Point, type Ride,
   patternSeconds, projectDuration, usedAssets,
-  type Asset, type Clip, type Project, type SongPart, type Take, type Track,
+  type Asset, type Clip, type Room, type Project, type SongPart, type Take, type Track,
 } from './model'
 import { toBeats, type SungNote } from './melody'
 import { addNotes, MAX_PART, newPart, type Part } from './notes'
@@ -412,6 +412,18 @@ export function signTracks(p: Project, name: string): Project {
 }
 
 /** Notes in the history of the song what somebody else brought, and was kept. */
+/** Chooses the room every reverb of the song sends to. */
+export function setRoom(p: Project, room: Room): Project {
+  return { ...p, room: room === 'studio' ? undefined : room }
+}
+
+/** Gives every echo of the song the time and the repeats of this track's. */
+export function shareEcho(p: Project, trackId: string): Project {
+  const from = p.tracks.find((t) => t.id === trackId)?.effects.delay
+  if (!from) return p
+  return { ...p, tracks: p.tracks.map((t) => (t.effects.delay.on ? { ...t, effects: { ...t.effects, delay: { ...t.effects.delay, seconds: from.seconds, feedback: from.feedback } } } : t)) }
+}
+
 /** Lowers a track while somebody sings, or stops doing so. */
 export function setDuck(p: Project, trackId: string, on: boolean): Project {
   return { ...p, tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, duck: on || undefined } : t)) }
