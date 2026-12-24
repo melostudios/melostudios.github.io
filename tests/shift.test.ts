@@ -41,4 +41,23 @@ describe('a song whose key or speed was changed', () => {
     expect(back.tracks[0].clips[0]).toMatchObject({ assetId: 'song', duration: 8 })
     expect(toStored(back).version).toBe(1)
   })
+
+  it('never pushes the song over a recording on its track', () => {
+    const faster: Asset = { ...song, id: 'fast', duration: 4, shift: { from: 'song', semitones: 0, speed: 2 } }
+    let mixed = edit.addAsset(project, { id: 'take', name: 'Take', type: 'audio/wav', duration: 2 })
+    mixed = edit.addClip(mixed, track.id, { id: 'v', assetId: 'take', start: 10 })
+    for (const made of [faster, slower]) {
+      const next = edit.shiftSongs({ ...mixed, tracks: [{ ...mixed.tracks[0], takes: [{ id: 'k', name: 'Take', assetId: 'take', start: 10, offset: 0, duration: 2 }], clips: [mixed.tracks[0].clips[0], { ...mixed.tracks[0].clips[1], start: 8 }] }] }, new Map([['song', made]]))
+      const [first, second] = next.tracks[0].clips
+      expect(first.start + first.duration).toBeLessThanOrEqual(second.start + 1e-6)
+      expect(next.tracks[0].clips.find((c) => c.id === 'v')).toMatchObject({ start: 8, duration: 2 })
+      expect(parseProject(JSON.parse(JSON.stringify(toStored(next)))).tracks[0].clips).toEqual(next.tracks[0].clips)
+    }
+  })
+
+  it('keeps the shortest of clips that touch', () => {
+    const clip = { assetId: 'song', gain: 1, fadeIn: 0, fadeOut: 0, offset: 0, duration: 0.01 }
+    const touching = { ...project, tracks: [{ ...project.tracks[0], clips: [{ ...clip, id: 'a', start: 0.01 }, { ...clip, id: 'b', start: 0.019999999999999997 }] }] }
+    expect(parseProject(JSON.parse(JSON.stringify(toStored(touching)))).tracks[0].clips).toHaveLength(2)
+  })
 })

@@ -407,7 +407,8 @@ export function parseProject(data: unknown): Project {
         // Guarantee the no-overlap rule even if the file breaks it.
         clips: sorted.flatMap((c, i) => {
           const next = sorted[i + 1]
-          if (!next || clipEnd(c) <= next.start) return [c]
+          // Rounding can make two clips that touch overlap by next to nothing.
+          if (!next || clipEnd(c) <= next.start + 1e-6) return [c]
           const duration = next.start - c.start
           return duration >= MIN_CLIP ? [fitFades({ ...c, duration })] : []
         }),
