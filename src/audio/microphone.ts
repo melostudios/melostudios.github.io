@@ -25,6 +25,14 @@ const RECENT_PEAKS = 14
 /** Which channel of the audio interface to record: 0 is the first, null mixes them all to mono. */
 export type InputChannel = number | null
 
+export interface MicrophoneFacts {
+  sampleRate: number | null
+  appRate: number
+  channels: number
+  /** The treatments the browser still applies to the sound, although none was asked for. */
+  processing: string[]
+}
+
 /** A microphone attached to an audio context, recording on exact frames of its clock. */
 export class Microphone {
   /** Called when the device is unplugged. */
@@ -96,6 +104,8 @@ export class Microphone {
         noiseSuppression: false,
         autoGainControl: false,
         channelCount: { ideal: 2 },
+        // Not known to the types yet: the isolation some systems add on top of the above.
+        ...({ voiceIsolation: false } as object),
       },
     })
     try {
@@ -155,6 +165,17 @@ export class Microphone {
     if (!meter) return 0
     meter.getFloatTimeDomainData(this.samples)
     return this.samples.reduce((peak, v) => Math.max(peak, Math.abs(v)), 0)
+  }
+
+  /** What the browser says it really delivers, which is not always what was asked. */
+  get facts(): MicrophoneFacts {
+    const s = this.track.getSettings() as MediaTrackSettings & { voiceIsolation?: boolean }
+    return {
+      sampleRate: s.sampleRate ?? null,
+      appRate: this.ctx.sampleRate,
+      channels: this.channels,
+      processing: (['echoCancellation', 'noiseSuppression', 'autoGainControl', 'voiceIsolation'] as const).filter((name) => s[name] === true),
+    }
   }
 
   /** What the browser claims, used only until the device has been calibrated. */

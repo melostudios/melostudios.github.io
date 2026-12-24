@@ -641,6 +641,11 @@ export class Studio {
     return true
   }
 
+  /** What the open microphone delivers, to understand a recording that sounds wrong. */
+  get microphoneFacts() {
+    return this.mic?.facts ?? null
+  }
+
   /** Facts about the audio device, for a latency report. Latencies are in seconds. */
   get audioInfo() {
     const { sampleRate, baseLatency, outputLatency } = this.ctx
