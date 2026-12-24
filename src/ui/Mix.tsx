@@ -22,6 +22,7 @@ export function Mix() {
           </button>
           <button className="track-name" onClick={() => select(track.id)}>{track.name}</button>
           <PanSlider track={track} />
+          <span className="value">{formatPan(track.pan)}</span>
           <Fader track={track} vertical />
           <span className="value">{formatDb(track.gain)}</span>
           <MuteSoloArm track={track} />

@@ -49,6 +49,10 @@ export default {
   'This is a beta version: some things may not work yet. Keep a copy of the songs that matter to you.':
     'C’est une version bêta : des défauts sont possibles. Garde une copie des morceaux qui comptent pour toi.',
   'Licenses': 'Licences',
+  'Melo Studios is free software, under the Mozilla Public License 2.0. It is built with the work of others:':
+    'Melo Studios est un logiciel libre, sous licence Mozilla Public License 2.0. Il est construit grâce au travail d’autres personnes :',
+  'The list could not be loaded. Check your connection and try again.': 'La liste n’a pas pu être chargée. Vérifie ta connexion et réessaie.',
+  'The software it contains': 'Les logiciels qu’il contient',
   'Melo Studios contributors': 'Les contributeurs de Melo Studios',
   'Made with ❤️ in Switzerland': 'Fait avec ❤️ en Suisse',
   'love': 'amour',
