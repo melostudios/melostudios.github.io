@@ -230,7 +230,7 @@ export class Studio {
   private current: StudioState
 
   /** The last mastering found, and what it was measured on. */
-  private measured: (Pick<Project, 'id' | 'tracks' | 'assets' | 'tempo'> & { mastering: Mastering }) | null = null
+  private measured: (Pick<Project, 'id' | 'tracks' | 'assets' | 'tempo' | 'room'> & { mastering: Mastering }) | null = null
 
   private constructor(
     private readonly ctx: AudioContext,
@@ -1244,16 +1244,16 @@ export class Studio {
   }
 
   /** The last measure, as long as nothing that is heard has changed. */
-  private masteringOf({ id, tracks, assets, tempo }: Project): Mastering | undefined {
+  private masteringOf({ id, tracks, assets, tempo, room }: Project): Mastering | undefined {
     const m = this.measured
-    return m && m.id === id && m.tracks === tracks && m.assets === assets && m.tempo === tempo ? m.mastering : undefined
+    return m && m.id === id && m.tracks === tracks && m.assets === assets && m.tempo === tempo && m.room === room ? m.mastering : undefined
   }
 
   private async measureMastering(project: Project, bare: AudioBuffer): Promise<Mastering | null> {
     const sr = bare.sampleRate
     const mastering = await findMastering(channelsOf(bare), sr, async (gain) => loudnessOf(channelsOf(await this.master(bare, gain)), sr))
-    const { id, tracks, assets, tempo } = project
-    if (mastering) this.measured = { id, tracks, assets, tempo, mastering }
+    const { id, tracks, assets, tempo, room } = project
+    if (mastering) this.measured = { id, tracks, assets, tempo, room, mastering }
     return mastering
   }
 
