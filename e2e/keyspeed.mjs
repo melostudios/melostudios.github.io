@@ -104,6 +104,15 @@ try {
   check(Math.abs(high.hz - 523) <= 3, `three semitones up: ${high.hz} Hz`)
   check(Math.abs(high.seconds - 5) < 0.2, `at 80 %, four seconds last ${high.seconds.toFixed(2)}`)
 
+  // The original is still there after the page is closed and the project opened again.
+  await page.waitForFunction(() => document.querySelector('.saving')?.textContent.startsWith('Saved'), { timeout: 20000 })
+  await page.reload()
+  await page.waitForSelector('.row .clip canvas', { timeout: 30000 }).catch(async () => {
+    await (await page.waitForSelector('::-p-xpath(//button[.//text()[contains(.,"Untitled")]])')).click()
+    await page.waitForSelector('.row .clip canvas', { timeout: 30000 })
+  })
+  await page.click('::-p-xpath(//button[contains(@class,"track-name")][normalize-space()="Tone"])')
+
   // Changing again starts from the song as imported.
   await click('Key and speed')
   await click('As imported')

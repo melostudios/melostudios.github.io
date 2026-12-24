@@ -14,7 +14,7 @@ import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './f
 import { History } from './history'
 import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
-import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
+import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, withOriginals, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, rideNames, RIDES, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
 import { appendPeaks, computePeaks, type Peaks } from './peaks'
 import { scheduleCurve, scheduleTrack } from './schedule'
@@ -1135,7 +1135,8 @@ export class Studio {
           const keep = async (part: SongPart) => {
             const { buffer, file } = parts[part]!
             // Whatever is known about the song, such as its author, is also true of its parts.
-            const asset: Asset = { ...original, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, stem: part }
+            // A part is its own sound: the original of a changed song is not the original of its parts.
+            const asset: Asset = { ...original, shift: undefined, id: newId(), name: name(original.name.slice(0, 180), part), type: file.type, stem: part }
             await this.projects.saveAudio(this.project, asset, file)
             this.buffers.set(asset.id, buffer)
             return asset
@@ -1621,7 +1622,7 @@ export class Studio {
       if (raw !== undefined) {
         const used = usedAssets(project)
         sessions = await this.storage.listSessions(project.id)
-        await this.projects.pruneAudio(project.id, new Set([...used, ...mentionedAudio(raw)]))
+        await this.projects.pruneAudio(project.id, new Set([...used, ...withOriginals(mentionedAudio(raw), (raw as { assets?: unknown }).assets)]))
         for (const id of recordedAssets(project)) {
           const file = await this.projects.loadAudio(project.id, id)
           const { name } = project.assets[id]

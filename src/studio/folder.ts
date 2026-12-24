@@ -1,5 +1,5 @@
 import type { Asset, Project } from './model'
-import { isIdentifier, mentionedAudio, newId, toStored } from './model'
+import { isIdentifier, mentionedAudio, withOriginals, newId, toStored } from './model'
 import { isOurSummary, isSettingsFile, readSettings, summarize, writeSettings, type Setting, type Settings } from './markdown'
 import type { LeftBehind, ProjectStore, ProjectSummary } from './storage'
 
@@ -362,8 +362,8 @@ export class FolderStore implements ProjectStore {
   private async keepDeleted({ folder, file }: Place, next: Project) {
     const before = file && (await readProject(folder, file))
     if (!before) return
-    const kept = mentionedAudio(next.tracks)
-    if ([...mentionedAudio(before.tracks)].every((id) => kept.has(id))) return
+    const kept = withOriginals(mentionedAudio(next.tracks), next.assets)
+    if ([...withOriginals(mentionedAudio(before.tracks), before.assets)].every((id) => kept.has(id))) return
     const backup = await folder.getDirectoryHandle(BACKUP_FOLDER, { create: true })
     let now = Date.now()
     const name = () => `${BEFORE_DELETION}${timestamp(new Date(now))}.json`
@@ -423,7 +423,8 @@ async function soundsOfCopies(folder: FileSystemDirectoryHandle, except: string)
   const used = new Set<string>()
   for (const file of await names(folder)) {
     if (file === except || !/\.(melo|json)$/i.test(file)) continue
-    for (const id of mentionedAudio((await readProject(folder, file))?.tracks)) used.add(id)
+    const copy = await readProject(folder, file)
+    for (const id of withOriginals(mentionedAudio(copy?.tracks), copy?.assets)) used.add(id)
   }
   return used
 }
