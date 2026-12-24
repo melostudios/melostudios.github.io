@@ -42,7 +42,7 @@ After the first visit, the studio also opens without a network.
 | **Mix** | Faders, or the **Stage**: slide a track left or right, bring it closer to make it louder. Draw how volume and reverb change, lower the music while you sing, and master in one click. |
 | **Import** | WAV, FLAC, MP3, Opus, M4A and MIDI. |
 | **Export** | The mix, a short excerpt, every track or the whole project, in WAV, FLAC, MP3, and in Opus or M4A where the browser can. |
-| **Work together** | Send your song to somebody, add what comes back and keep it or not, with everybody's name. No account and no server. |
+| **Collaborate** | [Make a song with others](#make-a-song-together), with no account and no server. |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/home/voice-dark.webp" />
@@ -55,6 +55,14 @@ After the first visit, the studio also opens without a network.
 </picture>
 
 In French or English, by day or by night. See [what is new](CHANGELOG.md) and [what comes next](docs/ROADMAP.md).
+
+## Make a song together
+
+1. Press **Collaborate**, give your name, and send the whole song or your voices only.
+2. The other person adds their part and sends the file back.
+3. Drop it on the studio, listen, then **Keep** or **Ignore** what is new. Nothing of yours is replaced.
+
+Everybody's name stays on their tracks, in the credits and in the exported files. There is no account and no server: the `.melo` file travels the way you like. It is not live editing of one song by several people.
 
 ## Your music stays yours
 

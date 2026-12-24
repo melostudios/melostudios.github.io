@@ -35,10 +35,16 @@ First public version.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
 
-### Share
+### Collaborate
 
-- Export the mix, an excerpt, every track or the whole project.
-- Make a song with others: send it, hear what comes back, keep it or not, with everybody's name.
+- Make a song with others: send the whole song, or your voices only.
+- Hear what comes back, then keep it or ignore it. Nothing of yours is replaced.
+- Everybody's name stays on their tracks and in the exported files.
+- No account and no server: you send the file the way you like.
+
+### Export
+
+- The mix, an excerpt, every track or the whole project.
 
 ### Your music stays yours
 
