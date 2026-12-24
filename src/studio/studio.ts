@@ -3,6 +3,7 @@ import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microp
 import { loudness as loudnessOf, truePeak } from '../audio/loudness'
 import { encodeWav } from '../audio/wav'
 import { stretched } from './stretch'
+import { addTracksFrom, compareTracks, type Candidate } from './merge'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
 import { zipFiles } from './zip'
@@ -178,6 +179,13 @@ export interface ImportResult {
  * React's `useSyncExternalStore`), calls the methods, and reads `position`, `level()` and `peaks()`
  * once per frame.
  */
+/** A `.melo` file that was read, and the tracks it could bring. */
+export interface OtherCopy {
+  project: Project
+  audio: Map<string, Blob>
+  tracks: Candidate[]
+}
+
 export class Studio {
   private listeners = new Set<() => void>()
   private buffers = new Map<string, AudioBuffer>()
@@ -1404,6 +1412,42 @@ export class Studio {
       throw e
     }
     await this.adopt(project, project)
+  }
+
+  /** Reads a `.melo` file made by somebody else from this song, without changing anything yet. */
+  async readOtherCopy(file: Blob): Promise<OtherCopy> {
+    if ((await file.slice(0, 2).text()) !== 'PK') throw new Error('This file holds no sound. Ask for an export of the whole project, then pick that .melo file.')
+    const { project, audio } = await unpackProject(file)
+    return { project, audio, tracks: compareTracks(this.project, project) }
+  }
+
+  /** Adds tracks of `other` to this song, with their sounds. Nothing is replaced. One undo step. */
+  async importTracks(other: OtherCopy, trackIds: string[], rename: (name: string) => string): Promise<{ added: number; missing: string[] }> {
+    this.refuseWhileRecording()
+    return this.inTurn(async () => {
+      const { sounds } = addTracksFrom(this.project, other.project, trackIds, rename)
+      const missing: string[] = []
+      for (const { from, asset } of sounds) {
+        const file = other.audio.get(from)
+        const buffer = file && (await decodeAudio(this.ctx, file).catch(() => undefined))
+        if (!file || !buffer) {
+          missing.push(asset.name)
+          continue
+        }
+        await this.projects.saveAudio(this.project, asset, file)
+        this.buffers.set(asset.id, buffer)
+      }
+      // Worked out again: the song may have been changed while the sounds were stored. A recording
+      // keeps its identifier, so the files are the right ones.
+      let added = 0
+      this.edit((p) => {
+        const made = addTracksFrom(p, other.project, trackIds, rename)
+        added = made.project.tracks.length - p.tracks.length
+        return made.project
+      })
+      if (this.isHeavy()) this.set({ problem: HEAVY })
+      return { added, missing }
+    })
   }
 
   async deleteProject(id: string) {

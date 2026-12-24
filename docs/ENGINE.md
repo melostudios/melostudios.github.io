@@ -130,6 +130,15 @@ It adds a track per part under the song, and mutes the song. `state.separation` 
 
 The networks are the "2stems" and "4stems" models of [Spleeter](https://github.com/deezer/spleeter), by Deezer. Its authors state that the [code and the pre-trained models are distributed under the MIT license](https://joss.theoj.org/papers/10.21105/joss.02154); they were trained on their own catalogue, which they cannot publish. We rejected better known models whose weights are restricted to research or have no license. `tools/separation-model.py` converts the original files. Do not replace one without checking the license of the **weights**, not only of the code.
 
+## Tracks from another copy
+
+```ts
+const other = await studio.readOtherCopy(file)     // a complete .melo; changes nothing
+await studio.importTracks(other, ids, (name) => `${name} (theirs)`)
+```
+
+`merge.ts` lists the tracks that are new or changed (`compareTracks`) and adds the chosen ones. Nothing is replaced: a changed track comes in under yours. The tempo and key of your project stay: beats and notes follow your tempo, and recordings keep their place in seconds.
+
 ## Saying where AI is used
 
 `ai.ts` lists the tools that rely on a neural network and how to recognise the sounds they made. The badge in the interface, the summary of the project and the exported files all read it, and [AI.md](AI.md) explains it to musicians. A tool that is not listed there must not ship.

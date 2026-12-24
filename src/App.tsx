@@ -13,6 +13,7 @@ import { Channel } from './ui/Channel'
 import { AudioButton, IconButton, Segments } from './ui/controls'
 import { AiDialog } from './ui/Ai'
 import { KeySpeedDialog } from './ui/KeySpeed'
+import { MergeDialog } from './ui/Merge'
 import { AddDialog, CommandDialog, ExportDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
 import { AudioMenu } from './ui/Audio'
@@ -205,7 +206,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, automationId, showAutomation, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
-      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' || next === 'keyspeed' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' || next === 'keyspeed' || next === 'merge' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error(t('Wait for the import to finish.'))
         await studio.stop()
@@ -503,6 +504,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       {dialog === 'track' && <TrackDialog onClose={close} />}
       {dialog === 'library' && <LibraryDialog onClose={close} />}
       {dialog === 'keyspeed' && <KeySpeedDialog onClose={close} />}
+      {dialog === 'merge' && <MergeDialog onClose={close} />}
       {dialog === 'ai' && <AiDialog onClose={close} />}
       {dialog === 'commands' && <CommandDialog onClose={close} />}
       {dialog === 'feedback' && <Feedback onClose={close} />}
