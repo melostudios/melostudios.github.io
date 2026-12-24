@@ -16,12 +16,12 @@ const check = (ok, message) => {
   if (!ok) failed = true
 }
 const TOUR = {
-  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], look: 'Style', report: 'Signaler un problème', views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Musique libre', 'Qu’est-ce qui utilise l’IA'] },
-  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add track', tabs: ['Space', 'Tune', 'Tone'], look: 'Look', report: 'Report a problem', views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'Free music', 'What uses AI?'] },
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Musique libre', 'Qu’est-ce qui utilise l’IA'], report: 'Signaler un problème' },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'Free music', 'What uses AI?'], report: 'Report a problem' },
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [
-  'Melo Studios', 'Minimal', 'Clips', 'Wave', 'Reel', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
+  'Melo Studios', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
   'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
   ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
   // The free music: titles, authors and sites.
@@ -162,8 +162,7 @@ try {
   const pages = await page.$$('#channel .segments button')
   await pages[2].click()
   await shot('tune-fr')
-  await page.click('.menu .icon-button')
-  await page.click('.menu-panel .item:nth-of-type(2)')
+  await page.click('.transport [aria-label="Entrée et sortie audio"]')
   await page.waitForSelector('dialog')
   await shot('audio-fr')
   await page.keyboard.press('Escape')
@@ -190,7 +189,7 @@ try {
   }, change)
   await new Promise((r) => setTimeout(r, 1000))
   const written = await settingsFile([])
-  check(['Language: Français', 'Day or night: Day', 'Look: Minimal', 'Track icons: Solid', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
+  check(['Language: Français', 'Day or night: Day', 'Microphone: Default', 'Microphone input: All', 'Output: Default'].every((line) => written.includes(`- ${line}\n`)), 'the settings file holds every setting, with its value')
   check(written.includes('| Language | Français, English |'), 'and says what can be written')
   await settingsFile([['- Language: Français', '- Language: english'], ['- Day or night: Day', 'My own line.\n- Day or night: Night']])
   await visit()
@@ -248,14 +247,11 @@ try {
       await fits(`${code}, lyrics, ${name}`)
     }
     await page.click(`.actions [aria-label="${lyrics}"]`)
+    await page.setViewport({ width: 390, height: 800 })
     await page.click('.menu .icon-button')
-    await fits(`${code}, menu`)
-    await page.click(`.menu-panel [aria-label="${words.look}"]`)
-    await page.waitForSelector('.menu-panel .back')
-    await fits(`${code}, look`)
-    await page.keyboard.press('Escape')
-    await page.click('.menu .icon-button')
-    await page.$$eval('.menu-panel .item', (all, label) => all.find((b) => b.innerText.trim() === label).click(), words.report)
+    await fits(`${code}, menu of a phone`)
+    await page.setViewport({ width: 390, height: 800 })
+    await page.$$eval('.menu-panel .item', (all, label) => all.find((b) => b.textContent === label).click(), words.report)
     await page.waitForSelector('dialog .feedback')
     await fits(`${code}, ${words.report}`)
     await page.keyboard.press('Escape')

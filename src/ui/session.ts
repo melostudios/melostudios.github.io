@@ -40,7 +40,7 @@ export interface Session {
   editSong: (change: (project: Project) => Project, group?: string) => void
   setView: (view: View) => void
   setDialog: (dialog: DialogName | null) => void
-  setAppearance: (appearance: Appearance) => void
+  setAppearance: (chosen: Pick<Appearance, 'mode'>) => void
   select: (trackId: string | undefined, clipIds?: string[]) => void
   arm: (trackId: string) => void
   notify: (message: string) => void

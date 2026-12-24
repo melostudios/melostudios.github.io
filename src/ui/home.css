@@ -68,6 +68,8 @@
 .tour section .shot { width: 100%; margin-top: 26px; }
 .shot.wide { overflow-x: auto; background: var(--panel); }
 .shot.wide img { display: block; width: 100%; min-width: 900px; height: auto; }
+.tour .ai-note { margin: 24px auto 0; max-width: 560px; font-size: 14px; }
+.tour .ai-note .link { color: var(--ink); text-underline-offset: 3px; }
 .tour .promise { padding-bottom: clamp(80px, 16vh, 180px); }
 
 .home footer { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding: 22px clamp(20px, 4vw, 56px); border-top: 1px solid var(--line-strong); color: var(--quiet); font-size: 13px; }

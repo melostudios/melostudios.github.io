@@ -21,16 +21,9 @@ Melo Studios should feel obvious to somebody who has never opened a studio, and 
 | Stage | Same balance, seen as a room: left to right is pan, back to front is volume |
 | Selected track | One row of voice styles. **Adjust** opens tuning, the EQ, the other effects and pan |
 
-## Looks
+## Look
 
-Four looks share the same layout, each with a day and a night mode. One icon in the top bar, on every screen, goes from day (the default) to night, then to the mode of the computer. **Minimal** is the default; the others are there to collect opinions.
-
-| Look | Character | Fonts |
-| --- | --- | --- |
-| Minimal | White by day, near black at night, as on the home page | Geist |
-| Clips | Cocoa, lilac, orange | Gabarito, Figtree |
-| Wave | Blue with a coral accent | Sora |
-| Reel | Plum and yellow, rounded | Unbounded, Instrument Sans |
+One look for everybody: white by day, near black at night, in Geist, as on the home page. One icon in the top bar, on every screen, goes from day (the default) to night, then to the mode of the computer.
 
 The studio keeps what the home page promises: the same track colors, and the same rounded bars for the sound. Only what is chosen or under the pointer has a background. Menus and lists float, with rounded corners and a check mark. Areas are told apart by wide, light shadows rather than lines: `--lift` for cards and clips, `--shadow` for what floats, `--edge` for the side of a large area. At night, a thin highlight at the top does the same work.
 
@@ -40,7 +33,7 @@ Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/
 
 The home page is a tool first: somebody who comes back sees their projects before anything else. Somebody new sees one sentence, one main button, and the song "Night Bus" drawn as a wave.
 
-- White by day, black at night. It always uses the Minimal look.
+- White by day, black at night.
 - **One strong moment.** Scrolling takes the wave apart until each bar sits on its track in a picture of the studio. Everything else stays still. People who ask their device to reduce motion see the wave and the picture, without movement.
 - Show the real studio, and only announce what is online. `node design/home-images.mjs` makes the pictures again, along with the data of the wave: run it when the studio changes.
 - No invented numbers, quotes or logos.
@@ -69,7 +62,7 @@ t('High|voice')                             // the note after the bar tells two 
 
 ## Icons
 
-Icons are drawn for this project on a 24 by 24 grid, in `src/ui/icons.tsx`. Track icons exist in four sets: Solid (default), Line, Blocks and Dots. A track gets an icon from its name, until somebody clicks it to choose another one.
+Icons are drawn for this project on a 24 by 24 grid, in `src/ui/icons.tsx`. Track icons are thin lines, like the other icons. A track gets an icon from its name, until somebody clicks it to choose another one.
 
 ## Design preview
 

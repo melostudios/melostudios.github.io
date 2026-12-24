@@ -76,7 +76,7 @@ try {
   }
 
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => localStorage.setItem('melo:appearance', JSON.stringify({ look: 'minimal', mode: t, icons: 'solid' })), theme)
+    await page.evaluate((t) => localStorage.setItem('melo:appearance', JSON.stringify({ mode: t })), theme)
     await page.goto('http://localhost:4190/')
     await (await page.waitForSelector('.project')).click()
     await page.waitForSelector('.clip canvas')

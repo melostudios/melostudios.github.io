@@ -1,4 +1,4 @@
-// Opens every screen in every look, day and night, on three sizes of screen, and checks what a tired
+// Opens every screen day and night, in both languages, on three sizes of screen, and checks what a tired
 // eye would miss: text that is cut or hard to read, controls without a name, pages that overflow.
 // On the largest one, the rules of WCAG 2.2 A and AA are checked too, with axe.
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`. SHOTS=folder also saves pictures.
@@ -13,7 +13,6 @@ const browser = await puppeteer.launch({
 })
 const shots = process.env.SHOTS
 const SIZES = { desktop: [1440, 900], laptop: [1024, 700], phone: [390, 844] }
-const LOOKS = ['Minimal', 'Clips', 'Wave', 'Reel']
 const french = {}
 for (const file of await readdir('src/i18n/fr')) Object.assign(french, (await import('../src/i18n/fr/' + file)).default)
 let language = 'en'
@@ -165,7 +164,10 @@ const SCREENS = {
   mix: () => click('Mix'),
   stage: () => click('Stage'),
   export: async () => { await click('Arrange'); await click('Export') },
-  audio: async () => { await click('Menu'); await click('Audio input and output') },
+  audio: async () => {
+    if (page.viewport().width < 721) await click('Menu')
+    await click('Audio input and output')
+  },
   library: async () => {
     await click('Add track')
     await page.waitForSelector('dialog .choices')
@@ -175,23 +177,20 @@ const SCREENS = {
   },
   tempo: () => page.$eval('.tempo', (b) => b.click()),
   add: () => click('Add track'),
-  menu: () => click('Menu'),
-  look: async () => { await click('Menu'); await click('Look') },
+  menu: () => page.viewport().width < 721 && click('Menu'),
 }
 
 try {
   await page.setViewport({ width: 1440, height: 900 })
   await compose()
-  for (const [look, words] of [...LOOKS.map((name) => [name, 'en']), ['Minimal', 'fr']]) {
+  for (const words of ['en', 'fr']) {
     for (const time of ['Day', 'Night']) {
       language = words
       await page.evaluate((settings, chosen) => {
         localStorage.setItem('melo:settings', JSON.stringify(settings))
         localStorage.setItem('melo:language', chosen)
-      }, { Look: look, 'Day or night': time }, language)
+      }, { 'Day or night': time }, language)
       for (const [size, [width, height]] of Object.entries(SIZES)) {
-        if (language !== 'en' && time === 'Night') continue
-        if (size !== 'desktop' && time === 'Night' && look !== 'Minimal') continue // The layout is the same by night.
         const problems = []
         const see = async (name) => {
           await new Promise((r) => setTimeout(r, 260)) // Transitions.
@@ -200,7 +199,7 @@ try {
             if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(axe)
             problems.push(...(await page.evaluate(inspectAccess)).map((p) => `${name}: ${p}`))
           }
-          if (shots) await page.screenshot({ path: `${shots}/${look}-${time}-${size}-${language}-${name}.png`.toLowerCase() })
+          if (shots) await page.screenshot({ path: `${shots}/${time}-${size}-${language}-${name}.png`.toLowerCase() })
         }
         await page.setViewport({ width, height, deviceScaleFactor: 1, hasTouch: size === 'phone', isMobile: size === 'phone' })
         await page.goto(`http://localhost:${PORT}/`)
@@ -236,7 +235,7 @@ try {
           await see(`lyrics-${tab.toLowerCase()}`)
         }
         const unique = [...new Set(problems)]
-        check(unique.length === 0, `${look}, ${time.toLowerCase()}, ${size}, ${language}${unique.map((p) => `\n       ${p}`).join('')}`)
+        check(unique.length === 0, `${time.toLowerCase()}, ${size}, ${language}${unique.map((p) => `\n       ${p}`).join('')}`)
       }
     }
   }

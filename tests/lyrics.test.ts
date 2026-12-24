@@ -5,7 +5,7 @@ import { openJapanese } from '../src/lyrics/dictionaries'
 import { spellJapanese } from '../src/lyrics/japanese'
 import { spellByRules } from '../src/lyrics/european'
 import { spellEnglish } from '../src/lyrics/english'
-import { readAnswer } from '../src/lyrics/find'
+import { rank, readAnswer, songWords, type FoundLyrics } from '../src/lyrics/find'
 import { spellFrench } from '../src/lyrics/french'
 import { lineAt, parseLyrics, readText, setSound, setTime, shiftTimes, withText, type LyricLine } from '../src/lyrics/lyrics'
 import { pronounceLines } from '../src/lyrics/phonetics'
@@ -213,6 +213,22 @@ describe('lyrics', () => {
     for (const bad of [3, null, [], { lines: 4 }, { lines: [null, 5, {}] }]) expect(parseLyrics(bad)).toBeUndefined()
     expect(parseLyrics({ language: 'constructor', lines: [{ text: 'a', at: -4, sounds: { en: 7, xx: 'x' } }, { text: 'b'.repeat(9999), at: Infinity }] }))
       .toEqual({ language: 'auto', lines: [{ text: 'a' }, { text: 'b'.repeat(500) }] })
+  })
+  it('keeps the words that name a song', () => {
+    expect(songWords('03 - Nobody - Test tide (Official Video).mp3')).toBe('Nobody Test tide')
+    expect(songWords('Test_tide [Lyrics] feat. Somebody')).toBe('Test tide Somebody')
+    expect(songWords('Test tide (Winter version) karaoke')).toBe('Test tide Winter version')
+    expect(songWords('7 rivers')).toBe('7 rivers')
+    expect(songWords('Karaoke')).toBe('Karaoke')
+  })
+  it('puts the song that was asked first, once per recording', () => {
+    const song = (title: string, artist: string, duration = 200, timed = true): FoundLyrics => ({ title, artist, album: '', duration, text: 'la', timed })
+    const titles = (words: string, songs: FoundLyrics[], length = 0) => rank(songs, words, length).map((s) => `${s.title}, ${s.artist}, ${s.duration}`)
+    const tide = song('Tést Tide', 'Nobody')
+    expect(titles('nobody test tide', [song('Test tide (Winter remix)', 'Nobody'), song('Nobody - Test tide', 'Nobody', 201, false), tide, song('Rain', 'Else')]))
+      .toEqual(['Tést Tide, Nobody, 200', 'Test tide (Winter remix), Nobody, 200'])
+    expect(titles('nobdy test tide', [song('Rain', 'Nobody'), tide])[0]).toBe('Tést Tide, Nobody, 200')
+    expect(titles('test tide', [tide, song('Test tide', 'Nobody', 250)], 251)[0]).toBe('Test tide, Nobody, 250')
   })
   it('checks what the search service answers', () => {
     expect(readAnswer({ error: 1 })).toEqual([])

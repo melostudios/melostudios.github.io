@@ -58,7 +58,7 @@ export function Feedback({ onClose }: { onClose: () => void }) {
           <p className="quiet">
             {t('Sent with your message: version {version}, {browser}. Nothing from your songs.', details)}
           </p>
-          <p className="quiet">{t('Messages go through Formspree, in the United States, which may keep them. Your address is only used to answer you.')}</p>
+          <p className="quiet">{t('Sent via Formspree (United States). Your address is only used to reply.')}</p>
           {state === 'failed' && (
             <p role="alert">
               {t('The message could not be sent. Your text is still here: try again, or copy it for later.')}{' '}

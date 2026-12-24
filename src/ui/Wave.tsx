@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { t } from '../i18n'
 import { clamp } from './format'
 import song from './hero-song.json'
-import { LOOKS, type Theme } from './look'
+import { TRACK_COLORS, type Theme } from './look'
 
 interface Bar { lane: number; x: number; y: number; size: number; column: number }
 
@@ -60,7 +60,7 @@ export function Wave({ theme }: { theme: Theme }) {
     const image = frame.current!
     const node = canvas.current!
     const g = node.getContext('2d')!
-    const colors = LOOKS.minimal[theme]
+    const colors = TRACK_COLORS[theme]
     const still = matchMedia('(prefers-reduced-motion: reduce)')
     const swell = new Float32Array(COLUMNS)
     const pointer = { x: -1e4, y: 0, down: false, column: -1 }
