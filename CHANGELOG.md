@@ -37,6 +37,7 @@ First public version.
 - Lower the music while you sing, in one click.
 - Choose one room for the whole song, and give every echo the same time.
 - Plug a guitar or a bass into an amp: clean, crunch, lead or bass.
+- Sampler: play any sound of yours on the keys.
 
 ### Collaborate
 

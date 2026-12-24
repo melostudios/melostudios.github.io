@@ -101,6 +101,10 @@ studio.edit((p) => edit.setPoints(p, trackId, 'volume', [{ time: 0, value: 1 }, 
 
 All tracks send to one reverb. `Project.room` picks its impulse (`ROOMS`, format 13; none is the studio, as songs have always sounded). The echo stays per track; `shareEcho` copies the time and repeats of one to the others.
 
+## Sampler
+
+A part whose instrument is `sample` names a piece of a recording (`Part.sample`: asset, start, length, root note, whole). `sample.ts` plays it at another speed for each note; the sound is computed like the other patterns. The recording is kept, saved and merged with the project although no clip plays it (`usedAssets`). Format 15.
+
 ## Amps
 
 `amp.ts` builds a guitar or bass amp from filters and one `WaveShaper`, between the EQ and the dynamics, only for tracks that use it (`Effects.amp`, format 14). The output gain keeps the level of a plugged instrument.

@@ -3,8 +3,10 @@
  * machine, only the notes are stored; the sound is computed here.
  */
 
+import { addSampleNote, parseSample, SAMPLE_RELEASE, sampleSpeed, type Sample } from './sample'
+
 /** Projects store the name of an instrument, not its sound: never change a published one, add another. */
-export const INSTRUMENTS = ['keys', 'organ', 'bells', 'pluck', 'pad', 'lead', 'bass'] as const
+export const INSTRUMENTS = ['keys', 'organ', 'bells', 'pluck', 'pad', 'lead', 'bass', 'sample'] as const
 export type Instrument = (typeof INSTRUMENTS)[number]
 
 export const LOWEST = 21
@@ -26,6 +28,8 @@ export interface Note {
 
 export interface Part {
   instrument: Instrument
+  /** What the keys play when the instrument is `sample`. */
+  sample?: Sample
   /** Beats before the part starts again. */
   length: number
   notes: Note[]
@@ -116,16 +120,19 @@ export function parsePart(data: unknown): Part {
     const v = (typeof n === 'object' && n !== null ? n : {}) as Record<string, unknown>
     return { pitch: number(v.pitch, 60), start: number(v.start, 0), length: number(v.length, 1), strength: number(v.strength, 0.8) }
   })
-  return addNotes({ instrument: INSTRUMENTS.find((i) => i === raw.instrument) ?? 'keys', length, notes: [] }, notes)
+  const sample = parseSample(raw.sample)
+  return addNotes({ instrument: INSTRUMENTS.find((i) => i === raw.instrument) ?? 'keys', length, notes: [], ...(sample && { sample }) }, notes)
 }
 
 export const partSeconds = (part: Part, tempo: number) => (part.length * 60) / tempo
 
 /** The part played once, with room for its last note to fade. Stops after `limit` seconds, if it is longer. */
-export function renderPart(part: Part, tempo: number, sampleRate: number, limit = Infinity): Float32Array<ArrayBuffer> {
-  const seconds = Math.min(limit, partSeconds(part, tempo)) + releaseOf(part.instrument) * 5
+export function renderPart(part: Part, tempo: number, sampleRate: number, limit = Infinity, sound?: Float32Array): Float32Array<ArrayBuffer> {
+  // The lowest key plays a sample slowest, and so longest.
+  const ringing = part.sample?.whole && sound ? part.notes.reduce((longest, n) => Math.max(longest, sound.length / sampleRate / sampleSpeed(n.pitch, part.sample!.root)), 0) : 0
+  const seconds = Math.min(limit, partSeconds(part, tempo)) + Math.max(releaseOf(part.instrument) * 5, Math.min(ringing, LONGEST_KEY))
   const out = new Float32Array(Math.ceil(seconds * sampleRate) + 2)
-  mixNotes(out, part, part.notes, tempo, sampleRate, 1)
+  mixNotes(out, part, part.notes, tempo, sampleRate, 1, sound)
   return out
 }
 
@@ -133,23 +140,30 @@ export function renderPart(part: Part, tempo: number, sampleRate: number, limit 
  * Turns the sound of `before` into the sound of `after`, by taking out the notes that left and adding
  * those that came. In a long song, moving one note is then immediate. False if all must be computed again.
  */
-export function updatePart(sound: Float32Array, before: Part, after: Part, tempo: number, sampleRate: number): boolean {
-  if (before.instrument !== after.instrument || before.length !== after.length) return false
+export function updatePart(out: Float32Array, before: Part, after: Part, tempo: number, sampleRate: number, sound?: Float32Array): boolean {
+  if (before.instrument !== after.instrument || before.length !== after.length || before.sample !== after.sample) return false
+  // A whole sound may ring past the end of what was computed before.
+  if (after.sample?.whole) return false
   const old = new Set(before.notes)
   const now = new Set(after.notes)
   const left = before.notes.filter((n) => !now.has(n))
   const came = after.notes.filter((n) => !old.has(n))
   if (left.length + came.length > after.notes.length / 2) return false
-  mixNotes(sound, before, left, tempo, sampleRate, -1)
-  mixNotes(sound, after, came, tempo, sampleRate, 1)
+  mixNotes(out, before, left, tempo, sampleRate, -1, sound)
+  mixNotes(out, after, came, tempo, sampleRate, 1, sound)
   return true
 }
 
-function mixNotes(out: Float32Array, { instrument }: Part, notes: Note[], tempo: number, sampleRate: number, sign: 1 | -1) {
+function mixNotes(out: Float32Array, { instrument, sample }: Part, notes: Note[], tempo: number, sampleRate: number, sign: 1 | -1, sound?: Float32Array) {
   const beat = (60 / tempo) * sampleRate
   // Key after key, so that each one is computed only once, however long the song is.
   const sorted = [...notes].sort((a, b) => a.pitch - b.pitch)
-  for (const n of sorted) addNote(out, Math.round(n.start * beat), instrument, n.pitch, Math.round(n.length * beat), sampleRate, sign * loudness(n.strength))
+  for (const n of sorted) {
+    const [at, length, gain] = [Math.round(n.start * beat), Math.round(n.length * beat), sign * loudness(n.strength)]
+    if (instrument !== 'sample') addNote(out, at, instrument, n.pitch, length, sampleRate, gain)
+    // Without its sound, as when a file is missing, a sampler is silent.
+    else if (sample && sound && at < out.length) addSampleNote(out, at, sound, sampleSpeed(n.pitch, sample.root), length, sampleRate, sample.whole, gain)
+  }
 }
 
 export const loudness = (strength: number) => 0.3 + 0.7 * strength
@@ -171,7 +185,9 @@ interface Voice {
 const { sin, exp, PI } = Math
 const TURN = 2 * PI
 
-const VOICES: Record<Instrument, Voice> = {
+type Synth = Exclude<Instrument, 'sample'>
+
+const VOICES: Record<Synth, Voice> = {
   keys: {
     attack: 0.002, decay: 1.4, sustain: 0, release: 0.09, level: 0.15,
     start: (hz) => {
@@ -298,11 +314,11 @@ export const LONGEST_KEY = 30
 const CACHE_SAMPLES = 30e6
 
 /** Time constant of the end of a note, in seconds. */
-export const releaseOf = (instrument: Instrument) => VOICES[instrument].release
-const releaseSamples = (instrument: Instrument, rate: number) => Math.round(releaseOf(instrument) * 5 * rate)
+export const releaseOf = (instrument: Instrument) => (instrument === 'sample' ? SAMPLE_RELEASE : VOICES[instrument].release)
+const releaseSamples = (instrument: Synth, rate: number) => Math.round(releaseOf(instrument) * 5 * rate)
 
 /** A key held for at least `samples`. Kept in memory: the notes of a song share a few dozen keys. */
-export function heldKey(instrument: Instrument, pitch: number, samples: number, rate: number): Float32Array<ArrayBuffer> {
+export function heldKey(instrument: Synth, pitch: number, samples: number, rate: number): Float32Array<ArrayBuffer> {
   const name = `${instrument} ${pitch} ${rate}`
   const known = tones.get(name)
   if (known && known.length >= samples) return known
@@ -327,7 +343,7 @@ export function heldKey(instrument: Instrument, pitch: number, samples: number, 
 }
 
 /** Adds one note to a recording: the key held, then released. */
-function addNote(out: Float32Array, at: number, instrument: Instrument, pitch: number, length: number, rate: number, gain: number) {
+function addNote(out: Float32Array, at: number, instrument: Synth, pitch: number, length: number, rate: number, gain: number) {
   if (at >= out.length) return
   const held = Math.min(length, LONGEST_KEY * rate, out.length - at)
   const tail = releaseSamples(instrument, rate)

@@ -6,6 +6,7 @@ import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
 import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
+import type { Sample } from '../studio/sample'
 import { SCALES, type Scale } from '../studio/tune'
 import { BeatPanel } from './Beat'
 import { arrowSteps, drag, Knob, Field, PanSlider, Segments, Switch } from './controls'
@@ -58,7 +59,7 @@ function MoreMenu({ children }: { children: ReactNode }) {
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
-  const { studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips, copyClips, cutClips, pasteClips, canPaste, selectingMore, setSelectingMore } = useSession()
+  const { addSampler, studio, state, track, appearance, adjusting, setAdjusting, setStyle, clipIds, takesId, showTakes, automationId, showAutomation, view, setView, setDialog, removeTrack, splitClips, duplicateClips, removeClips, copyClips, cutClips, pasteClips, canPaste, selectingMore, setSelectingMore } = useSession()
   const [page, setPage] = useState<Page>('tone')
   const [patternPage, setPatternPage] = useState<PatternPage>('pattern')
   if (!track) return null
@@ -162,6 +163,9 @@ export function Channel() {
             <button className="button small" onClick={() => setDialog('keyspeed')}>{t('Key and speed')}</button>
           )}
           {!adjusting && <SeparateButton track={track} />}
+          {!adjusting && hasRecording(state.project, track) && (
+            <button className="button small" title={t('An instrument that plays this sound on every note')} onClick={() => addSampler({ trackId: track.id, clipId: clipIds[0] })}>{t('Play it on the keys')}</button>
+          )}
         </MoreMenu>
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? t('Close') : t('Adjust')}
@@ -267,7 +271,7 @@ function Instruments({ assetId, part }: { assetId: string; part: Part }) {
   const { editSong } = useSession()
   return (
     <div className="styles" role="group" aria-label={t('Instrument')}>
-      {INSTRUMENTS.map((instrument) => (
+      {INSTRUMENTS.filter((instrument) => instrument !== 'sample' || part.sample).map((instrument) => (
         <button
           key={instrument} aria-pressed={part.instrument === instrument}
           onClick={() => editSong((p) => edit.changePart(p, assetId, (x) => (x.instrument === instrument ? x : { ...x, instrument })))}
@@ -275,7 +279,26 @@ function Instruments({ assetId, part }: { assetId: string; part: Part }) {
           {t(INSTRUMENT_NAMES[instrument])}
         </button>
       ))}
+      {part.instrument === 'sample' && part.sample && <SampleSettings assetId={assetId} part={part} sample={part.sample} />}
     </div>
+  )
+}
+
+const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+/** Middle C, 60, is written C4. */
+const noteName = (pitch: number) => `${NOTE_NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`
+
+/** How the keys play a sound. */
+function SampleSettings({ assetId, part, sample }: { assetId: string; part: Part; sample: Sample }) {
+  const { editSong } = useSession()
+  const set = (change: Partial<Sample>) => editSong((p) => edit.changePart(p, assetId, (x) => ({ ...x, sample: { ...part.sample!, ...change } })))
+  return (
+    <>
+      <select aria-label={t('Note of the sound')} title={t('The key that plays the sound as it is')} value={sample.root} onChange={(e) => set({ root: +e.target.value })}>
+        {Array.from({ length: 73 }, (_, i) => i + 24).map((pitch) => <option key={pitch} value={pitch}>{noteName(pitch)}</option>)}
+      </select>
+      <button aria-pressed={sample.whole} title={t('Each note plays the whole sound, as a drum does')} onClick={() => set({ whole: !sample.whole })}>{t('Play it all')}</button>
+    </>
   )
 }
 

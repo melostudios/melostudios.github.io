@@ -84,6 +84,12 @@ export function addTracksFrom(mine: Project, theirs: Project, trackIds: string[]
       if (!isPattern(added)) sounds.push({ from: assetId, asset: added })
     }
     ids.set(assetId, id)
+    // A sampler comes with the sound its keys play.
+    const sample = asset.part?.sample
+    if (sample && other.assets[sample.assetId]) {
+      const sound = bring(sample.assetId)
+      if (sound !== sample.assetId) project = addAsset(project, { ...project.assets[id], part: { ...asset.part!, sample: { ...sample, assetId: sound } } })
+    }
     // A song whose key or speed was changed comes with the song as it was imported.
     const from = asset.shift?.from
     if (from && other.assets[from]) bring(from)

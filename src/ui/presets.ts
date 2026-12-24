@@ -178,7 +178,7 @@ export const matchGroove = (beat: Beat, stepsPerBar: number) =>
   })?.name
 
 export const INSTRUMENT_NAMES: Record<Instrument, string> = {
-  keys: mark('Keys'), organ: mark('Organ'), bells: mark('Bells'), pluck: mark('Pluck'), pad: mark('Pad'), lead: mark('Lead'), bass: mark('Bass'),
+  keys: mark('Keys'), organ: mark('Organ'), bells: mark('Bells'), pluck: mark('Pluck'), pad: mark('Pad'), lead: mark('Lead'), bass: mark('Bass'), sample: mark('My sound'),
 }
 
 /** Drums of MIDI files, by key. */
