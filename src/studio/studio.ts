@@ -559,7 +559,7 @@ export class Studio {
     this.canTuneLive ||= await this.ctx.audioWorklet.addModule(liveTuneUrl).then(() => true, () => false)
     const { settings } = this.current
     const usual = () => deviceId === undefined ? byName(this.current.inputs, settings[MICROPHONE])?.id : undefined
-    let mic = await Microphone.open(this.ctx, deviceId ?? usual())
+    let mic = await Microphone.open(this.ctx, deviceId ?? usual()).catch(microphoneRefused)
     // The names of the devices are only known once the browser has been allowed to use one.
     await this.listDevices()
     const wanted = usual()
@@ -1994,6 +1994,15 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       })
       .catch(reject)
   })
+}
+
+/** Says why the microphone could not be opened. Only here: elsewhere a refusal is about something else. */
+function microphoneRefused(error: unknown): never {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotAllowedError') throw new Error('Microphone access was denied. Allow it in your browser settings.')
+  if (name === 'NotFoundError') throw new Error('No microphone found. Connect one, then try again.')
+  if (name === 'NotReadableError') throw new Error('Another application is using this microphone. Close it, then try again.')
+  throw error
 }
 
 function monoBuffer(samples: Float32Array<ArrayBuffer>, sampleRate: number): AudioBuffer {

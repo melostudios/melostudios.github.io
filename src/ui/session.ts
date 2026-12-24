@@ -120,11 +120,7 @@ export function useFrame(callback: () => void) {
 
 /** Turns errors of the browser or the engine into something a musician can act on, in their language. */
 export function explain(error: unknown): string {
-  if (error instanceof DOMException) {
-    if (error.name === 'NotAllowedError') return t('Microphone access was denied. Allow it in your browser settings.')
-    if (error.name === 'NotFoundError') return t('No microphone found. Connect one, then try again.')
-    if (error.name === 'NotReadableError') return t('Another application is using this microphone. Close it, then try again.')
-  }
+  if (error instanceof DOMException && error.name === 'NotAllowedError') return t('The browser did not allow this. Try again.')
   return translateMessage(error instanceof Error ? error.message : String(error))
 }
 
