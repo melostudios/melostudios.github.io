@@ -139,7 +139,7 @@ export function summarize(p: Project): string {
     `- Length: ${clock(projectDuration(p))}`,
     `- Tempo: ${+p.tempo.toFixed(2)} BPM, ${p.beatsPerBar} beats per bar`,
     ...(voices.length ? [`- Key: ${voices.join(', ')}`] : []),
-    `- Master volume: ${decibels(p.masterGain)}`,
+    p.mastering ? `- Mastering: on, ${p.mastering.loudness.toFixed(1)} LUFS` : `- Master volume: ${decibels(p.masterGain)}`,
     '',
     '## Tracks',
     '',

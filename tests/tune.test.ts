@@ -59,6 +59,13 @@ describe('correcting the pitch', () => {
     expect(Math.abs(10 * Math.log10(power(out) / power(voice)))).toBeLessThan(1.5)
   })
 
+  it('is exact up to the highest voices, whatever the distance to the note', () => {
+    for (const midi of [57, 69, 74, 78, 83]) for (const off of [-0.35, 0, 0.2, 0.35]) {
+      const out = settled(findPitch(run(sing(0.8, () => midi + off), { scale: 'chromatic', speedMs: 0 }), SR), 0.3, 0.6)
+      expect(Math.abs(mean(out) - midi), `${midi} ${off}`).toBeLessThan(0.03)
+    }
+  })
+
   it('leaves a voice that needs nothing untouched', () => {
     const voice = join(noise(0.3), sing(1, () => 60.4), noise(0.3))
     const out = run(voice, { amount: 0 })

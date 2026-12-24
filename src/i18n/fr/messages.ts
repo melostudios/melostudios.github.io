@@ -27,6 +27,7 @@ export default {
 
   // Recording and editing
   'A recording is already in progress.': 'Un enregistrement est déjà en cours.',
+  'There is not enough sound to master yet.': 'Il n’y a pas encore assez de son pour le mastering.',
   'Stop the recording first.': 'Arrête d’abord l’enregistrement.',
   'Wait until the project is open.': 'Attends que le projet soit ouvert.',
   'Unknown track.': 'Piste introuvable.',

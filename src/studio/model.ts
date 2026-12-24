@@ -1,3 +1,4 @@
+import { TARGET_LUFS, type Mastering } from './mastering'
 import { parseLyrics, type Lyrics } from '../lyrics/lyrics'
 import { beatSeconds, parseBeat, type Beat } from './beat'
 import { parseCredit, type Credit } from './credit'
@@ -5,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 6
+export const FORMAT_VERSION = 7
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -116,6 +117,8 @@ export interface Project {
   tempo: number
   beatsPerBar: number
   masterGain: number
+  /** Undefined when the song is not mastered. */
+  mastering?: Mastering
   loop: { on: boolean; start: number; end: number }
   tracks: Track[]
   assets: Record<string, Asset>
@@ -144,11 +147,11 @@ export const usedAssets = (p: Pick<Project, 'tracks'>) => new Set(p.tracks.flatM
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5) or licenses (6) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6) or mastering (7) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -269,6 +272,7 @@ export function parseProject(data: unknown): Project {
   const loop = object(p.loop ?? {}, 'loop')
   const loopStart = number(loop.start, 0, MAX_DURATION, 0)
   const lyrics = parseLyrics(p.lyrics)
+  const mastering = p.mastering === undefined ? undefined : object(p.mastering, 'mastering')
 
   return {
     version: FORMAT_VERSION,
@@ -277,6 +281,7 @@ export function parseProject(data: unknown): Project {
     tempo: number(p.tempo, 20, 300, 120),
     beatsPerBar: Math.round(number(p.beatsPerBar, 1, 16, 4)),
     masterGain: number(p.masterGain, 0, 4, 1),
+    ...(mastering && { mastering: { gain: number(mastering.gain, 0, 1000, 1), loudness: number(mastering.loudness, -70, 0, TARGET_LUFS) } }),
     loop: { on: loop.on === true, start: loopStart, end: number(loop.end, loopStart, MAX_DURATION, loopStart + 8) },
     assets: { ...assets },
     ...(lyrics && { lyrics }),

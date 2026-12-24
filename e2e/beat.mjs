@@ -43,6 +43,7 @@ try {
     await page.select('dialog select', what)
     if (what === 'excerpt') {
       await shot('excerpt')
+      check(await page.$eval('dialog .segments [aria-pressed=true], dialog .segments [aria-checked=true]', (b) => b.textContent) === '15 s', 'an excerpt lasts 15 seconds unless told otherwise')
       await click('10 s')
     }
     const before = await page.evaluate(() => window.saved.length)
@@ -109,6 +110,21 @@ try {
   const length = await page.evaluate(async () => (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await window.saved.at(-1).arrayBuffer())).duration)
   check(Math.abs(length - 10) < 0.01 && excerpt.length === 3, `ten seconds of the loop export as an excerpt (${excerpt.map((t) => t.toFixed(2)).join(' ')})`)
   await click('Undo')
+
+  // Mastering, from the mixer: the volume of the song is then out of reach, and comes back with one click.
+  await click('Mix')
+  const volume = () => page.$eval('.master [role=slider]', (f) => `${f.getAttribute('aria-disabled')} ${f.getAttribute('aria-valuenow')}`)
+  const free = await volume()
+  await click('Mastering')
+  const heard = await page.waitForFunction(() => /−1\d\.\d LUFS/.exec(document.querySelector('.master').textContent)?.[0], { timeout: 30000 }).then((h) => h.jsonValue())
+  await page.focus('.master [role=slider]')
+  await page.keyboard.press('ArrowDown')
+  const held = await volume()
+  await shot('mastering')
+  await click('Mastering')
+  await page.waitForFunction(() => !document.querySelector('.master').textContent.includes('LUFS'))
+  check(free === 'false 0' && held === 'true 0' && (await volume()) === free, `one click masters the song (${heard}), another brings the mix back`)
+  await click('Arrange')
 
   await click('Play')
   await page.waitForFunction(() => document.querySelector('.beat .playing'), { timeout: 10000 })
