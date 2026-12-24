@@ -54,7 +54,11 @@ export default {
   // Notices
   'Stop recording first.': 'Arrête d’abord l’enregistrement.',
   'Wait for the import to finish.': 'Attends la fin de l’import.',
-  'Recording. For exact timing, measure the delay in the microphone settings.': 'Ça enregistre. Pour être parfaitement calé, mesure le retard dans les réglages du micro.',
+  'Recording. For exact timing, open Audio input and output, then Recording delay.': 'Ça enregistre. Pour être parfaitement calé, ouvre Entrée et sortie audio, puis Retard d’enregistrement.',
+  '{name} is ready, in {key}. Press play to hear it.': '{name} est prête, en {key}. Lance la lecture pour l’entendre.',
+  '{name} is ready. If it sounds wrong, choose the key of your song just above.': '{name} est prête. Si elle sonne faux, choisis la tonalité du morceau juste au-dessus.',
+  'No melody found on this track, so there is nothing to sing along with. This works with one voice at a time, not with a full song.':
+    'Aucune mélodie trouvée sur cette piste, donc rien à accompagner. Ça marche avec une seule voix à la fois, pas avec un morceau complet.',
   'Your song is ready. Press Record to sing over it.': 'Ton morceau est prêt. Appuie sur Enregistrer pour chanter dessus.',
   '1 file imported.': '1 fichier importé.',
   '{n} files imported.': '{n} fichiers importés.',

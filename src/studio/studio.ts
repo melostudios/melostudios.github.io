@@ -900,6 +900,24 @@ export class Studio {
     return parts.length ? listenForKey(concat(parts), sr) : null
   }
 
+  /** Waits for the pitch correction of a track, and tells whether it found notes to move. */
+  async hasMelody(trackId: string): Promise<boolean> {
+    const track = this.project.tracks.find((t) => t.id === trackId)
+    if (!track) return false
+    const buffers = await this.tuner.complete({ ...this.project, tracks: [track] })
+    return track.clips.some(({ assetId, offset, duration }) => {
+      const [before, after] = [this.buffers.get(assetId), buffers(assetId, track)]
+      if (!before || !after) return false
+      const [a, b] = [before.getChannelData(0), after.getChannelData(0)]
+      let [sound, moved] = [0, 0]
+      for (let i = Math.round(offset * before.sampleRate); i < Math.min(a.length, (offset + duration) * before.sampleRate); i += 3) {
+        sound += a[i] ** 2
+        moved += (a[i] - b[i]) ** 2
+      }
+      return moved > sound * 0.01
+    })
+  }
+
   /**
    * Writes down the notes of a track, or of some of its clips, where they are in the song. It hears the
    * track as it is played, so with its pitch correction. Changes nothing by itself: `edit.addMelody`

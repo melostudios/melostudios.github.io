@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withoutDelayWindow } from './music-folder.mjs'
 
 /** One second of sound that names its author and license, like many downloaded files. */
 function makeSong(path) {
@@ -43,6 +44,7 @@ const check = (ok, message) => {
 }
 try {
   const page = await browser.newPage()
+  await withoutDelayWindow(page)
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: shots ? 2 : 1 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))

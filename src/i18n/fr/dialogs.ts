@@ -42,21 +42,32 @@ export default {
   'Headphones only.': 'Au casque seulement.',
   'Your voice comes back about {n} ms late.': 'Ta voix revient avec environ {n} ms de retard.',
   'If your microphone has a direct monitor button, prefer it.': 'Si ton micro a un bouton « direct monitor », utilise-le plutôt.',
-  'Timing': 'Calage',
-  'Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures the delay with a few short sounds. Do it again each time you open the studio.':
-    'Un ordinateur enregistre avec un léger retard. Colle une oreillette du casque au micro, ou passe par tes enceintes : Melo mesure ce retard avec quelques sons courts. À refaire à chaque ouverture du studio.',
-  'Measured delay': 'Retard mesuré',
+  'Recording delay': 'Retard d’enregistrement',
+  'Record in time with the music': 'Enregistre pile dans le temps',
+  'Your voice will be in time': 'Ta voix tombera pile dans le temps',
+  'Every computer records a little late. Melo plays a few short sounds, listens to them through the microphone, and corrects the delay. It takes about ten seconds.':
+    'Tous les ordinateurs enregistrent avec un léger retard. Melo joue quelques sons courts, les écoute dans le micro et corrige ce retard. Il faut environ dix secondes.',
+  'With headphones, hold one earcup against the microphone. With speakers, there is nothing to do. Avoid Bluetooth.':
+    'Au casque, colle une oreillette au micro. Avec des enceintes, tu n’as rien à faire. Évite le Bluetooth.',
+  'Your computer records {delay} late. Melo now moves each take back by exactly that much, and remembers it in your music folder.':
+    'Ton ordinateur enregistre avec {delay} de retard. Melo recale maintenant chaque prise d’autant et garde cette valeur dans ton dossier de musique.',
+  'Measured on an earlier visit: {delay}. It can change a little each time the browser opens: for a perfect timing, measure it again before you record.':
+    'Mesuré lors d’une visite précédente : {delay}. Il peut changer un peu à chaque ouverture du navigateur : pour un calage parfait, mesure-le à nouveau avant d’enregistrer.',
+  'You can record all the same: Melo then uses the delay the browser announces, which is less exact.':
+    'Tu peux enregistrer quand même : Melo utilise alors le retard annoncé par le navigateur, qui est moins précis.',
   'Not measured': 'Pas mesuré',
   'Largest error left': 'Plus grand écart restant',
-  'Not checked': 'Pas vérifié',
   'on target': 'objectif atteint',
   'target: under {n} ms': 'objectif : moins de {n} ms',
   'Measure delay': 'Mesurer le retard',
+  'Measure the recording delay': 'Mesurer le retard d’enregistrement',
+  'Choose another input or output': 'Choisir une autre entrée ou une autre sortie',
+  'Not now': 'Pas maintenant',
   'Measure again': 'Mesurer à nouveau',
   'Measuring…': 'Mesure en cours…',
   'Check': 'Vérifier',
   'Checking (15 s)…': 'Vérification (15 s)…',
-  'The delay moved. Click Measure again, then Check.': 'Le retard a bougé. Clique sur Mesurer à nouveau, puis sur Vérifier.',
+  'The delay moved. Measure it again, then check.': 'Le retard a bougé. Mesure-le à nouveau, puis vérifie.',
   'Download report': 'Télécharger le rapport',
 
   // Tempo

@@ -16,8 +16,12 @@ export default {
 
   // Timing
   'Calibrate first.': 'Mesure d’abord le retard.',
-  'Test signal not picked up clearly ({heard} of {sent}). Turn up the volume and move the headphones or speaker closer to the microphone.':
-    'Le micro entend mal le signal de test ({heard} sur {sent}). Monte le volume et rapproche le casque ou l’enceinte du micro.',
+  'The microphone sends no sound. Check that it is on, not muted, and chosen as the input.':
+    'Le micro n’envoie aucun son. Vérifie qu’il est allumé, pas en sourdine, et choisi comme entrée.',
+  'The delay keeps changing, as it does with Bluetooth. Use wired headphones or your speakers, then measure again.':
+    'Le retard change sans arrêt, comme avec du Bluetooth. Prends un casque filaire ou tes enceintes, puis mesure à nouveau.',
+  'The test sounds did not come back to the microphone. Turn up the volume, then hold one earcup against the microphone, or play through your speakers.':
+    'Le micro n’a pas entendu les sons de test. Monte le volume, puis colle une oreillette au micro ou passe par tes enceintes.',
   'No test signal detected. Check the volume and the microphone.': 'Signal de test introuvable. Vérifie le volume et le micro.',
 
   // Recording and editing

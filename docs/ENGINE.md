@@ -32,7 +32,7 @@ studio.endGesture()                                             // on release
 ```ts
 await studio.openMicrophone(deviceId)       // from a click
 await studio.detectInputChannel()           // while the singer sings, on an interface with several inputs
-await studio.calibrate()                    // headphones against the microphone
+await studio.calibrate()                    // headphones against the microphone; opens it if needed
 await studio.record(trackId, { countInBars: 1 })
 await studio.stop()
 studio.edit((p) => edit.useTake(p, trackId, takeId, from, to))

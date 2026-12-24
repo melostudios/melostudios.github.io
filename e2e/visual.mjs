@@ -5,6 +5,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
+import { withoutDelayWindow } from './music-folder.mjs'
 
 const PORT = 4191
 const server = await preview({ preview: { port: PORT, strictPort: true } })
@@ -106,6 +107,7 @@ async function inspectAccess() {
 
 const context = await browser.createBrowserContext()
 const page = await context.newPage()
+await withoutDelayWindow(page)
 await page.evaluateOnNewDocument(() => { delete window.showDirectoryPicker }) // The settings are then easy to change.
 page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
 page.on('console', (m) => m.type() === 'error' && check(false, `console error: ${m.text()}`))

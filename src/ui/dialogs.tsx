@@ -246,6 +246,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: t('Free music'), run: () => setDialog('library') },
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
       { name: t('Audio input and output'), run: () => setDialog('audio') },
+      { name: t('Measure the recording delay'), run: () => setDialog('latency') },
       { name: t('Tempo'), run: () => setDialog('tempo') },
       { name: t('What uses AI?'), run: () => setDialog('ai') },
       { name: t('Projects'), run: session.goHome },

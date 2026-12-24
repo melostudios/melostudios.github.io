@@ -237,6 +237,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .step:not(.on-beat) { background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
 .step.new-bar { background: color-mix(in srgb, var(--ink) 16%, var(--raised)); }
 .step:hover { box-shadow: inset 0 0 0 1px var(--quiet); }
+.harmonies .button[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 20%, var(--panel)); }
 .step[aria-pressed='true'] { background: var(--c); }
 .step.soft { background: color-mix(in srgb, var(--c) 45%, var(--raised)); }
 .step.playing { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 70%, #0000); }
