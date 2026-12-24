@@ -16,14 +16,17 @@ const check = (ok, message) => {
   if (!ok) failed = true
 }
 const TOUR = {
-  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Qu’est-ce qui utilise l’IA'] },
-  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add a track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'What uses AI?'] },
+  FRA: { create: 'Nouveau projet', beat: 'Créer un beat', track: 'Ajouter une piste voix', instrument: 'Ajouter un instrument', add: 'Ajouter une piste', tabs: ['Espace', 'Justesse', 'Timbre'], views: ['Mix', 'Scène', 'Arrangement'], lyrics: ['Paroles', 'Chanter', 'Texte', 'Sons', 'Calage'], dialogs: ['Exporter', 'Entrée et sortie audio', 'Tempo', 'Renommer la piste', 'Musique libre', 'Qu’est-ce qui utilise l’IA'], report: 'Signaler un problème' },
+  ENG: { create: 'New project', beat: 'Make a beat', track: 'Add a voice track', instrument: 'Add an instrument', add: 'Add track', tabs: ['Space', 'Tune', 'Tone'], views: ['Mix', 'Stage', 'Arrange'], lyrics: ['Lyrics', 'Sing', 'Words', 'Sounds', 'Timing'], dialogs: ['Export', 'Audio input and output', 'Tempo', 'Rename track', 'Free music', 'What uses AI?'], report: 'Report a problem' },
 }
 /** Words that are the same in French, and names that are not translated. */
 const SAME = [
   'Melo Studios', 'Easy', 'Head nod', 'Night drive', 'Floor', 'Island', 'Drive',
   'Punch', 'Deep', 'Dust', 'Kick', 'Snare', 'Clap', 'Hat', 'Tom', 'Rim', 'Shaker', 'Opus', 'Français', 'English', 'FR', 'EN',
   ...readdirSync('src/i18n/fr').flatMap((f) => [...readFileSync(`src/i18n/fr/${f}`, 'utf8').matchAll(/^ {2}'?([^':]+)'?: '\1',$/gm)].map((m) => m[1])),
+  // The free music: titles, authors and sites.
+  ...['music.ts', 'Library.tsx'].flatMap((f) => [...readFileSync(`src/ui/${f}`, 'utf8').matchAll(/\b(?:title|author|name): '([^']+)'|\bbeat\('[^']+', '([^']+)'/g)].map((m) => m[1] ?? m[2])),
+  'Modular Drums {n}',
 ].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
 SAME.push(/^LRCLIB$/, /\p{Script=Hangul}/u, /^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
 /** Runs in the page: everything that can be read, or heard with a screen reader, except the names of projects. */
@@ -74,6 +77,21 @@ function cutTexts() {
     if (menu.clientWidth && pen.measureText(text).width > room) cut.push(text)
   }
   return [...new Set(cut)]
+}
+/** Runs in the page: brings in ten seconds of a sound, as the artist would with a file. */
+function addSong() {
+  const rate = 8000
+  const samples = Int16Array.from({ length: 10 * rate }, (_, i) => 8000 * Math.sin((i * 2 * Math.PI * 220) / rate))
+  const header = new DataView(new ArrayBuffer(44))
+  const text = (at, letters) => [...letters].forEach((c, i) => header.setUint8(at + i, c.charCodeAt(0)))
+  text(0, 'RIFF'); header.setUint32(4, 36 + samples.byteLength, true); text(8, 'WAVEfmt ')
+  header.setUint32(16, 16, true); header.setUint16(20, 1, true); header.setUint16(22, 1, true); header.setUint32(24, rate, true)
+  header.setUint32(28, rate * 2, true); header.setUint16(32, 2, true); header.setUint16(34, 16, true); text(36, 'data'); header.setUint32(40, samples.byteLength, true)
+  const list = new DataTransfer()
+  list.items.add(new File([header.buffer, samples], '440.wav'))
+  const input = document.querySelector('input[type=file][multiple]')
+  input.files = list.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 let browser = await open('fr-CH,fr')
 try {
@@ -197,6 +215,18 @@ try {
     await command(words.instrument)
     await page.waitForSelector('.notes .sheet')
     await fits(`${code}, notes of an instrument`)
+    await page.evaluate(addSong)
+    await page.waitForFunction(() => document.querySelectorAll('.clip canvas').length === 3)
+    await page.$$eval('[data-track] .track-name', (all) => all[2].click())
+    for (const tab of words.tabs) {
+      await click(tab)
+      await fits(`${code}, imported song, ${tab}`)
+    }
+    await click(words.add)
+    await page.waitForSelector('dialog .choices')
+    await fits(`${code}, ${words.add}`)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog'))
     await command(words.track)
     for (const tab of words.tabs) {
       await click(tab)
@@ -217,6 +247,15 @@ try {
       await fits(`${code}, lyrics, ${name}`)
     }
     await page.click(`.actions [aria-label="${lyrics}"]`)
+    await page.setViewport({ width: 390, height: 800 })
+    await page.click('.menu .icon-button')
+    await fits(`${code}, menu of a phone`)
+    await page.setViewport({ width: 390, height: 800 })
+    await page.$$eval('.menu-panel .item', (all, label) => all.find((b) => b.textContent === label).click(), words.report)
+    await page.waitForSelector('dialog .feedback')
+    await fits(`${code}, ${words.report}`)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog'))
     for (const name of words.dialogs) {
       await command(name)
       await page.waitForSelector('dialog h2')
@@ -233,9 +272,7 @@ try {
   seen.FRA.forEach(([where, texts], i) => {
     const english = new Set(seen.ENG[i][1])
     const left = [...new Set(texts)].filter((text) => english.has(text) && !SAME.some((same) => same.test(text)))
-    // Only a warning while several screens are being written at the same time. It becomes a failure once they are in.
-    if (left.length) console.log(`WARN ${where}: still in English: ${left.join(' | ')}`)
-    else check(true, `${where}: nothing left in English`)
+    check(!left.length, `${where}: ${left.length ? `still in English: ${left.join(' | ')}` : 'nothing left in English'}`)
   })
   await browser.close()
 
