@@ -11,15 +11,14 @@ What comes next, the most important first. What is already online is in the [cha
 ## Next
 
 1. Automation: volume and effects that change during the song
-2. More voice characters
-3. A larger library of free music and loops
-4. Drums and bass separated too, not only the voice
+2. Drums and bass separated too, not only the voice
+3. More voice characters
+4. A larger library of free music and loops
 5. Guitar and bass amps
 6. Sampler
 
 ## Later
 
-- Desktop apps for macOS and Windows
 - iOS app, with online storage and work on the same song together
 
 Missing something? [Tell us](https://github.com/melostudios/melostudios.github.io/issues/new/choose) what you want to do, musically.
