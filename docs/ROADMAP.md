@@ -10,11 +10,12 @@ What comes next, the most important first. What is already online is in the [cha
 
 ## Next
 
-1. Drums and bass separated too, not only the voice
-2. More voice characters
-3. A larger library of free music and loops
-4. Guitar and bass amps
-5. Sampler
+1. Key and speed of a backing track changed without distorting it
+2. Drums and bass separated too, not only the voice
+3. More voice characters
+4. A larger library of free music and loops
+5. Guitar and bass amps
+6. Sampler
 
 ## Later
 
