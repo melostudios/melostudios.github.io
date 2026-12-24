@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 11
+export const FORMAT_VERSION = 12
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /** With EQ, compressor and reverb on, 32 tracks take about half of a 4-core machine (`npm run bench`). */
 export const MAX_TRACKS = 32
@@ -133,6 +133,8 @@ export interface Track {
   automation?: Partial<Record<Ride, Point[]>>
   /** Who made it, when several people work on the song. Declared by them, so it proves nothing. */
   author?: string
+  /** Lowered while somebody sings. */
+  duck?: boolean
 }
 
 /** Something somebody else brought to the song. */
@@ -210,11 +212,11 @@ export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOrigina
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10) or names of authors (11) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11) or lowering under the voice (12) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -396,6 +398,7 @@ export function parseProject(data: unknown): Project {
         effects: parseEffects(t.effects),
         tune: parseTune(t.tune),
         ...parseAutomation(t.automation),
+        ...(t.duck === true && { duck: true }),
         ...(typeof t.author === 'string' && t.author.trim() && { author: t.author.trim().slice(0, MAX_NAME) }),
         takes: list(t.takes).map((rawTake): Take => {
           const k = object(rawTake, 'take')

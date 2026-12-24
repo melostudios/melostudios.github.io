@@ -601,3 +601,4 @@ dialog details .credit-form { margin: 12px 0; }
 .review span { flex: 1; }
 .collab-narrow { display: none; }
 @media (max-width: 1000px) { .collab-wide { display: none; } .collab-narrow { display: inline-flex; } }
+.more-menu .button[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--panel)); }

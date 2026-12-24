@@ -407,6 +407,11 @@ export function signTracks(p: Project, name: string): Project {
 }
 
 /** Notes in the history of the song what somebody else brought, and was kept. */
+/** Lowers a track while somebody sings, or stops doing so. */
+export function setDuck(p: Project, trackId: string, on: boolean): Project {
+  return { ...p, tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, duck: on || undefined } : t)) }
+}
+
 export function addContribution(p: Project, name: string, trackIds: string[], at: number): Project {
   const tracks = p.tracks.filter((t) => trackIds.includes(t.id)).map((t) => t.name)
   if (!tracks.length) return p

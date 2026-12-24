@@ -97,6 +97,10 @@ studio.edit((p) => edit.setPoints(p, trackId, 'volume', [{ time: 0, value: 1 }, 
 - While stopped, the setting rests on the value at the playhead, so a monitored voice matches the song there.
 - They follow the music when the tempo or the grid is changed, and are stored as format 8.
 
+## Under the voice
+
+A track with `duck` set is lowered while a voice track sounds. `duck.ts` reads the loudness of the voices in blocks of 50 ms and gives a curve of points; the transport and the export schedule it on a gain of its own, before the automation. Voice tracks are what was recorded, their copies and the voice taken out of a song (`voiceTracks`). Format 12.
+
 ## A melody turned into notes
 
 ```ts

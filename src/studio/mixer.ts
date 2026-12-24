@@ -17,6 +17,7 @@ const CHORUS = [{ side: -1, late: 0.01, hz: 0.7, depth: 0.003 }, { side: 1, late
 
 interface Strip {
   rides: Record<Ride, AudioParam>
+  duck: AudioParam
   input: GainNode
   apply: (p: Project, t: Track, smooth: boolean) => void
   meter: AnalyserNode
@@ -77,6 +78,11 @@ export class Mixer {
     return this.strips.get(trackId)?.rides
   }
 
+  /** What lowers a track while somebody sings. */
+  ducking(trackId: string): AudioParam | undefined {
+    return this.strips.get(trackId)?.duck
+  }
+
   /** Brings the mixer in line with the project. Safe to call on every change, even while playing. */
   update(p: Project, smooth = true) {
     this.master(p, smooth)
@@ -129,12 +135,14 @@ export class Mixer {
     // Where the automation acts, after the fader: the reverb and the meter follow it.
     const ride = ctx.createGain()
     const wet = ctx.createGain()
+    // Before the automation: the reverb and the meter step back too.
+    const duck = ctx.createGain()
     wet.gain.value = 0
 
     input.connect(lowCut).connect(low).connect(mid).connect(high)
     split.connect(left, 0).connect(merge, 0, 0)
     split.connect(right, 1).connect(merge, 0, 1)
-    merge.connect(fader).connect(ride).connect(this.bus)
+    merge.connect(fader).connect(duck).connect(ride).connect(this.bus)
     ride.connect(send).connect(this.reverb)
     ride.connect(wet).connect(this.reverb)
     ride.connect(meter)
@@ -143,7 +151,7 @@ export class Mixer {
     const double = this.copies(merge, fader, DOUBLE)
     const chorus = this.copies(merge, fader, CHORUS)
     const echo = this.echo(merge, fader)
-    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, ride, wet, send]
+    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, duck, ride, wet, send]
 
     const apply = (p: Project, t: Track, smooth: boolean) => {
       const { eq, compressor: c, reverb, gate, deEsser, delay, saturation } = t.effects
@@ -175,6 +183,7 @@ export class Mixer {
     }
     return {
       input, apply, meter,
+      duck: duck.gain,
       rides: { volume: ride.gain, reverb: wet.gain },
       dispose: () => {
         nodes.forEach((n) => n.disconnect())

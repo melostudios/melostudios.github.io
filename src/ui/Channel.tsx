@@ -3,7 +3,7 @@ import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { hasRecording, isPattern, patternOf, type Effects, type Track, type Tune } from '../studio/model'
+import { hasRecording, isPattern, patternOf, voiceTracks, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
@@ -144,6 +144,14 @@ export function Channel() {
           >
             {t('Automation')}
           </button>
+          {!adjusting && (track.duck || (track.clips.length > 0 && voiceTracks(state.project).some((v) => v.id !== track.id) && !voiceTracks(state.project).some((v) => v.id === track.id))) && (
+            <button
+              className="button small" aria-pressed={!!track.duck} title={t('Lower this track while somebody sings')}
+              onClick={() => studio.edit((p) => edit.setDuck(p, track.id, !track.duck))}
+            >
+              {t('Under the voice')}
+            </button>
+          )}
           {!adjusting && songAssets(state.project).some((a) => track.clips.some((k) => k.assetId === a.id)) && (
             <button className="button small" onClick={() => setDialog('keyspeed')}>{t('Key and speed')}</button>
           )}
