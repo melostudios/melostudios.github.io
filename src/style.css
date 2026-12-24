@@ -292,8 +292,8 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .effect select { margin-top: -4px; }
 .tune { flex: none; }
 .tune h3 { justify-content: flex-start; }
+.tune-dial { flex: none; align-items: center; }
 .tune-row { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-.tune-row > span { width: 68px; flex: none; font-size: 13px; color: var(--quiet); }
 .tune-row button { min-width: 30px; height: 30px; padding: 0 10px; border-radius: 15px; background: var(--soft); font-size: 13px; font-weight: 500; }
 .tune-row.keys button { padding: 0 6px; }
 .tune-row button:hover { background: var(--soft-hover); }
@@ -323,6 +323,9 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .knob-cap { fill: var(--card); filter: drop-shadow(0 2px 5px #0000002e); }
 .knob-hand { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
 .knob output { font-weight: 500; font-variant-numeric: tabular-nums; }
+.knob.big { padding: 0; }
+.knob.big svg { width: 160px; height: 160px; }
+.knob.big output { font-size: 16px; font-weight: 600; margin-top: -8px; }
 
 /* Mix */
 #mix { display: flex; overflow: auto; padding: 6px 10px 90px; }
@@ -395,6 +398,7 @@ dialog h3 { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .option { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .option b { font-weight: 500; }
 .option b + .quiet { display: block; }
+.option .button { flex: none; }
 dialog .switch { --c: var(--ink); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .level { height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }

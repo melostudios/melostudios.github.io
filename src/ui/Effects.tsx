@@ -1,17 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { mark, t } from '../i18n'
+import { t } from '../i18n'
 import type { Track } from '../studio/model'
 import { Segments } from './controls'
 import { Icon } from './icons'
 import { isMyStyle, MY_STYLES, myStyleOf, readMyStyles, withMyStyle, writeMyStyles, type MyStyle } from './myStyles'
-import { matchStyle, STYLES, type Style } from './presets'
+import { matchStyle, STYLE_GROUPS, STYLES, type Style } from './presets'
 import { useSession } from './session'
 import * as edit from '../studio/edit'
 
-const FAMILIES: Record<string, string> = { Voice: mark('Voice'), Tune: mark('Tune'), Space: mark('Space'), Character: mark('Character') }
 const MINE = 'Mine'
-
-const familyOf = (style: Style) => (style as Style & { group?: string }).group ?? (style.tuned ? 'Tune' : 'Voice')
 
 /** The style of a track, and its name: one of the studio, or one of the artist. */
 export function useStyleName(track: Track): { studio?: Style; mine?: MyStyle } {
@@ -27,8 +24,7 @@ export function EffectsPanel({ track }: { track: Track }) {
   const { studio, state, setStyle, findKey, attempt } = useSession()
   const current = useStyleName(track)
   const list = readMyStyles(state.settings)
-  const families = [...new Set(STYLES.map(familyOf))]
-  const [family, setFamily] = useState(() => (current.mine ? MINE : current.studio ? familyOf(current.studio) : families[0]))
+  const [family, setFamily] = useState<string>(() => (current.mine ? MINE : (current.studio?.group ?? STYLE_GROUPS[0])))
   const save = (next: MyStyle[]) => {
     const line = writeMyStyles(next)
     if (line !== null) studio.saveSettings({ [MY_STYLES]: line })
@@ -47,10 +43,10 @@ export function EffectsPanel({ track }: { track: Track }) {
     <div className="panel effects">
       <Segments<string>
         label={t('Families')} value={family} onChange={setFamily}
-        options={[...families.map((f): [string, string] => [f, t(FAMILIES[f] ?? f)]), [MINE, t('My styles')]]}
+        options={[...STYLE_GROUPS.map((f): [string, string] => [f, t(f)]), [MINE, t('My styles')]]}
       />
       <div className="fx-grid" role="group" aria-label={t('Voice style')}>
-        {family !== MINE && STYLES.filter((s) => familyOf(s) === family).map((s) => (
+        {family !== MINE && STYLES.filter((s) => s.group === family).map((s) => (
           <button key={s.name} className="fx" aria-pressed={current.studio?.name === s.name} onClick={() => setStyle(track.id, s)}>
             <Art seed={s.name} family={family} />
             <b>{t(s.name)}</b>
