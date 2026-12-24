@@ -253,7 +253,7 @@ function Tour({ theme, onAi }: { theme: Theme; onAi: () => void }) {
         <h2>{t('Sing it rough. Make it shine.')}</h2>
         <p className="lead">{t('Pick a voice style in one click, then shape it: clean-up, EQ, tuning, reverb, and backing voices that follow the key of your song.')}</p>
         <div className="shot wide">
-          <img src={`./home/voice-${theme}.webp`} width="1440" height="235" loading="lazy" alt={t('The voice panel: six styles, an equalizer, and knobs to clean up, soften and compress the voice.')} />
+          <img src={`./home/voice-${theme}.webp`} width="1440" height="235" loading="lazy" alt={t('The voice panel: voice styles, an equalizer, and knobs to clean up, soften and compress the voice.')} />
         </div>
       </section>
       <section>
@@ -267,7 +267,7 @@ function Tour({ theme, onAi }: { theme: Theme; onAi: () => void }) {
       </section>
       <section className="promise">
         <h2>{t('No account. No ads. No upload.')}</h2>
-        <p className="lead">{t('Your music stays on your device. The code is open to everyone, so the studio belongs to the people who use it.')}</p>
+        <p className="lead">{t('Your music stays on your device, and you make a song with others by sending them the file. The code is open to everyone, so the studio belongs to the people who use it.')}</p>
         <p className="quiet ai-note">
           {t('Melo Studios generates no music, no voice and no lyrics. One optional tool uses AI, on your device.')}{' '}
           <button className="link" onClick={onAi}>{t('What uses AI?')}</button>
