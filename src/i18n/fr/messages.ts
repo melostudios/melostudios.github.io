@@ -61,6 +61,7 @@ export default {
   // Saving
   'There is no space left on this device to save the project.': 'Il n’y a plus de place sur cet appareil pour sauvegarder le projet.',
   'There is no space left on this disk to save the project.': 'Il n’y a plus de place sur ce disque pour sauvegarder le projet.',
+  'This take is very quiet. Raise the input level of your microphone in the sound settings of your computer, or sing closer to it.': 'Cette prise est très faible. Monte le niveau d’entrée de ton micro dans les réglages son de l’ordinateur, ou chante plus près.',
   'There is little space left on this device: a long take may not be saved.': 'Il reste peu de place sur cet appareil : une longue prise risque de ne pas être sauvegardée.',
   'This take cannot be saved as you go. Keep this page open: it is still in memory.': 'Cette prise ne peut pas être sauvegardée au fur et à mesure. Garde cette page ouverte : elle est encore en mémoire.',
   'This take is already saved.': 'Cette prise est déjà sauvegardée.',

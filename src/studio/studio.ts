@@ -45,6 +45,10 @@ const HEAVY = 'This project takes a lot of memory, and this page could close by 
 const RENAME_DELAY_MS = 1500
 /** Below this, warn before recording: about ten minutes of voice. */
 const LOW_SPACE = 120e6
+/** A take below this loudness, in LUFS, was recorded with the microphone set too low. */
+const QUIET_TAKE = -32
+const QUIET = 'This take is very quiet. Raise the input level of your microphone in the sound settings of your computer, or sing closer to it.'
+type Finish = (p: Project, trackId: string, loudness?: number) => Project
 
 export interface StudioState {
   project: Project
@@ -797,7 +801,7 @@ export class Studio {
    * With the loop on, each pass becomes a separate take. Resolves once the recording has started;
    * `stop()` ends it, keeps every take and plays the last complete one.
    */
-  async record(trackId: string, options: { countInBars?: number; finish?: (p: Project, trackId: string) => Project } = {}) {
+  async record(trackId: string, options: { countInBars?: number; finish?: Finish } = {}) {
     this.refuseWhileRecording()
     this.refuseWhileMeasuring()
     if (this.changing) throw new Error('Wait until the project is open.')
@@ -902,7 +906,7 @@ export class Studio {
    * Places a take on its track. The start of the recording, before the music came back through
    * the microphone, is hidden by the clip offset rather than deleted: timing stays adjustable.
    */
-  private async keepTake(session: RecordingSession, samples: Float32Array, finish: (p: Project, trackId: string) => Project = (p) => p) {
+  private async keepTake(session: RecordingSession, samples: Float32Array, finish: Finish = (p) => p) {
     const duration = samples.length / session.sampleRate
     const passes = splitPasses(session, duration)
     if (passes.length) {
@@ -915,11 +919,12 @@ export class Studio {
       // On the track first, on the disk next: whatever fails, the take can be heard and exported.
       const name = this.project.tracks.find((t) => t.id === session.trackId)?.name ?? 'Recovered take'
       this.unsaved.set(asset.id, { asset, name, file, sessionId: session.id })
+      const level = loudnessOf([samples], session.sampleRate)
       this.edit((p) => {
         const exists = p.tracks.some((t) => t.id === session.trackId)
         const track = exists ? null : newTrack('Recovered take', p.tracks.length)
         // Before the take is added: what the caller decides can depend on the track still being empty.
-        const next = edits.addAsset(track ? edits.addTrack(p, track) : finish(p, session.trackId), asset)
+        const next = edits.addAsset(track ? edits.addTrack(p, track) : finish(p, session.trackId, level), asset)
         const takes = passes.map((pass) => ({ ...pass, assetId: asset.id }))
         // An unfinished last pass is kept as a take, but it should not replace a complete one.
         const last = passes[passes.length - 1]
@@ -927,6 +932,7 @@ export class Studio {
         return edits.addTakes(next, track?.id ?? session.trackId, takes, passes.length - (cutShort ? 2 : 1))
       })
       await this.flush() // Ends the session once everything is written.
+      if (Number.isFinite(level) && level < QUIET_TAKE) this.set({ problem: QUIET })
     } else await this.storage.endSession(session.id)
   }
 

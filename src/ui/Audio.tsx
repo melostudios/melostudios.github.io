@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import type { AudioDevice } from '../studio/studio'
-import { Segments, Switch } from './controls'
-import { dbToTravel, gainToDb } from './format'
+import { Fader, Segments, Switch } from './controls'
+import { dbToTravel, gainToDb, inputAdvice } from './format'
 import { Icon } from './icons'
 import { explain, useFrame, useSession } from './session'
 
@@ -55,6 +55,7 @@ export function AudioMenu({ onClose }: { onClose: () => void }) {
   const systemOutput = outputs.find((d) => d.id === 'default')
   const delay = studio.monitoringDelayMs
   const facts = studio.microphoneFacts
+  const voice = state.project.tracks.find((t) => t.id === target)
   const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
   return (
     <dialog
@@ -67,6 +68,13 @@ export function AudioMenu({ onClose }: { onClose: () => void }) {
           <>
             {devices(t('Input'), inputs, inputs.find((d) => d.name === microphone)?.id, open)}
             <Level />
+            <Advice />
+            {voice && (
+              <div className="audio-line">
+                <b>{t('Voice level')}</b>
+                <Fader track={voice} />
+              </div>
+            )}
             {facts && (
               <p className="quiet">
                 {t('Received: {mic} kHz, {channels} channel(s). Studio: {app} kHz.', { mic: facts.sampleRate ? facts.sampleRate / 1000 : '?', channels: facts.channels, app: facts.appRate / 1000 })}{' '}
@@ -128,6 +136,25 @@ export function AudioMenu({ onClose }: { onClose: () => void }) {
       {message && <p className="error" role="alert">{message}</p>}
     </dialog>
   )
+}
+
+/** Says in words what the meter shows, over the last three seconds. */
+function Advice() {
+  const { studio } = useSession()
+  const [advice, setAdvice] = useState<ReturnType<typeof inputAdvice>>('silent')
+  const recent = useRef<[number, number][]>([])
+  useFrame(() => {
+    const now = performance.now()
+    recent.current = [...recent.current.filter(([at]) => now - at < 3000), [now, studio.inputLevel()]]
+    setAdvice(inputAdvice(gainToDb(Math.max(...recent.current.map(([, level]) => level)))))
+  })
+  const words = {
+    silent: t('Sing or speak to check the level.'),
+    quiet: t('Too quiet: raise the input level of your microphone in your computer’s sound settings, or move closer.'),
+    good: t('Good level.'),
+    loud: t('Too loud: lower the input level of your microphone, or move back.'),
+  }
+  return <p className="quiet" aria-live="polite">{words[advice]}</p>
 }
 
 export function Level() {

@@ -1,6 +1,6 @@
 import { mark, t } from '../i18n'
 import { DRUMS, MAX_STEPS, newBeat, STEPS_PER_BEAT, type Beat, type Drum, type Kit } from '../studio/beat'
-import { setTempo } from '../studio/edit'
+import { setTempo, updateTrack } from '../studio/edit'
 import type { Instrument, Note } from '../studio/notes'
 import { defaultEffects, type Effects, type Project } from '../studio/model'
 
@@ -168,13 +168,21 @@ export const TUNE_MODES: TuneMode[] = [
 
 /** What a voice gets for its first take, so that it sounds good with nothing to set. "Natural" takes it off. */
 export const DEFAULT_VOICE = STYLES.find((s) => s.name === 'Studio')!
+/** Where a first voice take is brought to, in LUFS, so that it is heard over the backing. */
+const VOICE_LOUDNESS = -20
+
 /**
  * Gives that sound to a track nobody has recorded on or set yet. One with an amp, an instrument's,
  * is left alone. The recording itself is never altered.
  */
-export function withDefaultVoice(p: Project, trackId: string): Project {
+export function withDefaultVoice(p: Project, trackId: string, loudness = -Infinity): Project {
   const t = p.tracks.find((t) => t.id === trackId)
-  return t && !t.clips.length && !t.takes.length && same(t.effects, defaultEffects()) ? withStyle(p, trackId, DEFAULT_VOICE) : p
+  if (!t || t.clips.length || t.takes.length || !same(t.effects, defaultEffects())) return p
+  const styled = withStyle(p, trackId, DEFAULT_VOICE)
+  // A quiet take is turned up with the fader, as far as it goes. A fader already moved stays.
+  if (t.gain !== 1 || !Number.isFinite(loudness)) return styled
+  const gain = Math.min(4, Math.max(1, 10 ** ((VOICE_LOUDNESS - loudness) / 20)))
+  return updateTrack(styled, trackId, { gain })
 }
 
 /** The effects of a style, with its echo on the beat of the song. */
