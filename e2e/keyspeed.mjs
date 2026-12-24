@@ -92,6 +92,7 @@ try {
   await page.click('::-p-xpath(//button[contains(@class,"track-name")][normalize-space()="Tone"])')
   const first = await tempo()
 
+  await page.click('#channel .more')
   await click('Key and speed')
   await page.waitForSelector('dialog input[type=range]')
   await slide(0, 3)
@@ -114,6 +115,7 @@ try {
   await page.click('::-p-xpath(//button[contains(@class,"track-name")][normalize-space()="Tone"])')
 
   // Changing again starts from the song as imported.
+  await page.click('#channel .more')
   await click('Key and speed')
   await click('As imported')
   await click('Apply')

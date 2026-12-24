@@ -23,7 +23,7 @@ jobs:
       matrix:
         tests:
           - visual
-          - interface home home-layout stage beat clipboard keyspeed merge
+          - interface home home-layout stage beat clipboard keyspeed merge bar
           - separation journey melody lyrics library notes
           - studio safety folder
           - sound voice language feedback offline update

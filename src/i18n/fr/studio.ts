@@ -23,6 +23,7 @@ export default {
   'Audio input and output': 'Entrée et sortie audio',
   'Menu': 'Menu',
   'Export': 'Exporter',
+  'More': 'Plus',
   'Your file is ready': 'Ton fichier est prêt',
   'Save or share': 'Enregistrer ou partager',
   'Import audio': 'Importer de l’audio',

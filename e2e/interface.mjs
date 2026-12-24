@@ -314,6 +314,7 @@ try {
   await shot('takes')
   const lit = await page.$$eval('.row.take', (rows) => rows.filter((r) => r.querySelector('i')).length)
   check(lit >= 2, 'a part of another take can be dropped into the voice')
+  await click('More')
   await click('Hide takes')
   check((await count('.row.take')) === 0, 'takes fold away')
 

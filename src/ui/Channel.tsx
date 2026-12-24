@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
@@ -17,7 +17,7 @@ import {
   keyName, TUNE_STYLES, unit, unitAmount, withGroove,
 } from './presets'
 import { NotesPanel } from './Notes'
-import { SeparateButton } from './Separate'
+import { SeparatedBadge, SeparateButton } from './Separate'
 import { useSession } from './session'
 import { prepare } from './waveform'
 
@@ -27,6 +27,28 @@ const SURE = 0.5
 type Page = 'tone' | 'space' | 'tune'
 type PatternPage = 'pattern' | 'tone' | 'space'
 type KnobSpec = [label: string, value: number, change: (v: number) => Partial<Effects>]
+
+/** What is used less often, in a small menu above the bar. */
+function MoreMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDivElement>(null)
+  return (
+    <>
+      <button
+        className="icon-button more" popoverTarget="clip-more" aria-label={t('More')} title={t('More')}
+        onClick={(e) => { menu.current!.style.bottom = `${innerHeight - e.currentTarget.getBoundingClientRect().top + 8}px` }}
+      >
+        <Icon name="more" />
+      </button>
+      <div
+        ref={menu} id="clip-more" popover="auto" role="group" aria-label={t('More')} className="more-menu"
+        // A choice closes the menu.
+        onClick={(e) => { if ((e.target as Element).closest('button')) menu.current!.hidePopover() }}
+      >
+        {children}
+      </div>
+    </>
+  )
+}
 
 /** The bottom panel: everything about the selected track. */
 export function Channel() {
@@ -75,52 +97,58 @@ export function Channel() {
             <TrackIcon name={trackIcon(track)} /><span className="track-name">{track.name}</span>
           </button>
         </h2>
-        {clipIds.length ? (
-          <div className="buttons">
-            <button className="button small" onClick={copyClips} title={`${t('Copy')} (${shortcut('⌘C')})`}>{t('Copy')}</button>
-            <button className="button small" onClick={cutClips} title={`${t('Cut')} (${shortcut('⌘X')})`}>{t('Cut')}</button>
-            {canPaste && <button className="button small" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>}
-            <button className="button small" aria-pressed={selectingMore} onClick={() => setSelectingMore(!selectingMore)} title={t('Then tap other clips to add them')}>{t('Select more')}</button>
-            <button className="button small" onClick={splitClips} title={t('Split at the playhead (T)')}>{t('Split')}</button>
-            <button className="button small" onClick={duplicateClips} title={`${t('Duplicate')} (${shortcut('⌘D')})`}>{t('Duplicate')}</button>
-            <button className="button small" onClick={removeClips} title={`${t('Delete')} (${shortcut('⌫')})`}>{t('Delete')}</button>
-          </div>
-        ) : asset?.beat ? (
-          <Grooves assetId={asset.id} beat={asset.beat} />
-        ) : asset?.part ? (
-          <Instruments assetId={asset.id} part={asset.part} />
-        ) : (
-          <div className="styles" role="group" aria-label={t('Voice style')}>
-            {STYLES.map((s) => (
-              <button key={s.name} title={t(s.hint)} aria-pressed={style === s.name} onClick={() => setStyle(track.id, s)}>{t(s.name)}</button>
-            ))}
-          </div>
-        )}
+        {/* One line that never wraps: what does not fit scrolls, what is used less waits under "More". */}
+        <div className="scroller">
+          {clipIds.length ? (
+            <div className="buttons">
+              <button className="button small" onClick={copyClips} title={`${t('Copy')} (${shortcut('⌘C')})`}>{t('Copy')}</button>
+              <button className="button small" onClick={cutClips} title={`${t('Cut')} (${shortcut('⌘X')})`}>{t('Cut')}</button>
+              {canPaste && <button className="button small" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>}
+              <button className="button small" aria-pressed={selectingMore} onClick={() => setSelectingMore(!selectingMore)} title={t('Then tap other clips to add them')}>{t('Select more')}</button>
+              <button className="button small" onClick={splitClips} title={t('Split at the playhead (T)')}>{t('Split')}</button>
+              <button className="button small" onClick={duplicateClips} title={`${t('Duplicate')} (${shortcut('⌘D')})`}>{t('Duplicate')}</button>
+              <button className="button small" onClick={removeClips} title={`${t('Delete')} (${shortcut('⌫')})`}>{t('Delete')}</button>
+            </div>
+          ) : asset?.beat ? (
+            <Grooves assetId={asset.id} beat={asset.beat} />
+          ) : asset?.part ? (
+            <Instruments assetId={asset.id} part={asset.part} />
+          ) : (
+            <div className="styles" role="group" aria-label={t('Voice style')}>
+              {STYLES.map((s) => (
+                <button key={s.name} title={t(s.hint)} aria-pressed={style === s.name} onClick={() => setStyle(track.id, s)}>{t(s.name)}</button>
+              ))}
+            </div>
+          )}
+          {adjusting && (asset
+            ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
+            : <Segments<Page> label={t('Settings')} value={page} onChange={setPage} options={[['tone', t('Tone')], ['space', t('Space')], ['tune', t('Tune')]]} />)}
+        </div>
         {!clipIds.length && canPaste && (
           <button className="button small takes-button" onClick={pasteClips} title={`${t('Paste at the playhead')} (${shortcut('⌘V')})`}>{t('Paste')}</button>
         )}
-        {track.takes.length > 1 && (
-          <button className="button small takes-button" aria-expanded={takesId === track.id} onClick={() => showTakes(takesId === track.id ? null : track.id)}>
-            {takesId === track.id ? t('Hide takes') : t('{n} takes', { n: track.takes.length })}
+        {!adjusting && <SeparatedBadge track={track} />}
+        <MoreMenu>
+          {track.takes.length > 1 && (
+            <button className="button small" aria-expanded={takesId === track.id} onClick={() => showTakes(takesId === track.id ? null : track.id)}>
+              {takesId === track.id ? t('Hide takes') : t('{n} takes', { n: track.takes.length })}
+            </button>
+          )}
+          <button
+            className="button small" aria-expanded={view === 'arrange' && automationId === track.id}
+            title={t('Change the volume and the reverb along the song')}
+            onClick={() => {
+              showAutomation(view === 'arrange' && automationId === track.id ? null : track.id)
+              setView('arrange')
+            }}
+          >
+            {t('Automation')}
           </button>
-        )}
-        <button
-          className="button small takes-button" aria-expanded={view === 'arrange' && automationId === track.id}
-          title={t('Change the volume and the reverb along the song')}
-          onClick={() => {
-            showAutomation(view === 'arrange' && automationId === track.id ? null : track.id)
-            setView('arrange')
-          }}
-        >
-          {t('Automation')}
-        </button>
-        {!adjusting && songAssets(state.project).some((a) => track.clips.some((k) => k.assetId === a.id)) && (
-          <button className="button small takes-button" onClick={() => setDialog('keyspeed')}>{t('Key and speed')}</button>
-        )}
-        {!adjusting && <SeparateButton track={track} />}
-        {adjusting && (asset
-          ? <Segments<PatternPage> label={t('Settings')} value={patternPage} onChange={setPatternPage} options={[['pattern', asset.beat ? t('Beat') : t('Notes')], ['tone', t('Tone')], ['space', t('Space')]]} />
-          : <Segments<Page> label={t('Settings')} value={page} onChange={setPage} options={[['tone', t('Tone')], ['space', t('Space')], ['tune', t('Tune')]]} />)}
+          {!adjusting && songAssets(state.project).some((a) => track.clips.some((k) => k.assetId === a.id)) && (
+            <button className="button small" onClick={() => setDialog('keyspeed')}>{t('Key and speed')}</button>
+          )}
+          {!adjusting && <SeparateButton track={track} />}
+        </MoreMenu>
         <button className="button small adjust" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
           {adjusting ? t('Close') : t('Adjust')}
         </button>
