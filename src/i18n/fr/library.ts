@@ -8,7 +8,6 @@ export default {
   'Stop {title}': 'Arrêter {title}',
   'Add {title}': 'Ajouter {title}',
   'Add': 'Ajouter',
-  'Loop, 8 bars at 127 BPM': 'Boucle, 8 mesures à 127 BPM',
   'This music could not be loaded. Check your connection, then try again.': 'Impossible de charger ce morceau. Vérifie ta connexion, puis réessaie.',
   'On other sites': 'Sur d’autres sites',
   'Find music that its author lets you use, download it, then add it here. Each site opens in a new tab.':
