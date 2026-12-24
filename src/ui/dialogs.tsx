@@ -5,7 +5,7 @@ import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
 import { hasRecording, isAudible, projectDuration } from '../studio/model'
 import { AiInExport } from './Ai'
-import { Field, Segments } from './controls'
+import { Field, MasteringSwitch, Segments } from './controls'
 import { clamp, formatTime, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { PublishingConditions, TrackCredits } from './Library'
@@ -38,7 +38,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { loop } = state.project
   // An excerpt starts where the loop does or, without a loop, where the song is stopped.
   const [playhead] = useState(() => (studio.position < projectDuration(state.project) ? studio.position : 0))
-  const [seconds, setSeconds] = useState(loop.on ? 'loop' : '15')
+  const [seconds, setSeconds] = useState('15')
   const from = loop.on ? loop.start : playhead
   const to = seconds === 'loop' ? loop.end : Math.min(from + Number(seconds), projectDuration(state.project))
 
@@ -90,6 +90,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </p>
         </>
       )}
+      {(content === 'mix' || content === 'excerpt') && (
+        <div className="option">
+          <span><b>{t('Mastering')}</b><span className="quiet">{state.mastering ? t('Measuring…') : t('Ready to publish: even, full, and as loud as on music sites')}</span></span>
+          <MasteringSwitch />
+        </div>
+      )}
       {content !== 'project' && (
         <Field label={t('Format')}>
           <select value={format} disabled={working} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
@@ -107,7 +113,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button className="button" onClick={onClose}>{t('Cancel')}</button>
-        <button className="button main" disabled={working} onClick={run}>{working ? t('Exporting…') : t('Export')}</button>
+        <button className="button main" disabled={working || state.mastering} onClick={run}>{working ? t('Exporting…') : t('Export')}</button>
       </div>
     </Dialog>
   )

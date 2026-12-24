@@ -4,6 +4,8 @@ What musicians will notice, the newest first. The studio online is always the la
 
 ## December 24, 2026
 
+- **Mastering:** one click makes a song even, full, and as loud as on music sites.
+- **Excerpt:** 15 seconds unless you choose otherwise.
 - **Colors:** twelve for the tracks instead of six, and a quiet interface around them.
 - **Audio menu:** microphone, headphones and delay in one place, next to the record button.
 - **Recording delay:** measured at your first visit, then remembered in your music folder.

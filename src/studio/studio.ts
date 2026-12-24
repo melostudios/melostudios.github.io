@@ -1,5 +1,6 @@
 import { calibrate, verify, type Measurement, type Verification } from '../audio/calibration'
 import { concat, cutSlips, Microphone, type InputChannel } from '../audio/microphone'
+import { loudness as loudnessOf, truePeak } from '../audio/loudness'
 import { encodeWav } from '../audio/wav'
 import { packProject, PROJECT_EXTENSION, recordedAssets, unpackProject } from './archive'
 import { drumSound, renderBeat, repeat, type Beat, type Drum, type Kit } from './beat'
@@ -10,6 +11,7 @@ import { creditsFile, creditsOf, type Credit } from './credit'
 import * as edits from './edit'
 import { folderSupported, FolderStore, pickFolder, type FolderHandle } from './folder'
 import { History } from './history'
+import { findMastering, PEAK_DB, type Mastering } from './mastering'
 import { Mixer, effectsTail, mixDelay } from './mixer'
 import { clipEnd, isIdentifier, isPattern, MAX_DURATION, MAX_PATTERN_DURATION, MAX_TRACKS, mentionedAudio, MIN_CLIP, newId, newProject, newTrack, parseProject, isAudible, projectDuration, usedAssets, type Asset, type Project, type SongPart, type Track } from './model'
 import { heldKey, loudness, partSeconds, releaseOf, renderPart, updatePart, type Instrument, type Part } from './notes'
@@ -82,6 +84,8 @@ export interface StudioState {
   tuning: boolean
   /** The voice of a track is being separated from its instruments. */
   separation: SeparationState | null
+  /** The song is being measured, to be mastered. */
+  mastering: boolean
   /** Track through which the singer hears the microphone, or null. */
   monitoringTrackId: string | null
   /** Takes rescued from an interrupted session when the project was opened. */
@@ -212,6 +216,9 @@ export class Studio {
   private readonly patterns = new Map<string, { pattern: Beat | Part; duration: number; tempo: number; once?: Float32Array; limit: number }>()
   private current: StudioState
 
+  /** The last mastering found, and what it was measured on. */
+  private measured: (Pick<Project, 'id' | 'tracks' | 'assets' | 'tempo'> & { mastering: Mastering }) | null = null
+
   private constructor(
     private readonly ctx: AudioContext,
     private readonly mixer: Mixer,
@@ -254,6 +261,7 @@ export class Studio {
       monitoringTrackId: null,
       tuning: false,
       separation: null,
+      mastering: false,
       recovered: 0,
     }
     document.addEventListener('visibilitychange', this.onHide)
@@ -917,7 +925,7 @@ export class Studio {
     const sr = this.ctx.sampleRate
     if (trackId === undefined) {
       const plain = project.tracks.map((t) => ({ ...t, tune: { ...t.tune, on: false } }))
-      return listenForKey(toMono(await this.render({ ...project, tracks: plain })), sr)
+      return listenForKey(toMono(await this.render({ ...project, tracks: plain, mastering: undefined })), sr)
     }
     const track = project.tracks.find((t) => t.id === trackId)
     if (!track) throw new Error('Unknown track.')
@@ -1141,29 +1149,87 @@ export class Studio {
     })
   }
 
+  // --- Mastering -------------------------------------------------------------------------------
+
+  /**
+   * Makes the song ready to publish: held together, as loud as others on music sites, without peaks
+   * that would be cut off there. The whole song is measured first, which takes a few seconds.
+   */
+  async setMastering(on: boolean): Promise<void> {
+    const { project } = this
+    if (on === (project.mastering !== undefined) || this.current.mastering) return
+    if (!on) return this.edit(({ mastering: _, ...p }) => p)
+    this.refuseWhileRecording()
+    this.set({ mastering: true })
+    try {
+      const mastering = this.masteringOf(project) ?? (await this.measureMastering(project, await this.mixDown(project, Infinity, true)))
+      if (!mastering) throw new Error('There is not enough sound to master yet.')
+      if (this.project.id === project.id) this.edit((p) => ({ ...p, mastering }))
+    } finally {
+      this.set({ mastering: false })
+    }
+  }
+
+  /** The last measure, as long as nothing that is heard has changed. */
+  private masteringOf({ id, tracks, assets, tempo }: Project): Mastering | undefined {
+    const m = this.measured
+    return m && m.id === id && m.tracks === tracks && m.assets === assets && m.tempo === tempo ? m.mastering : undefined
+  }
+
+  private async measureMastering(project: Project, bare: AudioBuffer): Promise<Mastering | null> {
+    const sr = bare.sampleRate
+    const mastering = await findMastering(channelsOf(bare), sr, async (gain) => loudnessOf(channelsOf(await this.master(bare, gain)), sr))
+    const { id, tracks, assets, tempo } = project
+    if (mastering) this.measured = { id, tracks, assets, tempo, mastering }
+    return mastering
+  }
+
+  /** Passes a bare mix through the end of the mixer. */
+  private async master(bare: AudioBuffer, gain: number): Promise<AudioBuffer> {
+    const offline = new OfflineAudioContext(2, bare.length + mixDelay(bare.sampleRate), bare.sampleRate)
+    const mixer = await Mixer.create(offline)
+    mixer.update({ ...newProject(), mastering: { gain, loudness: 0 } }, false)
+    const source = new AudioBufferSourceNode(offline, { buffer: bare })
+    source.connect(mixer.bus)
+    source.start()
+    return onTime(await offline.startRendering())
+  }
+
   // --- Export ----------------------------------------------------------------------------------
 
-  /** Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds, when it is given. */
+  /**
+   * Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds,
+   * when it is given, unless the song is mastered: it is then measured as a whole, as it is now.
+   */
   async render(project = this.project, until = Infinity): Promise<AudioBuffer> {
+    if (!project.mastering) return this.mixDown(project, until)
+    const bare = await this.mixDown(project, Infinity, true)
+    const { gain } = this.masteringOf(project) ?? (await this.measureMastering(project, bare)) ?? project.mastering
+    const mastered = await this.master(bare, gain)
+    // The limiter foresees peaks between samples, but not perfectly.
+    const over = truePeak(channelsOf(mastered)) / 10 ** (PEAK_DB / 20)
+    if (over > 1) for (const samples of channelsOf(mastered)) samples.forEach((v, i) => (samples[i] = v / over))
+    return mastered
+  }
+
+  /** `bare` gives the mix before the master volume, the mastering and the limiter: it can go over full scale. */
+  private async mixDown(project: Project, until: number, bare = false): Promise<AudioBuffer> {
     const duration = projectDuration(project)
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
     const buffers = await this.tuner.complete(project)
-    const delay = mixDelay(sr)
     const length = Math.ceil(Math.min(until, duration + effectsTail(project)) * sr)
-    const offline = new OfflineAudioContext(2, length + delay, sr)
-    const mixer = await Mixer.create(offline)
-    mixer.update(project, false)
+    const offline = new OfflineAudioContext(2, length + (bare ? 0 : mixDelay(sr)), sr)
+    const mixer = await Mixer.create(offline, bare)
+    mixer.update(bare ? { ...project, masterGain: 1 } : project, false)
     const segment = { at: 0, from: 0, to: duration }
     for (const track of project.tracks) {
       scheduleTrack(offline, mixer.input(track.id), track.clips, (id) => buffers(id, track), segment, (e) => {
         throw e // An export is complete, or fails.
       })
     }
-    const late = await offline.startRendering()
-    const mix = new AudioBuffer({ length, sampleRate: sr, numberOfChannels: 2 })
-    for (let c = 0; c < 2; c++) mix.copyToChannel(late.getChannelData(c).subarray(delay), c)
-    return mix
+    const mix = await offline.startRendering()
+    return bare ? mix : onTime(mix)
   }
 
   async exportMix(format: ExportFormat, kbps?: number): Promise<File> {
@@ -1189,6 +1255,7 @@ export class Studio {
       if (!track.clips.length) continue
       const alone: Project = {
         ...this.project,
+        mastering: undefined, // Meant for the whole song.
         tracks: this.project.tracks.map((t) => (t === track ? { ...t, muted: false, solo: true } : { ...t, solo: false })),
       }
       const buffer = await this.render(alone)
@@ -1649,6 +1716,17 @@ export function loudestChannel(peaks: number[]): number | null {
   const loudest = Math.max(...peaks)
   const channel = peaks.indexOf(loudest)
   return loudest > 0.01 && peaks.every((p, i) => i === channel || p < loudest / 4) ? channel : null
+}
+
+const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
+
+/** Removes the delay of the limiter. */
+function onTime(late: AudioBuffer): AudioBuffer {
+  const { sampleRate, numberOfChannels } = late
+  const delay = mixDelay(sampleRate)
+  const mix = new AudioBuffer({ length: late.length - delay, sampleRate, numberOfChannels })
+  channelsOf(late).forEach((samples, c) => mix.copyToChannel(samples.subarray(delay), c))
+  return mix
 }
 
 /** Copies a section of a mix, with a fade in too short to soften the first beat, and a longer fade out. */
