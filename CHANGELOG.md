@@ -34,6 +34,7 @@ First public version.
 - Mix with faders or on the Stage, and master in one click.
 - Draw how volume and reverb change along the song.
 - Export the mix, an excerpt, every track or the whole project.
+- Add the tracks of somebody else's copy of a song, without replacing yours.
 
 ### Your music stays yours
 

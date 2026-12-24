@@ -159,6 +159,7 @@ export function AddDialog({ onClose }: { onClose: () => void }) {
     ['synth', t('Instrument'), t('Draw a melody, or play it on a MIDI keyboard'), addInstrument],
     ['strings', t('Free music'), t('Pick a song or a loop you can use freely'), () => setDialog('library')],
     ['audio', t('Audio or MIDI files'), t('Import a song, or its separate tracks'), pickFiles],
+    ['audio', t('Tracks from a .melo file'), t('Add the tracks somebody else recorded on this song'), () => setDialog('merge')],
   ]
   return (
     <Dialog title={t('Add a track')} onClose={onClose}>
@@ -333,6 +334,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       ...(track ? [{ name: t('Rename track, change its icon or color'), run: () => setDialog('track') }] : []),
       ...(track && hasRecording(state.project, track) ? [{ name: t('Turn {name} into notes', { name: track.name }), run: () => session.attempt(() => session.writeNotes(track.id)) }] : []),
       { name: t('Import audio'), run: session.pickFiles },
+      { name: t('Tracks from a .melo file'), run: () => setDialog('merge') },
       { name: t('Free music'), run: () => setDialog('library') },
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
       { name: t('Audio input and output'), run: () => setDialog('audio') },
