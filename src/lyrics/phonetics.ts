@@ -1,4 +1,4 @@
-import type { Language, Reader } from './lyrics'
+import { guessLanguage, type Language, type Reader } from './lyrics'
 import { spellByRules } from './european'
 import { spellEnglish } from './english'
 import { isJapanese, KANA, KANJI, spellJapanese, type Word } from './japanese'
@@ -22,6 +22,7 @@ const isNote = (line: string) => /^\s*(\[[^\]]*\]|[(（]?\s*[x×]\s*\d+\s*[)）]
 export async function pronounceLines(lines: string[], language: Language, reader: Reader, dictionaries: Dictionaries): Promise<Map<string, string>> {
   const found = new Map<string, string>()
   const japanese = isJapanese(lines)
+  const spoken = language === 'auto' ? guessLanguage(lines) : language
   for (const line of new Set(lines)) {
     if (isNote(line)) continue
     let sound = line
@@ -30,12 +31,12 @@ export async function pronounceLines(lines: string[], language: Language, reader
     else if (KANA.test(sound) || (japanese && KANJI.test(sound))) sound = spellJapanese((await dictionaries.japanese())(sound), reader)
     const foreign = sound !== line
     // Nobody needs help to read their own language.
-    if (LATIN.test(line) && language !== 'auto' && language !== 'other' && language !== reader) {
+    if (LATIN.test(line) && spoken && spoken !== 'other' && spoken !== reader) {
       // In a mixed line, only the words that were already in Latin letters.
-      const spell = language === 'en'
+      const spell = spoken === 'en'
         ? await dictionaries.english().then((all) => (text: string) => spellEnglish(text, reader, all))
-        : language === 'fr' ? (text: string) => spellFrench(text, reader)
-        : (text: string) => spellByRules(text, language, reader)
+        : spoken === 'fr' ? (text: string) => spellFrench(text, reader)
+        : (text: string) => spellByRules(text, spoken, reader)
       sound = foreign ? mixed(line, sound, spell) : spell(line)
     }
     if (sound !== line) found.set(line, sound)

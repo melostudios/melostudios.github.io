@@ -49,11 +49,6 @@ describe('messages of the engine', () => {
   })
 })
 
-// Only a warning while several screens are being written at the same time. It becomes a failure once they are in.
-const warn = (what: string, texts: string[]) => {
-  if (texts.length) console.warn(`${what}:\n${texts.map((text) => `  ${text}`).join('\n')}`)
-}
-
 describe.each(languages)('translations: %s', (language) => {
   const entries = Object.entries(translations).filter(([path]) => path.includes(`/i18n/${language}/`)).flatMap(([, words]) => Object.entries(words))
 
@@ -67,27 +62,27 @@ describe.each(languages)('translations: %s', (language) => {
       seen.set(text, translation)
     }
   })
-  it('list what is still missing', () => {
+  it('cover every text of the interface and the engine', () => {
     const known = new Set(entries.map(([text]) => text))
     const used = sources.flatMap(([path, code]) => {
       const shown = [...code.matchAll(/\b(?:t|mark)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/gs)].map((m) => m[2])
       // The engine does not translate: its errors and problems are translated when they are shown.
-      const said = [...code.matchAll(/(?:Error\(|problem: )\s*(['"`])([^$\n]+?)\1/g)].map((m) => m[2])
+      const said = [...code.matchAll(/(?:Error\(|problem: )\s*(['"`])((?:(?!\1)[^$\n])+)\1/g)].map((m) => m[2])
       return [...shown, ...said].map((text) => ({ path, text: text.replace(/\\(['"`])/g, '$1') }))
     })
     expect(used.length).toBeGreaterThan(20)
     const missing = used.filter(({ text }) => !known.has(text)).map(({ path, text }) => `${path}: ${text}`)
-    warn(`No "${language}" translation yet, add them to src/i18n/${language}/`, missing)
+    expect(missing, `add them to src/i18n/${language}/`).toEqual([])
   })
 })
 
-it('list the texts of the interface that are written without t()', () => {
+it('no text of the interface is written without t()', () => {
   const bare = sources.filter(([path]) => path.endsWith('.tsx')).flatMap(([path, code]) => [
     // Text between two tags, and the attributes that people see or hear.
     ...code.matchAll(/<\/?[a-zA-Z][^<>]*(?<!=)>\s*([^<>{}()=;]*[a-z]{2}[^<>{}()=;]*?)\s*(?=[<{])/g),
     ...code.matchAll(/(?<!=)>\s*([^<>{}()=;]*[a-z]{2}[^<>{}()=;]*?)\s*(?=<\/)/g),
     ...code.matchAll(/\b(?:label|title|placeholder|alt|aria-label|aria-valuetext)="([^"]+)"/g),
     ...code.matchAll(/\bnotify\(\s*['"`]([^'"`$][^'"`]*)/g),
-  ].map(([, text]) => `${path}: ${text}`)).filter((text) => !/: (?:Melo Studios|BPM)$/.test(text))
-  warn('Written without t()', bare)
+  ].map(([, text]) => `${path}: ${text}`)).filter((text) => !/: (?:Melo Studios|BPM|https:\/\/)$/.test(text))
+  expect(bare).toEqual([])
 })

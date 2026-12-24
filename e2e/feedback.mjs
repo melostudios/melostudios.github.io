@@ -2,7 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withMusicFolder } from './music-folder.mjs'
+import { withMusicFolder, withoutDelayWindow } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4193, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -14,6 +14,7 @@ const check = (ok, message) => {
 
 try {
   const page = await browser.newPage()
+  await withoutDelayWindow(page)
   await withMusicFolder(page)
   await page.setViewport({ width: 1280, height: 800 })
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`))
@@ -47,7 +48,9 @@ try {
   await click('Close')
   await page.waitForFunction(() => !document.querySelector('dialog'))
 
-  await click('Report a problem', '//footer')
+  await click('Beta')
+  await click('Report a problem', '//*[@id="beta"]')
+  check((await page.$$eval('button', (all) => all.filter((b) => b.textContent === 'Report a problem').length)) === 1, 'there is one way to report a problem')
   await page.waitForSelector('dialog[open] textarea')
   check((await page.$eval('dialog textarea', (a) => a.value)) === 'The loop does not start.', 'the text is still there after closing the window')
   await page.type('dialog input[type=email]', 'somebody@example.com')

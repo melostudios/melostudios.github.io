@@ -2,7 +2,7 @@
 // Requires Chrome (CHROME_PATH) and a prior `npm run build`.
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { withMusicFolder } from './music-folder.mjs'
+import { withMusicFolder, withoutDelayWindow } from './music-folder.mjs'
 
 const server = await preview({ preview: { port: 4192, strictPort: true } })
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] })
@@ -102,6 +102,7 @@ try {
   // A project made before folders were asked for, and still open in another tab when the folder is chosen.
   const apart = await browser.createBrowserContext()
   const old = await apart.newPage()
+  await withoutDelayWindow(old)
   await old.evaluateOnNewDocument(() => { delete window.showDirectoryPicker })
   await old.goto('http://localhost:4192/')
   await (await old.waitForSelector('.home-actions .main')).click()

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error The app does not use the types of Node.
+import { readFileSync } from 'node:fs'
 import { newProject, newTrack, parseProject } from '../src/studio/model'
 import { dbToGain, dbToTravel, formatBar, formatDb, formatPan, formatTime, gainToDb, MIN_DB, travelToDb } from '../src/ui/format'
 import { trackIcon } from '../src/ui/icons'
-import { appearanceSettings, readAppearance, textOn, TRACK_COLORS } from '../src/ui/look'
+import { readLicenses } from '../src/ui/Licenses'
+import { appearanceSettings, readAppearance, textOn, TRACK_COLORS, trackColor } from '../src/ui/look'
 import { interfaceSettings, readLanguage } from '../src/ui/preferences'
 import { stepAside } from '../src/ui/stage'
 import {
@@ -123,6 +126,29 @@ it('writes on every track color in a color that can be read', () => {
     const [a, b] = [light(color), light(textOn(color))].sort((x, y) => y - x)
     expect((a + 0.05) / (b + 0.05), color).toBeGreaterThan(4.5)
   }
+})
+
+it('keeps the colors of the songs that are already saved', () => {
+  expect(TRACK_COLORS.dark.slice(0, 6)).toEqual(['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#ff9fd0', '#f5d565'])
+  expect(TRACK_COLORS.light.slice(0, 6)).toEqual(['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'])
+  expect(TRACK_COLORS.dark.length).toBe(TRACK_COLORS.light.length)
+  const song = { ...newProject(), tracks: TRACK_COLORS.light.map((_, i) => newTrack(`Track ${i}`, i)) }
+  const opened = parseProject(JSON.parse(JSON.stringify(song)))
+  for (const theme of ['light', 'dark'] as const) {
+    expect(opened.tracks.map((track) => trackColor({ theme }, track.color))).toEqual(TRACK_COLORS[theme])
+  }
+})
+
+it('lists every license that is published', () => {
+  const file = readFileSync('public/third-party-licenses.txt', 'utf8')
+  const list = readLicenses(file)
+  expect(list.map((l) => l.name)).toContain('Font: Geist')
+  expect(list.length * 2).toBe(file.match(/^={78}$/gm)!.length)
+  for (const { name, license, text } of list) {
+    expect(name && license, name).toBeTruthy()
+    expect(text.length, name).toBeGreaterThan(50)
+  }
+  expect(list.find((l) => l.more)?.more).toBe('onnxruntime-notices.txt')
 })
 
 describe('settings file', () => {

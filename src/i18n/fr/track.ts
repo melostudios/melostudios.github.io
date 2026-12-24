@@ -114,6 +114,9 @@ export default {
   'Low|voice': 'Basse',
   'Higher|voice': 'Très haute',
   'Deep|voice': 'Grave',
-  'It sings along in the same key, on its own track.': 'Elle chante avec toi dans la même tonalité, sur sa propre piste.',
-  'Turn on Stay in tune and choose the key of the song first.': 'Active d’abord Chanter juste et choisis la tonalité du morceau.',
+  'It sings along in the key of the song, on its own track. Melo finds the key if you have not chosen one.':
+    'Elle chante avec toi dans la tonalité du morceau, sur sa propre piste. Si tu n’as pas choisi la tonalité, Melo la trouve.',
+  'Record a voice first.': 'Enregistre d’abord une voix.',
+  'This track is a backing voice. To add another one, select the voice it sings with.':
+    'Cette piste est une seconde voix. Pour en ajouter une autre, choisis la voix qu’elle accompagne.',
 }

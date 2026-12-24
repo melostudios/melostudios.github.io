@@ -10,15 +10,17 @@ import { addNotes, MAX_PART, newPart } from './studio/notes'
 import { Studio } from './studio/studio'
 import { Arrange } from './ui/Arrange'
 import { Channel } from './ui/Channel'
-import { IconButton, InputMeter, Segments } from './ui/controls'
+import { AudioButton, IconButton, Segments } from './ui/controls'
 import { AiDialog } from './ui/Ai'
-import { AddDialog, CommandDialog, ExportDialog, AudioDialog, TempoDialog, TrackDialog } from './ui/dialogs'
+import { AddDialog, CommandDialog, ExportDialog, TempoDialog, TrackDialog } from './ui/dialogs'
 import { formatBar, formatTime, shortcut } from './ui/format'
+import { AudioMenu } from './ui/Audio'
 import { Beta } from './ui/Beta'
 import { Feedback } from './ui/Feedback'
 import { Home } from './ui/Home'
 import { Icon } from './ui/icons'
 import { LanguageSwitch } from './ui/LanguageSwitch'
+import { LatencyDialog } from './ui/Latency'
 import { appearanceSettings, readAppearance, showAppearance, useAppearance, type Appearance } from './ui/look'
 import { LibraryDialog } from './ui/Library'
 import { LyricsPanel } from './ui/Lyrics'
@@ -122,7 +124,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
   const state = useSyncExternalStore(studio.subscribe, () => studio.state)
   const { project, recordingTrackId } = state
   const [view, setView] = useState<View>('arrange')
-  const [dialog, setDialog] = useState<DialogName | null>(null)
+  const [dialog, setDialog] = useState<DialogName | null>(() => (studio.delayIsUnknown ? 'latency' : null))
   const [selection, setSelection] = useState<{ trackId?: string; clipIds: string[] }>({ clipIds: [] })
   const [armed, setArmed] = useState<string>()
   const [takesId, showTakes] = useState<string | null>(null)
@@ -198,7 +200,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       studio, state, appearance, view, track, armedId, clipIds, takesId, showTakes, adjusting, setAdjusting,
       importing: importing > 0, setView, setAppearance, select, notify, attempt,
       editSong: unlessRecording((change, group) => studio.edit(change, group)),
-      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' ? unlessRecording(setDialog)(next) : setDialog(next)),
+      setDialog: (next) => (next === 'tempo' || next === 'export' || next === 'add' || next === 'library' || next === 'latency' ? unlessRecording(setDialog)(next) : setDialog(next)),
       goHome: unlessRecording(() => attempt(async () => {
         if (importing) throw new Error(t('Wait for the import to finish.'))
         await studio.stop()
@@ -224,7 +226,7 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
           // The singer hears the track being recorded, whichever was open when they turned this on.
           if (studio.state.monitoringTrackId) studio.setMonitoring(target)
           await studio.record(target, { countInBars: 1 })
-          if (!studio.state.calibration) notify(t('Recording. For exact timing, measure the delay in the microphone settings.'))
+          if (!studio.state.calibration) notify(t('Recording. For exact timing, open Audio input and output, then Recording delay.'))
         } finally {
           starting.current = false
         }
@@ -254,6 +256,26 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
         } finally {
           listening.current = false
         }
+      },
+      addBackingVoice: async (trackId, steps, name) => {
+        const isHere = (id: string) => studio.project.tracks.some((t) => t.id === id)
+        const { id: projectId, tracks } = studio.project
+        // The key of another voice is the key of the song.
+        const known = tracks.find((t) => t.tune.on)?.tune
+        const key = known ?? (await findKey(trackId).catch(() => null))
+        if (studio.project.id !== projectId || !isHere(trackId) || studio.state.recordingTrackId) return
+        studio.edit((p) => edit.addHarmony(key ? edit.setKey(p, key) : p, trackId, steps, name))
+        const added = studio.project.tracks[studio.project.tracks.findIndex((t) => t.id === trackId) + 1].id
+        const sings = await studio.hasMelody(added)
+        if (studio.project.id !== projectId || !isHere(added)) return // Undone, or another project was opened.
+        if (!sings) {
+          if (studio.state.recordingTrackId) return
+          studio.edit((p) => edit.removeTrack(p, added))
+          throw new Error(t('No melody found on this track, so there is nothing to sing along with. This works with one voice at a time, not with a full song.'))
+        }
+        notify(key
+          ? t('{name} is ready, in {key}. Press play to hear it.', { name, key: keyName(key) })
+          : t('{name} is ready. If it sounds wrong, choose the key of your song just above.', { name }))
       },
       setStyle: (trackId, style) => attempt(async () => {
         // The key of another voice is the key of the song.
@@ -427,7 +449,8 @@ function Workspace({ studio, appearance, setAppearance, notify, goHome }: Worksp
       />
       {importing > 0 && <div className="toast shown" role="status">{importing === 1 ? t('Importing your file…') : t('Importing {n} files…', { n: importing })}</div>}
       {dialog === 'export' && <ExportDialog onClose={close} />}
-      {dialog === 'audio' && <AudioDialog onClose={close} />}
+      {dialog === 'audio' && <AudioMenu onClose={close} />}
+      {dialog === 'latency' && <LatencyDialog onClose={close} />}
       {dialog === 'add' && <AddDialog onClose={close} />}
       {dialog === 'tempo' && <TempoDialog onClose={close} />}
       {dialog === 'track' && <TrackDialog onClose={close} />}
@@ -492,8 +515,7 @@ function TransportBar() {
       <IconButton icon="start" label={t('Back to start')} shortcut="Home" disabled={recordingTrackId !== null} onClick={() => studio.seek(0)} />
       <IconButton className="play" icon={playing ? 'pause' : 'play'} label={playing ? t('Pause') : t('Play')} shortcut="Space" onClick={togglePlay} />
       <IconButton className="record" icon="record" label={recordingTrackId ? t('Stop recording') : t('Record')} shortcut="R" pressed={recordingTrackId !== null} onClick={record} />
-      <InputMeter />
-      <IconButton className="wide-only" icon="headphones" label={t('Audio input and output')} onClick={() => setDialog('audio')} />
+      <AudioButton />
       <button ref={clock} className="clock" title={inBars ? t('Bars and beats. Click for time.') : t('Time. Click for bars and beats.')} onClick={() => setInBars(!inBars)}>0:00.0</button>
       <IconButton icon="loop" label={t('Loop')} shortcut="L" disabled={recordingTrackId !== null} pressed={project.loop.on} onClick={toggleLoop} />
       <IconButton icon="metronome" label={t('Metronome')} shortcut="K" pressed={state.metronome} onClick={() => studio.setMetronome(!state.metronome)} />

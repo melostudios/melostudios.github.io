@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { TARGET_MS, type Verification } from '../audio/calibration'
 import { t } from '../i18n'
 import { aiIn } from '../studio/ai'
 import { canExport, EXPORT_FORMATS, type ExportFormat } from '../studio/codecs'
 import * as edit from '../studio/edit'
 import { hasRecording, isAudible, projectDuration } from '../studio/model'
 import { AiInExport } from './Ai'
-import { Field, Segments, Switch } from './controls'
-import { clamp, dbToTravel, formatTime, gainToDb, shortcut } from './format'
+import { Field, Segments } from './controls'
+import { clamp, formatTime, shortcut } from './format'
 import { TRACK_ICONS, TrackIcon, trackIcon, type TrackIconName } from './icons'
 import { PublishingConditions, TrackCredits } from './Library'
 import { TRACK_COLORS, trackColor, withColor } from './look'
 import { STYLES, tappedTempo, withTempo } from './presets'
-import { explain, saveFile, useFrame, useSession } from './session'
+import { explain, saveFile, useSession } from './session'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -110,152 +109,6 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         <button className="button" onClick={onClose}>{t('Cancel')}</button>
         <button className="button main" disabled={working} onClick={run}>{working ? t('Exporting…') : t('Export')}</button>
       </div>
-    </Dialog>
-  )
-}
-
-const ms = (v: number) => `${v.toFixed(1)} ms`
-
-export function AudioDialog({ onClose }: { onClose: () => void }) {
-  const { studio, state, track, armedId } = useSession()
-  const [working, setWorking] = useState('')
-  const [message, setMessage] = useState('')
-  const [verification, setVerification] = useState<Verification | null>(null)
-  const meter = useRef<HTMLElement>(null)
-  const { microphone, calibration, inputs, inputChannels, inputChannel, outputs, outputId, suggestedOutput, monitoringTrackId } = state
-  const locked = working !== '' || state.recordingTrackId !== null
-  const target = armedId ?? track?.id
-
-  useFrame(() => {
-    if (meter.current) meter.current.style.transform = `scaleX(${dbToTravel(gainToDb(studio.inputLevel()))})`
-  })
-
-  async function run(label: string, work: () => unknown) {
-    setWorking(label)
-    setMessage('')
-    try {
-      await work()
-    } catch (e) {
-      setMessage(explain(e))
-    }
-    setWorking('')
-  }
-  const open = (id?: string) => run('opening', async () => { setVerification(null); await studio.openMicrophone(id) })
-  const setOutput = (id: string) => run('output', async () => { setVerification(null); await studio.setOutput(id) })
-  const findChannel = () =>
-    run('listening', async () => {
-      if (!(await studio.detectInputChannel())) setMessage(t('No input stood out. Check the gain on your interface, then sing a little louder.'))
-    })
-
-  const report = () =>
-    saveFile(new File([JSON.stringify({
-      date: new Date().toISOString(), userAgent: navigator.userAgent, input: microphone, ...studio.audioInfo,
-      targetMs: TARGET_MS, calibration, verification,
-    }, null, 2)], 'melo-latency.json', { type: 'application/json' }))
-
-  const current = inputs.find((d) => d.name === microphone)
-  const systemOutput = outputs.find((d) => d.id === 'default')
-  const delay = studio.monitoringDelayMs
-  const tuned = state.project.tracks.some((t) => t.id === target && t.tune.on)
-  return (
-    <Dialog title={t('Audio')} onClose={onClose}>
-      <h2>{t('Audio')}</h2>
-      <div className="in-out">
-        <Field label={t('Input')}>
-          <select value={current?.id ?? ''} disabled={locked || !inputs.length} onChange={(e) => open(e.target.value)}>
-            {!current && <option value="">{microphone ?? t('No microphone yet')}</option>}
-            {inputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        </Field>
-        <Field label={t('Output')}>
-          <select
-            value={outputId || systemOutput?.id || ''} disabled={locked || !studio.canChooseOutput || !outputs.length}
-            onChange={(e) => setOutput(e.target.value === 'default' ? '' : e.target.value)}
-          >
-            {!systemOutput && <option value="">{t('Computer default')}</option>}
-            {outputs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        </Field>
-      </div>
-      {!studio.canChooseOutput && <p className="quiet">{t('This browser plays through the output chosen in the sound settings of your computer.')}</p>}
-      {!microphone && (
-        <>
-          <p className="quiet">
-            {!inputs.length && `${t('Your browser lists your devices once you allow the microphone.')} `}
-            {t('Use wired headphones: Bluetooth adds a long, variable delay.')}
-          </p>
-          <button className="button main" disabled={locked} onClick={() => open()}>{working === 'opening' ? t('Opening…') : t('Allow microphone')}</button>
-        </>
-      )}
-      {microphone && (
-        <>
-          <div className="with-button">
-            <div className="level" title={t('Input level')}><i ref={meter} /></div>
-            <button className="button small" disabled={locked} onClick={() => studio.closeMicrophone()}>{t('Turn off')}</button>
-          </div>
-          {inputChannels > 1 && (
-            <Field label={t('Which input of the interface?')}>
-              <span className="with-button">
-                <select value={inputChannel ?? ''} disabled={locked} onChange={(e) => run('channel', () => studio.setInputChannel(e.target.value === '' ? null : (+e.target.value as 0 | 1)))}>
-                  <option value="">{t('All inputs')}</option>
-                  {Array.from({ length: inputChannels }, (_, i) => <option key={i} value={i}>{t('Input {n}', { n: i + 1 })}</option>)}
-                </select>
-                <button className="button" disabled={locked} onClick={(e) => { e.preventDefault(); void findChannel() }}>
-                  {working === 'listening' ? t('Sing now…') : t('Find it for me')}
-                </button>
-              </span>
-            </Field>
-          )}
-          {suggestedOutput && (
-            <div className="advice">
-              <p>{t('Your microphone has its own headphone output. Plug your headphones into it: your voice and the music then stay in time.')}</p>
-              <button className="button small" disabled={locked} onClick={() => setOutput(suggestedOutput.id)}>{t('Use it')}</button>
-            </div>
-          )}
-          <div className="option">
-            <div>
-              <b>{t('Hear yourself with effects')}</b>
-              <p className="quiet">
-                {t('Headphones only.')} {delay !== null && `${t('Your voice comes back about {n} ms late.', { n: Math.round(delay) })} `}
-                {tuned ? t('It is corrected to the key as you sing. For that, turn off direct monitoring on your microphone.') : t('If your microphone has a direct monitor button, prefer it.')}
-              </p>
-            </div>
-            <Switch
-              label={t('Hear yourself with effects')} on={monitoringTrackId !== null} disabled={locked || !target}
-              onChange={(on) => run('monitoring', () => studio.setMonitoring(on && target ? target : null))}
-            />
-          </div>
-
-          <h3>{t('Timing')}</h3>
-          <p className="quiet">
-            {t('Computers record a little late. Hold one earcup against the microphone, or use your speakers, and Melo measures the delay with a few short sounds. Do it again each time you open the studio.')}
-          </p>
-          <dl>
-            <div><dt>{t('Measured delay')}</dt><dd data-testid="latency">{calibration ? ms(calibration.latencyMs) : t('Not measured')}</dd></div>
-            <div>
-              <dt>{t('Largest error left')}</dt>
-              <dd data-testid="verification">
-                {verification ? `${ms(verification.maxErrorMs)}, ${verification.passed ? t('on target') : t('target: under {n} ms', { n: TARGET_MS })}` : t('Not checked')}
-              </dd>
-            </div>
-          </dl>
-          <div className="buttons">
-            <button className={calibration ? 'button' : 'button main'} disabled={locked} onClick={() => run('calibrating', async () => { setVerification(null); await studio.calibrate() })}>
-              {working === 'calibrating' ? t('Measuring…') : calibration ? t('Measure again') : t('Measure delay')}
-            </button>
-            <button className="button" disabled={locked || !calibration} onClick={() => run('checking', async () => {
-              const result = await studio.verifyCalibration()
-              setVerification(result)
-              if (!result.passed) setMessage(t('The delay moved. Click Measure again, then Check.'))
-            })}>
-              {working === 'checking' ? t('Checking (15 s)…') : t('Check')}
-            </button>
-            <button className="button" disabled={!calibration} onClick={report}>{t('Download report')}</button>
-          </div>
-        </>
-      )}
-      {message && <p className="error" role="alert">{message}</p>}
-      <div className="dialog-actions"><button className="button" onClick={onClose}>{t('Done')}</button></div>
     </Dialog>
   )
 }
@@ -393,6 +246,7 @@ export function CommandDialog({ onClose }: { onClose: () => void }) {
       { name: t('Free music'), run: () => setDialog('library') },
       { name: t('Export'), shortcut: '⌘E', run: () => setDialog('export') },
       { name: t('Audio input and output'), run: () => setDialog('audio') },
+      { name: t('Measure the recording delay'), run: () => setDialog('latency') },
       { name: t('Tempo'), run: () => setDialog('tempo') },
       { name: t('What uses AI?'), run: () => setDialog('ai') },
       { name: t('Projects'), run: session.goHome },

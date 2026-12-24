@@ -2,6 +2,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Texts and drawings that are not part of the site.
+    paths-ignore: ['**.md', 'docs/**', 'design/**', '.github/ISSUE_TEMPLATE/**', '.github/dependabot.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,8 +37,10 @@ jobs:
     needs: tested
     if: ${{ !cancelled() && needs.tested.outputs.same != 'true' }}
     uses: ./.github/workflows/ci.yml
-  # For the evening of 2026-12-23 only: published first, and the tests above tell afterwards what to repair.
   deploy:
+    needs: [tested, test]
+    timeout-minutes: 15
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.tested.outputs.same == 'true')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -128,6 +128,15 @@ try {
   await new Promise((r) => setTimeout(r, 1000))
   check((await tracks()).length === 2, 'cancelling leaves the project as it was')
 
+  // The artist can keep working meanwhile, even take the song away.
+  await click('Separate voice')
+  await until(() => document.querySelector('.work')?.textContent.includes('Separating'))
+  while ((await tracks()).includes('Duet')) await page.click('button[aria-label^="Undo"]')
+  await until(() => document.body.textContent.includes('The track was deleted before its voice was separated.'))
+  while (await page.$('button[aria-label^="Redo"]:enabled')) await page.click('button[aria-label^="Redo"]')
+  check((await tracks()).includes('Duet'), 'undoing the import during a separation is explained, and can be redone')
+  await selectSong()
+
   // A computer with room for the song, but not for its parts as well.
   await page.evaluate(() => Object.defineProperty(navigator, 'deviceMemory', { value: 0.06, configurable: true }))
   await click('Separate voice')

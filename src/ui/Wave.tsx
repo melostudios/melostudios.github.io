@@ -60,7 +60,7 @@ export function Wave({ theme }: { theme: Theme }) {
     const image = frame.current!
     const node = canvas.current!
     const g = node.getContext('2d')!
-    const colors = TRACK_COLORS[theme]
+    const colors = TRACK_COLORS[theme].slice(0, 6)
     const still = matchMedia('(prefers-reduced-motion: reduce)')
     const swell = new Float32Array(COLUMNS)
     const pointer = { x: -1e4, y: 0, down: false, column: -1 }
@@ -116,7 +116,7 @@ export function Wave({ theme }: { theme: Theme }) {
           const paint = (bar: Bar, fromY: number, fromHeight: number, alpha: number) => {
             // The tracks leave the stack one after the other.
             const t = smooth(clamp((progress - bar.lane * 0.025 - 0.05) / 0.7, 0, 1))
-            const w = mix(thick, Math.max(1.5, box.width * 0.0035), t)
+            const w = mix(thick, Math.max(1, box.width * 0.0018), t)
             const h = mix(fromHeight, Math.max(1.5, bar.size * box.height), t)
             g.globalAlpha = (1 - arrived) * mix(alpha, 1, t)
             g.fillStyle = colors[bar.lane % colors.length]

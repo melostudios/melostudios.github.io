@@ -27,7 +27,9 @@ One look for everybody: white by day, near black at night, in Geist, as on the h
 
 The studio keeps what the home page promises: the same track colors, and the same rounded bars for the sound. Only what is chosen or under the pointer has a background. Menus and lists float, with rounded corners and a check mark. Areas are told apart by wide, light shadows rather than lines: `--lift` for cards and clips, `--shadow` for what floats, `--edge` for the side of a large area. At night, a thin highlight at the top does the same work.
 
-Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/look.tsx`. Logos are in `design/logo/`. The fonts are served by the app, so nothing is loaded from another site.
+The interface itself is black, white and gray. Color belongs to the tracks: in the settings of a track, what is chosen takes the color of the track. Two exceptions: recording is orange, and what deletes or fails is written in a soft red.
+
+Colors are variables at the top of `src/style.css`. Track colors are in `src/ui/look.tsx`: a project keeps the number of a color, so add new ones at the end. Logos are in `design/logo/`. The fonts are served by the app, so nothing is loaded from another site.
 
 ## Home page
 
@@ -53,7 +55,7 @@ t('High|voice')                             // the note after the bar tells two 
 ```
 
 - **Add the French** in `src/i18n/fr/`, in the file of your screen or a new one: it is found by itself. Each line is `'English text': 'Texte français'`.
-- `npm test` lists the texts that have no translation, or are not in `t()`. Until then, the English text is shown. `e2e/language.mjs` opens every screen in each language: it lists what is still in English, and fails when a text is cut off.
+- `npm test` fails when a text has no translation, or is not in `t()`. `e2e/language.mjs` opens every screen in each language, and fails when a text is cut off or is still in English on a French screen.
 - **The engine speaks English.** Show its errors with `explain(error)` and its problems with `translateMessage(text)`. Their French is in `messages.ts`, with a name for each part that changes: `'A project can hold {n} tracks at most.'`.
 - `useLanguage()` returns `'fr'` or `'en'`, for what depends on the reader, such as phonetics.
 - Do not store a translated text in a project, except for a name the artist can change. Do not use one as an identifier.

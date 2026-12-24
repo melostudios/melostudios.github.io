@@ -8,7 +8,7 @@ import type { Appearance } from './look'
 import type { Style } from './presets'
 
 export type View = 'arrange' | 'mix' | 'stage'
-export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'ai' | 'add' | 'tempo' | 'track' | 'library'
+export type DialogName = 'export' | 'audio' | 'commands' | 'feedback' | 'ai' | 'add' | 'latency' | 'tempo' | 'track' | 'library'
 
 /** Everything the panels share. The song itself lives in the engine; this is only about the screen. */
 export interface Session {
@@ -36,6 +36,8 @@ export interface Session {
   writeNotes: (trackId: string) => Promise<void>
   /** Gives a style to a voice, and finds the key if the style needs one and nobody chose it yet. */
   setStyle: (trackId: string, style: Style) => void
+  /** Adds a voice that sings along, `steps` notes of the scale away, after finding the key if nobody chose it yet. */
+  addBackingVoice: (trackId: string, steps: number, name: string) => Promise<void>
   /** Like `studio.edit`, for what must not change under a take in progress. */
   editSong: (change: (project: Project) => Project, group?: string) => void
   setView: (view: View) => void
