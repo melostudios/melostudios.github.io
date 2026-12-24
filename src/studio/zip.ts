@@ -111,3 +111,23 @@ async function read(file: Blob, local: number, packed: number, size: number, met
 }
 
 const view = async (file: Blob, from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer())
+
+/**
+ * Safari once kept a reference to the whole imported .melo in place of one of its sounds, and wrote it
+ * that way into later exports. Such a "sound" starts like a ZIP: the real one is stored further inside.
+ */
+export const isArchive = (bytes: Uint8Array) => bytes.length >= 4 && new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) === LOCAL
+
+/** Looks for a complete, uncompressed file by name, wherever it lies in `bytes`. */
+export function findStored(bytes: Uint8Array<ArrayBuffer>, path: string): Uint8Array<ArrayBuffer> | null {
+  const name = new TextEncoder().encode(path)
+  for (let at = bytes.indexOf(name[0], 30); at >= 0; at = bytes.indexOf(name[0], at + 1)) {
+    if (!name.every((c, i) => bytes[at + i] === c)) continue
+    const head = new DataView(bytes.buffer, bytes.byteOffset + at - 30, 30)
+    if (head.getUint32(0, true) !== LOCAL || head.getUint16(8, true) !== 0 || head.getUint16(26, true) !== name.length) continue
+    const from = at + name.length + head.getUint16(28, true)
+    const data = bytes.subarray(from, from + head.getUint32(18, true))
+    if (data.length && data.length === head.getUint32(18, true) && !isArchive(data)) return data
+  }
+  return null
+}

@@ -1,3 +1,4 @@
+import { repairSound } from './archive'
 import { contributorsOf, toStored, type Asset, type Project } from './model'
 
 /** Everything stays on the device, in the browser's own database. */
@@ -172,10 +173,17 @@ export class Storage implements ProjectStore {
   }
 
   async loadAudio(projectId: string, assetId: string): Promise<Blob | undefined> {
-    const stored = await this.run(['audio'], 'readonly', (tx) =>
-      wait<StoredAudio | undefined>(tx.objectStore('audio').get([projectId, assetId])),
-    )
-    return stored && 'bytes' in stored && !(stored instanceof Blob) ? new Blob([stored.bytes], { type: stored.type }) : (stored as Blob | undefined)
+    const key = [projectId, assetId]
+    const stored = await this.run(['audio'], 'readonly', (tx) => wait<StoredAudio | undefined>(tx.objectStore('audio').get(key)))
+    if (!stored) return undefined
+    if (!(stored instanceof Blob)) return new Blob([stored.bytes], { type: stored.type })
+    // Kept by an earlier version. Read through a new Blob, as an export does: Safari may give back the
+    // whole imported .melo, from which the sound can be taken again and kept for good.
+    const repaired = await repairSound(new Blob([stored], { type: stored.type }), assetId).catch(() => null)
+    if (!repaired) return stored
+    const value: StoredAudio = { type: repaired.type, bytes: await repaired.arrayBuffer() }
+    await this.run(['audio'], 'readwrite', (tx) => void tx.objectStore('audio').put(value, key)).catch(() => {})
+    return repaired
   }
 
   /** Audio is only deleted after days without use, so that a mistake of ours can still be undone. */
