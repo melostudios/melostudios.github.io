@@ -27,7 +27,7 @@ const SAME = [
   // The free music: titles, authors and sites.
   ...['music.ts', 'sites.ts'].flatMap((f) => [...readFileSync(`src/ui/${f}`, 'utf8').matchAll(/\b(?:title|author|name): '([^']+)'|\b(?:ketsa|holizna)\('[^']+', '([^']+)'/g)].map((m) => m[1] ?? m[2])),
 ].map((text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
-SAME.push(/^LRCLIB$/, /\p{Script=Hangul}/u, /^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
+SAME.push(/^(LRCLIB|GitHub|Formspree)$/, /\p{Script=Hangul}/u, /^([\d.]+ )?BPM$/, /^Ctrl\+\w$/)
 /** Runs in the page: everything that can be read, or heard with a screen reader, except the names of projects. */
 function readTexts() {
   const texts = []
@@ -205,6 +205,12 @@ try {
     await visit()
     await press(code === 'FRA' ? 'fr' : 'en')
     await fits(`${code}, first page`)
+    await click(code === 'FRA' ? 'Confidentialité' : 'Privacy')
+    await page.waitForSelector('dialog .licenses summary')
+    await page.$$eval('dialog details', (all) => all.forEach((d) => { d.open = true }))
+    await fits(`${code}, privacy`)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog'))
     await click(words.create)
     await page.waitForSelector('.empty')
     await fits(`${code}, empty project`)
