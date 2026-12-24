@@ -14,6 +14,8 @@ const CERTAIN = 12
 const AGREE_MS = 2
 /** Largest acceptable gap between a take and the music. */
 export const TARGET_MS = 10
+/** Phones and tablets never get as steady as `AGREE_MS`: the latest sounds then decide. */
+const LATEST = 3 * STARTS_S.length
 
 export interface Measurement {
   latencyMs: number
@@ -83,13 +85,16 @@ async function listen(mic: Microphone, rounds: number, loudness: number, signal?
  */
 export async function calibrate(mic: Microphone, signal?: AbortSignal): Promise<Measurement> {
   let previous: Heard[] = []
+  const sure: number[] = []
   let silent = true
   let certain = 0
   let loudness = 0
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const latest = await listen(mic, 1, LOUDNESS[loudness], signal)
     silent &&= latest.silent
-    certain += latest.heard.filter((h) => h.clarity >= CERTAIN).length
+    const clear = latest.heard.filter((h) => h.clarity >= CERTAIN)
+    certain += clear.length
+    sure.push(...clear.map((h) => h.lagMs))
     const lags = agreeing([...previous, ...latest.heard].map((h) => h.lagMs), AGREE_MS)
     const now = latest.heard.filter((h) => lags.includes(h.lagMs)).length
     // Six out of eight, or fewer once everything has been tried, but never by chance.
@@ -102,7 +107,15 @@ export async function calibrate(mic: Microphone, signal?: AbortSignal): Promise<
     previous = latest.heard
   }
   if (silent) throw new Error('The microphone sends no sound. Check that it is on, not muted, and chosen as the input.')
-  if (certain >= 2 * STARTS_S.length) throw new Error('The delay keeps changing, as it does with Bluetooth. Use wired headphones or your speakers, then measure again.')
+  if (certain >= 2 * STARTS_S.length) {
+    // Most of the latest sounds within the accepted gap: the middle one is right to a few milliseconds.
+    const latest = sure.slice(-LATEST)
+    const lags = agreeing(latest, TARGET_MS)
+    if (lags.length >= latest.length / 2 && lags.length >= STARTS_S.length) {
+      return { latencyMs: median(lags) + slippedMs(mic), spreadMs: spread(lags), detected: lags.length, sent: latest.length }
+    }
+    throw new Error(`The delay keeps changing from one sound to the next (${Math.round(spread(latest))} ms apart). Stay still in a quiet room, then measure again. Bluetooth headphones cannot be measured.`)
+  }
   throw new Error('The test sounds did not come back to the microphone. Turn up the volume, then hold one earcup against the microphone, or play through your speakers.')
 }
 
