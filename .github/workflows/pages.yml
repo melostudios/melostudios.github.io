@@ -2,6 +2,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Texts and drawings that are not part of the site.
+    paths-ignore: ['**.md', 'docs/**', 'design/**', '.github/ISSUE_TEMPLATE/**', '.github/dependabot.yml']
   workflow_dispatch:
 permissions:
   contents: read

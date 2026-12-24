@@ -982,8 +982,12 @@ export class Studio {
       return await this.inTurn(async () => {
         signal.throwIfAborted()
         refuseIfFull()
+        // The song may have been deleted meanwhile, or its import undone.
+        const song = this.project.tracks.find((t) => t.id === trackId)
+        const used = done.filter(({ id }) => song?.clips.some((c) => c.assetId === id))
+        if (!used.length) throw new Error('The track was deleted before its voice was separated.')
         const assets: edits.SeparatedAssets = new Map()
-        for (const { id, parts } of done) {
+        for (const { id, parts } of used) {
           const original = this.project.assets[id]
           const keep = async (part: SongPart) => {
             const { buffer, file } = parts[part]
