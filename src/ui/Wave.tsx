@@ -60,7 +60,7 @@ export function Wave({ theme }: { theme: Theme }) {
     const image = frame.current!
     const node = canvas.current!
     const g = node.getContext('2d')!
-    const colors = TRACK_COLORS[theme]
+    const colors = TRACK_COLORS[theme].slice(0, 6)
     const still = matchMedia('(prefers-reduced-motion: reduce)')
     const swell = new Float32Array(COLUMNS)
     const pointer = { x: -1e4, y: 0, down: false, column: -1 }

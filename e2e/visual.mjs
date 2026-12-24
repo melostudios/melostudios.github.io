@@ -205,6 +205,15 @@ try {
         await page.goto(`http://localhost:${PORT}/`)
         await page.waitForSelector('button.project')
         await see('home')
+        await click('Licenses')
+        await page.waitForSelector('.licenses summary')
+        await see('licenses')
+        await page.click('.licenses summary')
+        await see('license-text')
+        await close()
+        await page.click('.home .delete')
+        await see('delete')
+        await click('Keep')
         await page.click('button.project')
         await page.waitForSelector('.clip canvas')
         for (const [name, open] of Object.entries(SCREENS)) {
@@ -229,6 +238,22 @@ try {
           }
           await click('Close')
         }
+        await pickTrack(0)
+        await click('Adjust')
+        const trackPage = `[aria-label^=${JSON.stringify(shown('Name, icon and color of {name}').split('{')[0])}]`
+        await page.$eval(trackPage, (b) => b.click())
+        await see('track')
+        const colors = await page.$$eval('.color-row button', (all) => all.length)
+        // Every color, on a clip, on the steps of a beat and on what is chosen.
+        for (let n = size === 'desktop' && language === 'en' ? 0 : colors - 1; n < colors; n++) {
+          await page.$$eval('.color-row button', (all, i) => all[i].click(), n)
+          await close()
+          await see(`color-${n + 1}`)
+          await page.$eval(trackPage, (b) => b.click())
+        }
+        await page.$eval('.color-row button', (b) => b.click())
+        await close()
+        await click('Close')
         await click('Lyrics')
         for (const tab of ['Sing', 'Words', 'Sounds', 'Timing']) {
           await click(tab)

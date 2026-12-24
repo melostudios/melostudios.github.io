@@ -10,10 +10,19 @@ export interface Appearance {
   theme: Theme
 }
 
-/** Track colors, for the night and day modes. The other colors live in style.css. */
+/**
+ * Track colors, for the night and day modes. A project keeps the number of a color:
+ * add new ones at the end, so that saved songs keep theirs. The other colors live in style.css.
+ */
 export const TRACK_COLORS: Record<Theme, string[]> = {
-  dark: ['#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#ff9fd0', '#f5d565'],
-  light: ['#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510'],
+  dark: [
+    '#ff9c9c', '#bda9ff', '#ffb27a', '#8fc3ff', '#ff9fd0', '#f5d565',
+    '#7ddcff', '#dda0f5', '#a3b0ff', '#ff8a9e', '#dfb08c', '#c9c9c9',
+  ],
+  light: [
+    '#e66a6a', '#8d72ee', '#ee8636', '#4a90e0', '#e0589f', '#dba510',
+    '#45b1ea', '#b565d8', '#5468e0', '#cc3d5e', '#b0744c', '#747474',
+  ],
 }
 
 const KEY = 'melo:appearance'

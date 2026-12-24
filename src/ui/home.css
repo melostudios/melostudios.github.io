@@ -5,7 +5,7 @@
 .home { min-height: 100%; display: flex; flex-direction: column; font-size: 16px; }
 .home.failure { max-width: 620px; margin: 0 auto; padding: 20vh 24px; gap: 16px; }
 .home h1 { font: 650 clamp(44px, 7.2vw, 104px) / 0.98 var(--display); letter-spacing: -0.045em; text-wrap: balance; }
-.home h2 { font: 650 clamp(34px, 4.8vw, 68px) / 1.02 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+.home h2:not(dialog h2) { font: 650 clamp(34px, 4.8vw, 68px) / 1.02 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
 .home .lead { max-width: 40em; color: var(--quiet); font-size: clamp(18px, 1.6vw, 22px); line-height: 1.4; text-wrap: balance; }
 .home .where { max-width: 46em; color: var(--quiet); font-size: 14px; text-wrap: pretty; }
 .home .link { color: var(--ink); text-underline-offset: 3px; }
@@ -44,7 +44,7 @@
 .home .continue { max-width: 100%; }
 .continue span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-choice { display: grid; gap: 12px; padding: 28px; border-radius: 24px; background: var(--panel); }
-.folder-choice h2 { font-size: 24px; letter-spacing: -0.02em; }
+.home .folder-choice h2:not(dialog h2) { font-size: 24px; letter-spacing: -0.02em; }
 .desk ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 20px; margin: 0; padding: 0; list-style: none; }
 .desk li { position: relative; display: grid; gap: 6px; align-content: start; }
 .project { display: grid; gap: 2px; width: 100%; border-radius: 20px; text-align: left; }
@@ -56,6 +56,7 @@
 .project:hover:not(:disabled) .cover rect { transform: scaleY(1.2); }
 .home .delete { justify-self: start; padding: 4px 0; color: var(--quiet); font-size: 14px; text-decoration: none; }
 .home .delete:hover { color: var(--ink); text-decoration: underline; }
+.removal { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* The wave that turns into the studio */
 .scene { height: 155vh; }

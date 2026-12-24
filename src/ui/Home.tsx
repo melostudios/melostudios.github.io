@@ -3,6 +3,7 @@ import { t, translateMessage } from '../i18n'
 import type { Studio } from '../studio/studio'
 import type { ProjectSummary } from '../studio/storage'
 import { AiDialog } from './Ai'
+import { LicensesDialog } from './Licenses'
 import { Beta } from './Beta'
 import { formatDate } from './format'
 import { Icon } from './icons'
@@ -37,7 +38,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
 
   const [refused, setRefused] = useState(false)
   const [all, setAll] = useState(false)
-  const [ai, setAi] = useState(false)
+  const [about, setAbout] = useState<'ai' | 'licenses' | null>(null)
   const refresh = async () => setProjects((await studio.listProjects()).sort((a, b) => b.modified - a.modified))
   async function run(work: () => Promise<unknown>) {
     setBusy(true)
@@ -160,7 +161,7 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
                         <b>{p.name}</b><span className="quiet">{p.damaged ? t('Damaged file') : formatDate(p.modified)}</span>
                       </button>
                       {removing === p.id ? (
-                        <div className="buttons">
+                        <div className="removal" role="group" aria-label={t('Delete {name}', { name: p.name })}>
                           <button
                             className="button small danger" disabled={busy}
                             onClick={() => run(async () => {
@@ -196,13 +197,14 @@ export function Home({ studio, appearance, setAppearance, onOpen, notify }: {
             {note}
           </section>
         )}
-        {ready && <Tour theme={theme} onAi={() => setAi(true)} />}
+        {ready && <Tour theme={theme} onAi={() => setAbout('ai')} />}
       </main>
-      {ai && <AiDialog onClose={() => setAi(false)} />}
+      {about === 'ai' && <AiDialog onClose={() => setAbout(null)} />}
+      {about === 'licenses' && <LicensesDialog onClose={() => setAbout(null)} />}
       <footer>
         <nav aria-label={t('About')}>
           <a href={REPO}>{t('Source code')}</a>
-          <a href="./third-party-licenses.txt">{t('Licenses')}</a>
+          <button onClick={() => setAbout('licenses')}>{t('Licenses')}</button>
         </nav>
         <p>© 2026 {t('Melo Studios contributors')} · {before}<span role="img" aria-label={t('love')}>❤️</span>{after}</p>
       </footer>
