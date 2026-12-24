@@ -19,8 +19,8 @@ export default {
   'Calibrate first.': 'Mesure d’abord le retard.',
   'The microphone sends no sound. Check that it is on, not muted, and chosen as the input.':
     'Le micro n’envoie aucun son. Vérifie qu’il est allumé, pas en sourdine, et choisi comme entrée.',
-  'The delay keeps changing, as it does with Bluetooth. Use wired headphones or your speakers, then measure again.':
-    'Le retard change sans arrêt, comme avec du Bluetooth. Prends un casque filaire ou tes enceintes, puis mesure à nouveau.',
+  'The delay keeps changing from one sound to the next ({n} ms apart). Stay still in a quiet room, then measure again. Bluetooth headphones cannot be measured.':
+    'Le retard change d’un son à l’autre ({n} ms d’écart). Reste immobile dans une pièce calme, puis mesure à nouveau. Un casque Bluetooth ne peut pas être mesuré.',
   'The test sounds did not come back to the microphone. Turn up the volume, then hold one earcup against the microphone, or play through your speakers.':
     'Le micro n’a pas entendu les sons de test. Monte le volume, puis colle une oreillette au micro ou passe par tes enceintes.',
   'No test signal detected. Check the volume and the microphone.': 'Signal de test introuvable. Vérifie le volume et le micro.',
