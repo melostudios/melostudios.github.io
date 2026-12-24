@@ -1,6 +1,8 @@
 /** What the engine and the browser may have to say. {reason} stands for another message. */
 export default {
   // Microphone and sound output
+  'The browser did not allow this. Try again.': 'Le navigateur ne l’a pas permis. Réessaie.',
+  '{name} is in your downloads. Send it as you like.': '{name} est dans tes téléchargements. Envoie-le comme tu veux.',
   'Microphone access was denied. Allow it in your browser settings.': 'L’accès au micro a été refusé. Autorise-le dans les réglages du navigateur.',
   'No microphone found. Connect one, then try again.': 'Aucun micro trouvé. Branche-en un, puis réessaie.',
   'Another application is using this microphone. Close it, then try again.': 'Une autre application utilise ce micro. Ferme-la, puis réessaie.',

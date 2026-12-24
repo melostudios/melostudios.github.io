@@ -290,7 +290,7 @@ export class Studio {
   /** Starts the studio with a new, empty project. `settings` are those of the interface, to be kept in the folder with ours. */
   static async create(options: { database?: string; latencyHint?: AudioContextLatencyCategory | number; settings?: Setting[] } = {}): Promise<Studio> {
     const storage = await Storage.open(options.database)
-    const ctx = new AudioContext({ latencyHint: options.latencyHint ?? 'interactive' })
+    const ctx = await openContext(options.latencyHint ?? 'interactive')
     const studio = new Studio(ctx, await Mixer.create(ctx), storage, new History(newProject()))
     studio.allSettings = [...(options.settings ?? []), ...AUDIO_SETTINGS]
     await studio.adopt(studio.project)
@@ -559,7 +559,7 @@ export class Studio {
     this.canTuneLive ||= await this.ctx.audioWorklet.addModule(liveTuneUrl).then(() => true, () => false)
     const { settings } = this.current
     const usual = () => deviceId === undefined ? byName(this.current.inputs, settings[MICROPHONE])?.id : undefined
-    let mic = await Microphone.open(this.ctx, deviceId ?? usual())
+    let mic = await Microphone.open(this.ctx, deviceId ?? usual()).catch(microphoneRefused)
     // The names of the devices are only known once the browser has been allowed to use one.
     await this.listDevices()
     const wanted = usual()
@@ -1994,6 +1994,27 @@ async function lock(projectId: string): Promise<(() => void) | null> {
       })
       .catch(reject)
   })
+}
+
+/**
+ * The audio engine runs at the rate of the sound output, but no higher than 48 kHz: an output set to
+ * 96 or 192 kHz would multiply the work and the size of every take for nothing anybody can hear.
+ */
+async function openContext(latencyHint: AudioContextLatencyCategory | number): Promise<AudioContext> {
+  const ctx = new AudioContext({ latencyHint })
+  if (ctx.sampleRate <= HIGHEST_RATE) return ctx
+  await ctx.close()
+  return new AudioContext({ latencyHint, sampleRate: HIGHEST_RATE })
+}
+const HIGHEST_RATE = 48_000
+
+/** Says why the microphone could not be opened. Only here: elsewhere a refusal is about something else. */
+function microphoneRefused(error: unknown): never {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotAllowedError') throw new Error('Microphone access was denied. Allow it in your browser settings.')
+  if (name === 'NotFoundError') throw new Error('No microphone found. Connect one, then try again.')
+  if (name === 'NotReadableError') throw new Error('Another application is using this microphone. Close it, then try again.')
+  throw error
 }
 
 function monoBuffer(samples: Float32Array<ArrayBuffer>, sampleRate: number): AudioBuffer {

@@ -45,6 +45,9 @@ try {
   await page.evaluateOnNewDocument(() => {
     delete window.showDirectoryPicker
     window.saved = []
+    // A browser that claims it can share the file, then refuses: it must be downloaded.
+    navigator.canShare = () => true
+    navigator.share = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
     const { createObjectURL } = URL
     URL.createObjectURL = (blob) => {
       if (blob instanceof File) window.saved.push(blob)
@@ -78,6 +81,8 @@ try {
   await click('Invite')
   await click('Send the file')
   await page.waitForFunction((n) => window.saved.length > n, { timeout: 60000 }, before)
+  await page.waitForFunction(() => document.querySelector('.toast.shown')?.textContent.includes('is in your downloads'))
+  check(true, 'a refused share downloads the file and says so')
   const theirs = `${SHOTS}/Theirs.melo`
   writeFileSync(theirs, Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.saved.at(-1).arrayBuffer())))))
   await closed()
