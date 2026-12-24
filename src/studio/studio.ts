@@ -1274,8 +1274,8 @@ export class Studio {
    * Renders faster than real time through the same mixer as playback. Stops at `until`, in seconds,
    * when it is given, unless the song is mastered: it is then measured as a whole, as it is now.
    */
-  async render(project = this.project, until = Infinity): Promise<AudioBuffer> {
-    if (!project.mastering) return this.mixDown(project, until)
+  async render(project = this.project, until = Infinity, voices = project): Promise<AudioBuffer> {
+    if (!project.mastering) return this.mixDown(project, until, false, voices)
     const bare = await this.mixDown(project, Infinity, true)
     const { gain } = this.masteringOf(project) ?? (await this.measureMastering(project, bare)) ?? project.mastering
     const mastered = await this.master(bare, gain)
@@ -1286,7 +1286,7 @@ export class Studio {
   }
 
   /** `bare` gives the mix before the master volume, the mastering and the limiter: it can go over full scale. */
-  private async mixDown(project: Project, until: number, bare = false): Promise<AudioBuffer> {
+  private async mixDown(project: Project, until: number, bare = false, voices = project): Promise<AudioBuffer> {
     const duration = projectDuration(project)
     if (!duration) throw new Error('There is nothing to export yet.')
     const sr = this.ctx.sampleRate
@@ -1302,7 +1302,7 @@ export class Studio {
       })
       const rides = mixer.rides(track.id)!
       for (const name of rideNames) scheduleCurve(rides[name], track.automation?.[name] ?? [], RIDES[name].rest, segment)
-      scheduleCurve(mixer.ducking(track.id)!, duckCurve(project, track, (id) => buffers(id, track)), 1, segment)
+      scheduleCurve(mixer.ducking(track.id)!, duckCurve(voices, voices.tracks.find((t) => t.id === track.id) ?? track, (id) => buffers(id, track)), 1, segment)
     }
     const mix = await offline.startRendering()
     return bare ? mix : onTime(mix)
@@ -1334,7 +1334,8 @@ export class Studio {
         mastering: undefined, // Meant for the whole song.
         tracks: this.project.tracks.map((t) => (t === track ? { ...t, muted: false, solo: true } : { ...t, solo: false })),
       }
-      const buffer = await this.render(alone)
+      // Alone, a track still steps back under the voices of the song: the stems add up to the mix.
+      const buffer = await this.render(alone, Infinity, this.project)
       const path = `${String(i + 1).padStart(2, '0')} ${safeName(track.name)}.${EXPORT_FORMATS[format].extension}`
       files.push({ path, data: await encodeAudio(buffer, format, { comment: this.commentFor((t) => t === track) }) })
     }
