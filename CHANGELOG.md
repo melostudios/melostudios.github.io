@@ -36,6 +36,7 @@ First public version.
 - Draw how volume and reverb change along the song.
 - Lower the music while you sing, in one click.
 - Choose one room for the whole song, and give every echo the same time.
+- Plug a guitar or a bass into an amp: clean, crunch, lead or bass.
 
 ### Collaborate
 

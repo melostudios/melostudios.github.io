@@ -101,6 +101,10 @@ studio.edit((p) => edit.setPoints(p, trackId, 'volume', [{ time: 0, value: 1 }, 
 
 All tracks send to one reverb. `Project.room` picks its impulse (`ROOMS`, format 13; none is the studio, as songs have always sounded). The echo stays per track; `shareEcho` copies the time and repeats of one to the others.
 
+## Amps
+
+`amp.ts` builds a guitar or bass amp from filters and one `WaveShaper`, between the EQ and the dynamics, only for tracks that use it (`Effects.amp`, format 14). The output gain keeps the level of a plugged instrument.
+
 ## Under the voice
 
 A track with `duck` set is lowered while a voice track sounds. `duck.ts` reads the loudness of the voices in blocks of 50 ms and gives a curve of points; the transport and the export schedule it on a gain of its own, before the automation. Voice tracks are what was recorded, their copies and the voice taken out of a song (`voiceTracks`). Format 12.

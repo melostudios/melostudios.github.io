@@ -3,7 +3,7 @@ import { mark, t } from '../i18n'
 import * as edit from '../studio/edit'
 import { songAssets } from '../studio/edit'
 import { STEPS_PER_BEAT, type Beat } from '../studio/beat'
-import { hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
+import { AMP_MODELS, newAmp, type AmpModel, hasRecording, isPattern, patternOf, roomNames, voiceTracks, type Room, type Effects, type Track, type Tune } from '../studio/model'
 import type { KeyGuess, KeyResult } from '../studio/key'
 import { INSTRUMENTS, type Part } from '../studio/notes'
 import { SCALES, type Scale } from '../studio/tune'
@@ -25,6 +25,10 @@ import { prepare } from './waveform'
 const SURE = 0.5
 
 const ROOM_LABELS: Record<Room, string> = { studio: mark('Studio'), room: mark('Small room'), hall: mark('Hall'), plate: mark('Plate') }
+
+const AMP_LABELS: Record<AmpModel, string> = { clean: mark('Clean'), crunch: mark('Crunch'), lead: mark('Lead'), bass: mark('Bass') }
+
+const AMP_KNOBS = [['bass', mark('Lows')], ['mid', mark('Mids')], ['treble', mark('Highs')]] as const
 
 type Page = 'tone' | 'space' | 'tune'
 type PatternPage = 'pattern' | 'tone' | 'space'
@@ -175,6 +179,29 @@ export function Channel() {
                 <Equalizer track={track} onChange={(eq, group) => set({ eq: { ...effects.eq, ...eq, on: true } }, group)} onEnd={end} />
               </div>
               {knobs(tone)}
+              <div className="panel effect">
+                <h3>{t('Amp')}</h3>
+                <Knob
+                  label={t('Amp drive')} value={effects.amp ? Math.round(effects.amp.drive * 100) : 0} onEnd={end}
+                  onChange={(v, group) => set({ amp: { ...(effects.amp ?? newAmp('clean')), drive: v / 100 } }, group)}
+                />
+                <select
+                  aria-label={t('Amp')} title={t('Plug a guitar or a bass into an amp')} value={effects.amp?.model ?? ''}
+                  onChange={(e) => set({ amp: e.target.value ? { ...(effects.amp ?? newAmp(e.target.value as AmpModel)), model: e.target.value as AmpModel } : undefined })}
+                >
+                  <option value="">{t('Off')}</option>
+                  {AMP_MODELS.map((model) => <option key={model} value={model}>{t(AMP_LABELS[model])}</option>)}
+                </select>
+              </div>
+              {effects.amp && AMP_KNOBS.map(([key, label]) => (
+                <div className="panel effect" key={key}>
+                  <h3>{t(label)}</h3>
+                  <Knob
+                    label={t('{effect} amount', { effect: t(label) })} value={Math.round(effects.amp![key] * 100)} onEnd={end}
+                    onChange={(v, group) => set({ amp: { ...effects.amp!, [key]: v / 100 } }, group)}
+                  />
+                </div>
+              ))}
             </>
           )}
           {shown === 'space' && (

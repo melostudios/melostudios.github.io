@@ -6,9 +6,9 @@ import { parsePart, partSeconds, type Part } from './notes'
 import { SCALES, type Scale } from './tune'
 
 /** The song, as plain immutable data. Times are in seconds, gains are linear. */
-export const FORMAT_VERSION = 13
+export const FORMAT_VERSION = 14
 /** Only the versions whose whole content is read here. 4 was never used. */
-const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, FORMAT_VERSION]
+const READABLE = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, FORMAT_VERSION]
 export const MIN_CLIP = 0.01
 /**
  * The rooms of the shared reverb: how long the sound stays, when the first echo of the walls comes,
@@ -83,7 +83,22 @@ export interface Take {
   duration: number
 }
 
+export const AMP_MODELS = ['clean', 'crunch', 'lead', 'bass'] as const
+export type AmpModel = (typeof AMP_MODELS)[number]
+/** A guitar or bass amplifier; `drive` goes from 0 to 1. */
+export interface Amp {
+  model: AmpModel
+  drive: number
+  /** The tone knobs of the amp, 0 to 1, flat in the middle. */
+  bass: number
+  mid: number
+  treble: number
+}
+export const newAmp = (model: AmpModel): Amp => ({ model, drive: model === 'lead' ? 0.6 : 0.4, bass: 0.5, mid: 0.5, treble: 0.5 })
+
 export interface Effects {
+  /** Absent while nothing is plugged into an amp. */
+  amp?: Amp
   gate: { on: boolean; thresholdDb: number; releaseMs: number }
   /** Tames harsh "s" sounds; `amount` goes from 0 to 1. */
   deEsser: { on: boolean; amount: number }
@@ -227,11 +242,11 @@ export const usedAssets = (p: Pick<Project, 'tracks' | 'assets'>) => withOrigina
 
 /**
  * What to write when saving. The version is the oldest one able to read the project: a page that was
- * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11), lowering under the voice (12) or a choice of room (13) existed then refuses a song that has some, instead of losing them.
+ * opened before beats (2), notes (3), lyrics (5), licenses (6), mastering (7), automation (8), drums and bass (9), a change of key (10), names of authors (11), lowering under the voice (12), a choice of room (13) or an amp (14) existed then refuses a song that has some, instead of losing them.
  */
 export function toStored(p: Project): Project {
   const used = [...usedAssets(p)].map((id) => p.assets[id])
-  return { ...p, version: p.room ? 13 : p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
+  return { ...p, version: p.tracks.some((t) => t.effects.amp) ? 14 : p.room ? 13 : p.tracks.some((t) => t.duck) ? 12 : contributorsOf(p).length ? 11 : used.some((a) => a?.shift) ? 10 : used.some((a) => a?.stem && a.stem !== 'voice' && a.stem !== 'instruments') ? 9 : p.tracks.some((t) => t.automation) ? 8 : p.mastering ? 7 : used.some((a) => a?.credit) ? 6 : p.lyrics ? 5 : used.some((a) => a?.part) ? 3 : used.some((a) => a?.beat) ? 2 : 1 }
 }
 
 /** Shortens the patterns that are too long, so that together they fit in memory. */
@@ -501,8 +516,10 @@ function parseEffects(raw: unknown): Effects {
   const saturation = object(e.saturation ?? {}, 'saturation')
   const double = object(e.double ?? {}, 'double')
   const chorus = object(e.chorus ?? {}, 'chorus')
+  const amp = object(e.amp ?? {}, 'amp')
   const delay = object(e.delay ?? {}, 'delay')
   return {
+    ...(AMP_MODELS.includes(amp.model as AmpModel) && { amp: { model: amp.model as AmpModel, drive: number(amp.drive, 0, 1, 0.4), bass: number(amp.bass, 0, 1, 0.5), mid: number(amp.mid, 0, 1, 0.5), treble: number(amp.treble, 0, 1, 0.5) } }),
     gate: {
       on: gate.on === true,
       thresholdDb: number(gate.thresholdDb, -90, 0, d.gate.thresholdDb),

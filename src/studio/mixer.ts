@@ -1,3 +1,4 @@
+import { createAmp } from './amp'
 import dynamicsUrl from './dynamics.worklet.js?url'
 import limiterUrl from './limiter.worklet.js?url'
 import { CEILING, GLUE, LOW_CUT_HZ } from './mastering'
@@ -154,11 +155,13 @@ export class Mixer {
     ride.connect(wet).connect(this.reverb)
     ride.connect(meter)
 
-    const dynamics = this.insert(high, split)
+    const amped = ctx.createGain()
+    const amp = createAmp(ctx, high, amped, SMOOTHING)
+    const dynamics = this.insert(amped, split)
     const double = this.copies(merge, fader, DOUBLE)
     const chorus = this.copies(merge, fader, CHORUS)
     const echo = this.echo(merge, fader)
-    const nodes = [input, lowCut, low, mid, high, split, left, right, merge, fader, duck, ride, wet, send]
+    const nodes = [input, lowCut, low, mid, high, amped, split, left, right, merge, fader, duck, ride, wet, send]
 
     const apply = (p: Project, t: Track, smooth: boolean) => {
       const { eq, compressor: c, reverb, gate, deEsser, delay, saturation } = t.effects
@@ -187,6 +190,7 @@ export class Mixer {
       double.set(t.effects.double.on ? t.effects.double.amount : 0, smooth)
       chorus.set(t.effects.chorus.on ? t.effects.chorus.amount : 0, smooth)
       echo.set(delay, smooth)
+      amp.set(t.effects.amp, smooth)
     }
     return {
       input, apply, meter,
@@ -198,6 +202,7 @@ export class Mixer {
         double.dispose()
         chorus.dispose()
         echo.dispose()
+        amp.dispose()
       },
     }
   }
